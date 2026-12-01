@@ -44,7 +44,7 @@ test('默认没有任何配置', async () => {
   assert.deepEqual(data.items, []);
 });
 
-test('没有配置时生成被拒绝', async () => {
+test('没有配置时用内置默认模板生成', async () => {
   const res = await handleRequest(
     req('/api/build', {
       method: 'POST',
@@ -54,8 +54,9 @@ test('没有配置时生成被拒绝', async () => {
     env,
   );
   const data = await res.json();
-  assert.equal(data.ok, false);
-  assert.ok(String(data.message).includes('配置'));
+  assert.equal(data.ok, true);
+  assert.equal(data.nodeCount, 1);
+  assert.ok(String(data.output).includes('outbounds'));
 });
 
 test('配置 CRUD 与生成', async () => {
@@ -191,7 +192,7 @@ test('同名 server:port 去重', async () => {
   assert.equal(out.nodeCount, 1);
 });
 
-test('缺少目标内核配置时降级 base64', async () => {
+test('未绑定目标内核时用内置默认模板', async () => {
   const cfg = await createConfig('fb-cfg', SB_TEMPLATE, 'singbox');
   const create = await handleRequest(
     req('/api/presets', {
@@ -203,9 +204,10 @@ test('缺少目标内核配置时降级 base64', async () => {
   );
   const short = (await create.json()).short;
   const res = await handleRequest(req(`/s/${short}?clash`), env);
+  assert.ok((res.headers.get('content-type') || '').includes('yaml'));
   const text = await res.text();
-  const decoded = Buffer.from(text, 'base64').toString('utf8');
-  assert.ok(decoded.includes('ss://'));
+  assert.ok(text.includes('proxy-groups'));
+  assert.ok(text.includes('proxies'));
 });
 
 test('未知路径 404', async () => {

@@ -7,6 +7,7 @@ import type { KV } from '../store/kv.ts';
 import { deleteConfig, getConfig, listConfigs, saveConfig, validateConfig, type ConfigEntry } from '../store/configs.ts';
 import { getPreset, listPresets, newId, resolveShort, savePreset, saveShort, type PresetInput } from '../store/presets.ts';
 import { renderUi } from './ui.ts';
+import { DEFAULT_SINGBOX, DEFAULT_MIHOMO } from '../render/defaults.ts';
 
 export type Env = { KV: KV; ASSETS?: unknown; FETCH_PROXY?: string; ACCESS_TOKEN?: string; SUB_UPDATE_INTERVAL?: string; SUB_NAME?: string };
 
@@ -106,7 +107,6 @@ async function handleBuild(request: Request, env: Env): Promise<Response> {
     configId?: string;
     content?: string;
     sources?: string;
-    groupName?: string;
   };
 
   let config: ConfigEntry | null = null;
@@ -120,27 +120,22 @@ async function handleBuild(request: Request, env: Env): Promise<Response> {
       id: 'inline',
       name: 'inline',
       core: body.core === 'mihomo' ? 'mihomo' : 'singbox',
-      version: '',
+      version: '1.15',
       content: body.content,
       createdAt: '',
       updatedAt: '',
     };
-  } else {
-    return json({ ok: false, message: '还没有配置，请先新建或导入一份' }, 400);
   }
 
   const { nodes, failed, detail } = await collectNodes(splitSources(body.sources ?? ''));
-  if (nodes.length === 0) return json({ ok: false, message: '没有解析到任何节点', failedSources: failed, failedDetail: detail }, 400);
+  if (nodes.length === 0) {
+    return json({ ok: false, message: '没有解析到任何节点', failedSources: failed, failedDetail: detail }, 400);
+  }
 
+  const core = config ? config.core : body.core === 'mihomo' ? 'mihomo' : 'singbox';
   let out;
   try {
-    out = await build({
-      core: config.core,
-      version: config.version || undefined,
-      nodes,
-      singboxTemplate: config.core === 'singbox' ? (JSON.parse(config.content) as Record<string, unknown>) : undefined,
-      mihomoTemplate: config.core === 'mihomo' ? (parseYaml(config.content) as never) : undefined,
-    });
+    out = await build(buildInputFor(config, core, nodes));
   } catch (err) {
     return json({ ok: false, message: (err as Error).message, failedSources: failed }, 400);
   }
@@ -156,7 +151,7 @@ async function handleBuild(request: Request, env: Env): Promise<Response> {
     byType,
     preview: out.nodes.slice(0, 200).map((n) => ({ tag: n.tag, type: n.type, server: n.server })),
     failedSources: failed,
-    output: config.core === 'mihomo' ? out.yaml : out.json,
+    output: core === 'mihomo' ? out.yaml : out.json,
   });
 }
 
@@ -170,18 +165,38 @@ async function handlePresets(request: Request, env: Env, id?: string): Promise<R
     await env.KV.delete(`preset:${id}`);
     return json({ ok: true });
   }
+  if (request.method === 'PUT' && id) {
+    const existing = await getPreset(env.KV, id);
+    if (!existing) return json({ ok: false, message: '不存在' }, 404);
+    const body = (await request.json()) as Partial<PresetInput>;
+    const configId = 'configId' in body ? (body.configId || undefined) : existing.configId;
+    const config = configId ? await getConfig(env.KV, configId) : null;
+    if (configId && !config) return json({ ok: false, message: '配置不存在' }, 400);
+    const updated = {
+      ...existing,
+      name: body.name ?? existing.name,
+      core: config ? config.core : 'singbox',
+      version: config ? config.version : '1.15',
+      sources: body.sources ?? existing.sources,
+      configId,
+      altConfigId: body.altConfigId ?? existing.altConfigId,
+      groupName: body.groupName ?? existing.groupName,
+    };
+    await env.KV.put(`preset:${id}`, JSON.stringify(updated));
+    return json({ ok: true, item: updated });
+  }
   if (request.method === 'POST' && !id) {
     const body = (await request.json()) as Partial<PresetInput>;
-    if (!body.name || !Array.isArray(body.sources) || !body.configId) {
-      return json({ ok: false, message: 'name / sources / configId 必填' }, 400);
+    if (!body.name || !Array.isArray(body.sources)) {
+      return json({ ok: false, message: 'name / sources 必填' }, 400);
     }
-    const config = await getConfig(env.KV, body.configId);
-    if (!config) return json({ ok: false, message: '配置不存在' }, 404);
+    const config = body.configId ? await getConfig(env.KV, body.configId) : null;
+    if (body.configId && !config) return json({ ok: false, message: '配置不存在' }, 404);
     const code = newId(6);
     const preset = await savePreset(env.KV, {
       name: body.name,
-      core: config.core,
-      version: config.version,
+      core: config ? config.core : 'singbox',
+      version: config ? config.version : '1.15',
       sources: body.sources,
       configId: body.configId,
       altConfigId: body.altConfigId,
@@ -197,12 +212,34 @@ async function handlePresets(request: Request, env: Env, id?: string): Promise<R
 const CLASH_UA = /clash|mihomo|stash|verge|flclash|clashx|clashmi/i;
 const SINGBOX_UA = /sing-?box|sfa|sfi|sfm|karing|hiddify/i;
 
-async function pickConfigByCore(env: Env, preset: { configId: string; altConfigId?: string }, core: 'singbox' | 'mihomo'): Promise<ConfigEntry | null> {
+async function pickConfigByCore(env: Env, preset: { configId?: string; altConfigId?: string }, core: 'singbox' | 'mihomo'): Promise<ConfigEntry | null> {
+  if (!preset.configId) return null;
   const primary = await getConfig(env.KV, preset.configId);
   const alt = preset.altConfigId ? await getConfig(env.KV, preset.altConfigId) : null;
   if (primary?.core === core) return primary;
   if (alt?.core === core) return alt;
   return null;
+}
+
+function buildInputFor(config: ConfigEntry | null, core: 'singbox' | 'mihomo', nodes: ProxyNode[], version?: string) {
+  const tpl = config ? config.content : null;
+  return {
+    core,
+    version: config?.version || version || '1.15',
+    nodes,
+    singboxTemplate:
+      core === 'singbox'
+        ? tpl
+          ? (JSON.parse(tpl) as Record<string, unknown>)
+          : DEFAULT_SINGBOX
+        : undefined,
+    mihomoTemplate:
+      core === 'mihomo'
+        ? tpl
+          ? (parseYaml(tpl) as never)
+          : (DEFAULT_MIHOMO as never)
+        : undefined,
+  };
 }
 
 type Target = 'singbox' | 'mihomo' | 'base64';
@@ -257,22 +294,11 @@ async function buildByPreset(env: Env, presetId: string, request: Request, url: 
   }
 
   const config = await pickConfigByCore(env, preset, target);
-  if (!config) {
-    const body = b64(links.join('\n'));
-    return new Response(body, { headers: { ...headers, 'content-type': 'text/plain; charset=utf-8' } });
-  }
+  const out = await build(buildInputFor(config, target as 'singbox' | 'mihomo', nodes));
 
-  const out = await build({
-    core: config.core,
-    version: config.version || undefined,
-    nodes,
-    singboxTemplate: config.core === 'singbox' ? (JSON.parse(config.content) as Record<string, unknown>) : undefined,
-    mihomoTemplate: config.core === 'mihomo' ? (parseYaml(config.content) as never) : undefined,
-  });
-
-  const bodyText = config.core === 'mihomo' ? (out.yaml ?? '') : (out.json ?? '');
+  const bodyText = target === 'mihomo' ? (out.yaml ?? '') : (out.json ?? '');
   return new Response(bodyText, {
-    headers: { ...headers, 'content-type': config.core === 'mihomo' ? 'text/yaml; charset=utf-8' : 'application/json; charset=utf-8' },
+    headers: { ...headers, 'content-type': target === 'mihomo' ? 'text/yaml; charset=utf-8' : 'application/json; charset=utf-8' },
   });
 }
 

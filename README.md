@@ -2,7 +2,15 @@
 
 多协议、多内核的订阅与配置管理台。
 
-**默认不内置任何配置**：模板由你自己新建、粘贴或导入，存进 KV 后长期管理。
+放进节点或订阅链接，保存即得到订阅地址：
+
+```
+/s/<code>?clash   → mihomo YAML
+/s/<code>?sb      → sing-box JSON
+/s/<code>?sub     → base64 链接列表
+```
+
+不选模板时用内置默认结构（sing-box 1.15 / mihomo）；想要自定义结构再去「配置」里新建模板绑定。
 
 ## 能力
 
@@ -10,7 +18,7 @@
 - 双内核：sing-box（1.11 ~ 1.15，模板决定 DNS 写法）与 mihomo（YAML）
 - 配置管理：Web 内新建 / 编辑 / 删除 / 导入（文件或粘贴）；sing-box 版本用下拉选择（1.11 ~ 1.15）
 - 输入方式：单个文本框一次粘贴多条（订阅 URL / 节点链接 / YAML / JSON / base64），或从文件导入
-- 预设与短链：把「配置 + 订阅源」存成预设，生成 `/s/<code>` 直接当订阅地址
+- 订阅链接：保存订阅后直接给出 Clash / sing-box / base64 三条地址
 - 存储：Cloudflare KV / Upstash / 本地文件 / 内存
 
 ## 目录
@@ -63,8 +71,8 @@ docker compose up -d --build   # http://127.0.0.1:8787，数据在 ./data
 | GET/POST | `/api/configs` | 配置列表 / 新建 |
 | GET/PUT/DELETE | `/api/configs/:id` | 配置详情 / 更新 / 删除 |
 | POST | `/api/build` | `{configId, sources}` → 配置文本 |
-| GET/POST | `/api/presets` | 预设列表 / 新建（返回短码） |
-| GET/DELETE | `/api/presets/:id` | 预设详情 / 删除 |
+| GET/POST | `/api/presets` | 订阅列表 / 新建（模板可省略，返回短码） |
+| GET/PUT/DELETE | `/api/presets/:id` | 订阅详情 / 更新 / 删除 |
 | GET | `/sub/:id` | 按预设生成订阅 |
 | GET | `/s/:code` | 短链订阅（按 UA 自动选 sing-box / mihomo / base64，可用 `?clash` `?sb` `?sub` 强制） |
 
