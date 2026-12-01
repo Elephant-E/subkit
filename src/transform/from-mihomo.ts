@@ -33,9 +33,24 @@ function toTransport(p: AnyObj): ProxyNode['transport'] | undefined {
     const opts = (p['grpc-opts'] ?? {}) as AnyObj;
     return { type: 'grpc', service_name: String(opts['grpc-service-name'] ?? '') };
   }
-  if (net === 'http') {
+  if (net === 'h2') {
     const opts = (p['h2-opts'] ?? {}) as AnyObj;
-    return { type: 'http', host: opts.host as string | undefined, path: opts.path as string | undefined };
+    const host = Array.isArray(opts.host) ? String(opts.host[0] ?? '') : (opts.host as string | undefined);
+    const path = Array.isArray(opts.path) ? String(opts.path[0] ?? '') : (opts.path as string | undefined);
+    return { type: 'http', host, path };
+  }
+  if (net === 'http') {
+    const opts = (p['http-opts'] ?? {}) as AnyObj;
+    const headers = (opts.headers ?? {}) as Record<string, string | string[]>;
+    const hostHeader = headers.Host ?? headers.host;
+    const host = Array.isArray(hostHeader) ? String(hostHeader[0]) : (hostHeader as string | undefined);
+    const path = Array.isArray(opts.path) ? String(opts.path[0] ?? '') : (opts.path as string | undefined);
+    return { type: 'http', host, path };
+  }
+  if (net === 'httpupgrade') {
+    const opts = (p['http-upgrade-opts'] ?? {}) as AnyObj;
+    const headers = (opts.headers ?? {}) as Record<string, string>;
+    return { type: 'httpupgrade', path: opts.path ? String(opts.path) : '/', headers };
   }
   if (net === 'quic') return { type: 'quic' };
   return undefined;
@@ -60,6 +75,15 @@ export function fromMihomoProxy(p: AnyObj): ProxyNode | null {
         base.plugin = 'obfs-local';
         const o = (p['plugin-opts'] ?? {}) as AnyObj;
         base.plugin_opts = `obfs=${o.mode ?? ''};${o.host ? `obfs-host=${o.host};` : ''}`;
+      } else if (p.plugin === 'v2ray-plugin') {
+        base.plugin = 'v2ray-plugin';
+        const o = (p['plugin-opts'] ?? {}) as AnyObj;
+        const parts: string[] = [];
+        if (o.mode) parts.push(`mode=${o.mode}`);
+        if (o.tls) parts.push('tls');
+        if (o.host) parts.push(`host=${o.host}`);
+        if (o.path) parts.push(`path=${o.path}`);
+        base.plugin_opts = parts.join(';');
       }
       return base;
     }
@@ -133,8 +157,18 @@ export function fromMihomoProxy(p: AnyObj): ProxyNode | null {
     }
     case 'wireguard': {
       base.private_key = p['private-key'];
-      base.peers = p.peers;
-      if (p.ip) base.address = p.ip;
+      const rawPeers = (p.peers ?? []) as AnyObj[];
+      base.peers = rawPeers.map((peer) => {
+        const server = String(peer.server ?? p.server ?? '');
+        const port = Number(peer.port ?? p.port ?? 51820);
+        const out: AnyObj = { address: server, port, public_key: peer['public-key'] };
+        if (peer['pre-shared-key']) out['pre_shared_key'] = peer['pre-shared-key'];
+        if (peer.reserved) out.reserved = peer.reserved;
+        if (peer['allowed-ips']) out.allowed_ips = peer['allowed-ips'];
+        return out;
+      });
+      const ip = p.ip ?? p['self-ip'];
+      if (ip) base.address = Array.isArray(ip) ? ip : [String(ip)];
       if (p.mtu) base.mtu = p.mtu;
       return base;
     }

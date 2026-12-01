@@ -18,11 +18,18 @@ function transportToMihomo(node: ProxyNode, out: AnyObj): void {
     out.network = 'grpc';
     out['grpc-opts'] = { 'grpc-service-name': t.service_name ?? '' };
   } else if (t.type === 'http') {
-    out.network = 'http';
+    out.network = 'h2';
     const h2: AnyObj = {};
-    if (t.host) h2.host = t.host;
-    if (t.path) h2.path = t.path;
+    if (t.host) h2.host = [String(t.host)];
+    if (t.path) h2.path = String(t.path);
     if (Object.keys(h2).length > 0) out['h2-opts'] = h2;
+  } else if (t.type === 'httpupgrade') {
+    out.network = 'ws';
+    const up: AnyObj = { 'v2ray-http-upgrade': true };
+    if (t.path) up.path = String(t.path);
+    const headers = t.headers as Record<string, string> | undefined;
+    if (headers && headers.Host) up.headers = { Host: headers.Host };
+    out['ws-opts'] = up;
   } else if (t.type === 'quic') {
     out.network = 'quic';
   }
@@ -217,6 +224,7 @@ export function buildMihomo(template: MihomoTemplate, groups: Record<string, Pro
     seen.add(name);
     proxy.name = name;
     finalName.set(String(node.tag), name);
+    if (typeof proxy.dialer === 'string' && finalName.has(proxy.dialer)) proxy.dialer = finalName.get(proxy.dialer);
     proxies.push(proxy);
   }
 

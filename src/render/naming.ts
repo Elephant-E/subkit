@@ -48,7 +48,8 @@ export function applyNaming(nodes: ProxyNode[], opts: NamingOptions = {}): Proxy
   if (opts.sort) list = list.sort((a, b) => String(a.tag).localeCompare(String(b.tag), 'zh-Hans-CN'));
 
   const used = new Map<string, number>();
-  return list.map((node, i) => {
+  const rename = new Map<string, string>();
+  const renamed = list.map((node, i) => {
     let tag = String(node.tag ?? '').trim() || `节点${i + 1}`;
     if (opts.emoji) {
       const flag = flagOf(tag);
@@ -58,6 +59,12 @@ export function applyNaming(nodes: ProxyNode[], opts: NamingOptions = {}): Proxy
     const seen = used.get(tag) ?? 0;
     used.set(tag, seen + 1);
     if (seen > 0) tag = `${tag} ${seen + 1}`;
+    if (String(node.tag) !== tag) rename.set(String(node.tag), tag);
     return { ...node, tag };
+  });
+  if (rename.size === 0) return renamed;
+  return renamed.map((node) => {
+    const target = node.detour ? rename.get(String(node.detour)) : undefined;
+    return target ? { ...node, detour: target } : node;
   });
 }

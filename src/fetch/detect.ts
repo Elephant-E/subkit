@@ -67,8 +67,16 @@ function structured(text: string): { fmt: string; nodes: ProxyNode[] } | null {
   if (!data || typeof data !== 'object') return null;
 
   if (Array.isArray(data)) {
-    const proxies = data as Record<string, unknown>[];
-    if (proxies.length > 0 && proxies.every((x) => x && typeof x === 'object') && proxies.some((x) => 'server' in x || 'type' in x)) {
+    const rows = data as Record<string, unknown>[];
+    if (!(rows.length > 0 && rows.every((x) => x && typeof x === 'object'))) return null;
+    if (rows.some((x) => 'server_port' in x)) {
+      const nodes = rows
+        .filter((o) => o.server && o.server_port && !['selector', 'urltest', 'direct', 'block', 'dns'].includes(String(o.type)))
+        .map((o) => o as unknown as ProxyNode);
+      if (nodes.length > 0) return { fmt: FMT_SINGBOX, nodes };
+      return null;
+    }
+    if (rows.some((x) => 'server' in x || 'type' in x)) {
       return { fmt: FMT_CLASH, nodes: fromMihomoConfig({ proxies: data }) };
     }
     return null;

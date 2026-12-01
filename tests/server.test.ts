@@ -1,12 +1,12 @@
-import { test, before } from 'node:test';
+import { test, beforeEach } from 'node:test';
 import assert from 'node:assert';
 import { readFileSync } from 'node:fs';
 import { handleRequest } from '../src/server/router.ts';
 import { MemoryKV } from '../src/store/kv.ts';
 
-const kv = new MemoryKV();
+let kv = new MemoryKV();
 const ADMIN = 'test-admin';
-const env = { KV: kv, ADMIN_TOKEN: ADMIN };
+const env = { get KV() { return kv; }, ADMIN_TOKEN: ADMIN };
 const corpus = readFileSync(new URL('./corpus.txt', import.meta.url), 'utf8');
 
 const SB_TEMPLATE = JSON.stringify({
@@ -22,7 +22,8 @@ function req(path: string, init?: RequestInit) {
   return new Request(`http://localhost${path}`, { ...init, headers });
 }
 
-before(async () => {
+beforeEach(async () => {
+  kv = new MemoryKV();
   await handleRequest(
     req('/api/settings', {
       method: 'PUT',

@@ -14,13 +14,6 @@ export function parse(data: string): ParseResult {
     udp_over_tcp: {},
   };
 
-  let netloc: string;
-  try {
-    netloc = b64Decode(netlocFull);
-  } catch {
-    netloc = netlocFull;
-  }
-
   const setHost = (raw: string) => {
     const hp = raw.split(/:(?=[^:]*$)/);
     if (hp.length < 2) return false;
@@ -29,18 +22,42 @@ export function parse(data: string): ParseResult {
     return true;
   };
 
-  if (netloc.includes('@')) {
-    const parts = netloc.split('@');
-    if (!setHost(parts[1])) return null;
-    node.username = parts[0].split(':')[0];
-    node.password = parts[0].split(':')[1];
-  } else if (netlocFull.includes('@')) {
-    const parts = netlocFull.split('@');
-    if (!setHost(parts[1])) return null;
-    node.username = netloc.split(':')[0];
-    node.password = netloc.split(':')[1];
+  let userinfo = '';
+  let hostPart = '';
+  if (netlocFull.includes('@')) {
+    const at = netlocFull.lastIndexOf('@');
+    userinfo = netlocFull.slice(0, at);
+    hostPart = netlocFull.slice(at + 1);
   } else {
-    if (!setHost(netloc)) return null;
+    let decoded = netlocFull;
+    try {
+      decoded = b64Decode(netlocFull);
+    } catch {
+      decoded = netlocFull;
+    }
+    if (decoded.includes('@')) {
+      const at = decoded.lastIndexOf('@');
+      userinfo = decoded.slice(0, at);
+      hostPart = decoded.slice(at + 1);
+    } else {
+      hostPart = decoded;
+    }
+  }
+
+  if (!setHost(hostPart)) return null;
+
+  if (userinfo) {
+    let cred = userinfo;
+    if (!cred.includes(':')) {
+      try {
+        cred = b64Decode(cred);
+      } catch {
+        cred = userinfo;
+      }
+    }
+    const colon = cred.indexOf(':');
+    node.username = colon >= 0 ? cred.slice(0, colon) : cred;
+    node.password = colon >= 0 ? cred.slice(colon + 1) : '';
   }
   return node;
 }

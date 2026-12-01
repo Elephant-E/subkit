@@ -6,6 +6,7 @@ export type GroupMap = Record<string, ProxyNode[]>;
 export type Filter = {
   action: 'include' | 'exclude';
   keywords?: string[];
+  types?: string[];
   for?: string[];
 };
 
@@ -17,10 +18,13 @@ export type BuildOptions = {
 type AnyObj = Record<string, unknown>;
 
 function matches(node: ProxyNode, filter: Filter): boolean {
-  const keywords = filter.keywords ?? [];
-  if (keywords.length === 0) return filter.action === 'include';
+  const keywords = (filter.keywords ?? []).filter((k) => k !== '');
+  const types = (filter.types ?? []).filter((t) => t !== '');
+  if (keywords.length === 0 && types.length === 0) return true;
   const name = String(node.tag ?? '');
-  const hit = keywords.some((k) => k !== '' && name.includes(k));
+  const hit =
+    (keywords.length > 0 && keywords.some((k) => name.includes(k))) ||
+    (types.length > 0 && types.includes(String(node.type)));
   return filter.action === 'include' ? hit : !hit;
 }
 
@@ -50,10 +54,57 @@ function dedupeTags(nodes: ProxyNode[], reserved: Set<string>): ProxyNode[] {
   return out;
 }
 
+function toLegacyAddress(server: AnyObj): AnyObj | null {
+  const tag = server.tag;
+  const type = String(server.type ?? '');
+  const out: AnyObj = { tag };
+  if (type === 'local') return { ...out, address: 'local', detour: server.detour };
+  if (type === 'fakeip') return { ...out, address: 'fakeip', inet4_range: server.inet4_range, inet6_range: server.inet6_range };
+  const host = String(server.server ?? '');
+  if (!host) return null;
+  const prefix =
+    type === 'udp' ? '' :
+    type === 'tcp' ? 'tcp://' :
+    type === 'tls' ? 'tls://' :
+    type === 'https' ? 'https://' :
+    type === 'quic' ? 'quic://' :
+    type === 'h3' ? 'h3://' :
+    server.address ? '' : 'udp://';
+  let addr = `${prefix}${host}${server.path ? `/${String(server.path).replace(/^\//, '')}` : ''}`;
+  if (server.address) addr = String(server.address);
+  if (server.detour) out.detour = server.detour;
+  return { ...out, address: addr };
+}
+
+export function adaptDns(config: AnyObj, version: SingboxVersion): void {
+  const cap = capability(version);
+  const dns = config.dns as AnyObj | undefined;
+  if (!dns) return;
+  const servers = dns.servers as AnyObj[] | undefined;
+  if (!Array.isArray(servers)) return;
+  if (cap.dnsFormat === 'legacy') {
+    const converted: AnyObj[] = [];
+    const resolverTag = servers.find((s) => s.tag)?.tag;
+    for (const s of servers) {
+      if (s.type === 'local' || s.type === 'fakeip') {
+        converted.push(toLegacyAddress(s) ?? s);
+        continue;
+      }
+      let item = toLegacyAddress(s);
+      if (!item) continue;
+      if (resolverTag && s.tag !== resolverTag) item.address_resolver = resolverTag;
+      converted.push(item);
+    }
+    dns.servers = converted;
+    delete dns.final;
+  }
+}
+
 export function buildSingbox(template: AnyObj, groups: GroupMap, options: BuildOptions = {}): AnyObj {
   const version = parseVersion(typeof options.version === 'string' ? options.version : options.version);
   const cap = capability(version);
   const config = structuredClone(template) as AnyObj;
+  adaptDns(config, version);
 
   const templateOutbounds = (config.outbounds ?? []) as AnyObj[];
   const directItem = templateOutbounds.find((o) => o.type === 'direct');
@@ -73,7 +124,19 @@ export function buildSingbox(template: AnyObj, groups: GroupMap, options: BuildO
       return tag === node.tag ? node : { ...node, tag };
     });
   }
+  const renameMap = new Map<string, string>();
+  for (const [key, list] of Object.entries(groups)) {
+    const finals = resolvedGroups[key] ?? [];
+    list.forEach((node, i) => {
+      const final = finals[i];
+      if (final && String(final.tag) !== String(node.tag)) renameMap.set(String(node.tag), String(final.tag));
+    });
+  }
   const allNodes: ProxyNode[] = dedupeTags(Object.values(resolvedGroups).flat(), new Set());
+  for (const node of allNodes) {
+    const target = node.detour ? renameMap.get(String(node.detour)) : undefined;
+    if (target) node.detour = target;
+  }
 
   for (const group of templateOutbounds) {
     const list = group.outbounds as unknown[] | undefined;
@@ -103,7 +166,12 @@ export function buildSingbox(template: AnyObj, groups: GroupMap, options: BuildO
       }
     }
 
-    group.outbounds = resolved.length > 0 ? resolved : [String(directItem?.tag ?? 'DIRECT')];
+    if (resolved.length === 0) {
+      const fallback = directItem?.tag ?? templateOutbounds.find((o) => o.tag !== group.tag)?.tag;
+      group.outbounds = fallback ? [String(fallback)] : resolved;
+    } else {
+      group.outbounds = resolved;
+    }
     if (!options.keepFilter) delete group.filter;
   }
 
