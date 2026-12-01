@@ -61,3 +61,23 @@ test('Surge 语法符合官方参数形式', async () => {
   assert.ok(text.includes('AT = anytls, 5.5.5.5, 443, password=pw'));
   assert.ok(text.includes('[Proxy Group]'));
 });
+
+test('Surge 输出 wireguard 段与 reality 字段', async () => {
+  const { toSurge } = await import('../src/render/clients.ts');
+  const wg = {
+    type: 'wireguard', tag: 'WG', address: ['10.0.0.2/32'], private_key: 'priv=',
+    peers: [{ address: '1.2.3.4', port: 51820, public_key: 'pub=' }], mtu: 1280,
+  } as never;
+  const text = toSurge([wg]);
+  assert.ok(text.includes('WG = wireguard, section-name=WG'));
+  assert.ok(text.includes('[WireGuard WG]'));
+  assert.ok(text.includes('peer = (public-key = pub=, allowed-ips = "0.0.0.0/0, ::/0", endpoint = 1.2.3.4:51820)'));
+
+  const vless = {
+    type: 'vless', tag: 'VL', server: '9.9.9.9', server_port: 443, uuid: 'u1',
+    tls: { enabled: true, server_name: 'www.apple.com', reality: { public_key: 'PBK', short_id: 'ab' } },
+  } as never;
+  const line = toSurge([vless]).split('\n')[1];
+  assert.ok(line.includes('reality-public-key=PBK'));
+  assert.ok(line.includes('reality-short-id=ab'));
+});

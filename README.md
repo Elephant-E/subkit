@@ -32,6 +32,18 @@
 | Loon | `?loon` | `Loon` |
 | Surfboard | `?surfboard` `?surf` | `Surfboard` |
 
+各文本格式支持的协议（其余节点自动跳过，数量见响应头 `x-subkit-skipped`）：
+
+| 格式 | 支持 |
+|---|---|
+| Surge | ss、vmess、vless（含 REALITY）、trojan、hysteria2、tuic、anytls、http(s)、socks5、wireguard（`[WireGuard]` 段） |
+| Surfboard | 同 Surge（ss、vmess、vless、trojan、hysteria2、tuic、anytls、http(s)、socks5、wireguard） |
+| Quantumult X | ss、vmess、vless、trojan、http(s)、socks5、hysteria2（beta） |
+| Loon | ss、vmess、vless（含 REALITY）、trojan、hysteria2、http(s)、socks5、wireguard |
+| Quantumult | ss、vmess、trojan、socks5 |
+
+语法依据：[Surge 代理总览](https://manual.nssurge.com/policies/overview.html)、[Surge VLESS](https://manual.nssurge.com/policies/vless.html)、[Surge WireGuard](https://manual.nssurge.com/policies/wireguard.html)、[Surfboard [Proxy]](https://getsurfboard.com/docs/profile-format/proxy/)、[Quantumult X server_local](https://qx.atlucky.me/shi-yong-fang-fa/pei-zhi-wen-jian-xiang-jie/jie-dian/serverlocal-ben-di-jie-dian)、[Loon 节点格式](https://raw.githubusercontent.com/Loon0x00/LoonExampleConfig/master/Nodes/ExampleNodes.list)
+
 - 参数别名：`?clash` `?mihomo` `?singbox` `?sb` `?sub` `?b64` `?base64` `?surge` `?quanx` `?loon` `?target=`
 - 访客密码：只读订阅，不能进管理页
 - 未知路径伪装：关闭(404)、nginx 欢迎页、302 跳转、反向代理

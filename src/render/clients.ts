@@ -77,8 +77,14 @@ function surgeProxy(node: ProxyNode): string | null {
     }
     case 'vless': {
       const parts = [`${tag} = vless, ${server}, ${port}, username=${n(node.uuid)}`];
-      if (s?.enabled) parts.push('tls=true');
+      if (s?.reality && s.reality.public_key) {
+        parts.push(`reality-public-key=${n(s.reality.public_key)}`);
+        if (s.reality.short_id) parts.push(`reality-short-id=${n(s.reality.short_id)}`);
+      } else if (s?.enabled) {
+        parts.push('tls=true');
+      }
       if (s?.server_name) parts.push(`sni=${n(s.server_name)}`);
+      if (node.flow) parts.push(`flow=${n(node.flow)}`);
       if (t?.type === 'ws') {
         parts.push('ws=true', `ws-path=${n(t.path) || '/'}`);
         const host = g(t as AnyObj, 'headers')?.Host;
@@ -97,6 +103,8 @@ function surgeProxy(node: ProxyNode): string | null {
       if (s?.server_name) parts.push(`sni=${n(s.server_name)}`);
       return parts.join(', ');
     }
+    case 'wireguard':
+      return `${tag} = wireguard, section-name=${tag}`;
     default:
       return null;
   }
@@ -119,7 +127,7 @@ function quanxProxy(node: ProxyNode): string | null {
         if (h) parts.push(`obfs-host=${h}`);
       }
       if (s?.enabled) {
-        parts.push('tls-verification=true', `tls-host=${n(s.server_name)}`);
+        parts.push('obfs=over-tls', `obfs-host=${n(s.server_name)}`, 'tls-verification=true');
       }
       parts.push('fast-open=false', `tag=${tag}`);
       return parts.join(', ');
@@ -133,6 +141,25 @@ function quanxProxy(node: ProxyNode): string | null {
       const parts = [`socks5=${host}`];
       if (g(node, 'username')) parts.push(`username=${n(g(node, 'username'))}`);
       if (g(node, 'password')) parts.push(`password=${n(g(node, 'password'))}`);
+      parts.push(`tag=${tag}`);
+      return parts.join(', ');
+    }
+    case 'vless': {
+      const parts = [`vless=${host}`, 'method=none', `password=${n(node.uuid)}`];
+      if (t?.type === 'ws') {
+        parts.push(`obfs=${s?.enabled ? 'wss' : 'ws'}`, `obfs-uri=${n(t.path) || '/'}`);
+        const h = g(t as AnyObj, 'headers')?.Host;
+        if (h) parts.push(`obfs-host=${h}`);
+      } else if (s?.enabled) {
+        parts.push('obfs=over-tls', `obfs-host=${n(s.server_name)}`);
+      }
+      parts.push('fast-open=false', `tag=${tag}`);
+      return parts.join(', ');
+    }
+    case 'hysteria2': {
+      const parts = [`hysteria2=${host}`, `password=${n(node.password)}`, 'udp-relay=true'];
+      const obfs = node.obfs as AnyObj | undefined;
+      if (obfs?.password) parts.push(`salamander-password=${n(obfs.password)}`);
       parts.push(`tag=${tag}`);
       return parts.join(', ');
     }
@@ -160,15 +187,57 @@ function loonProxy(node: ProxyNode): string | null {
     case 'shadowsocks':
       return `${tag} = Shadowsocks,${server},${port},${n(node.method)},"${n(node.password)}"`;
     case 'vmess': {
-      const parts = [`${tag} = vmess,${server},${port},chacha20-poly1305,"${n(node.uuid)}"`];
-      if (s?.enabled) {
-        parts.push('over-tls=true', `tls-name=${n(s.server_name)}`);
-      }
+      const parts = [`${tag} = vmess,${server},${port},aes-128-gcm,"${n(node.uuid)}"`];
       if (t?.type === 'ws') {
         parts.push('transport=ws', `path=${n(t.path) || '/'}`);
         const h = g(t as AnyObj, 'headers')?.Host;
         if (h) parts.push(`host=${h}`);
       }
+      if (t?.type !== 'ws' && t?.type !== 'grpc') parts.push('transport=tcp');
+      parts.push('alterId=0');
+      if (s?.enabled) {
+        parts.push('over-tls=true', `sni=${n(s.server_name)}`);
+        if (s.insecure) parts.push('skip-cert-verify=true');
+      }
+      return parts.join(',');
+    }
+    case 'vless': {
+      const parts = [`${tag} = VLESS,${server},${port},"${n(node.uuid)}"`];
+      if (t?.type === 'ws') {
+        parts.push('transport=ws', `path=${n(t.path) || '/'}`);
+        const h = g(t as AnyObj, 'headers')?.Host;
+        if (h) parts.push(`host=${h}`);
+      } else {
+        parts.push('transport=tcp');
+      }
+      if (s?.reality && s.reality.public_key) {
+        parts.push(`reality-public-key=${n(s.reality.public_key)}`);
+        if (s.reality.short_id) parts.push(`reality-short-id=${n(s.reality.short_id)}`);
+        if (s.server_name) parts.push(`sni=${n(s.server_name)}`);
+        parts.push('over-tls=true');
+      } else if (s?.enabled) {
+        parts.push('over-tls=true', `sni=${n(s.server_name)}`);
+      }
+      if (node.flow) parts.push(`flow=${n(node.flow)}`);
+      return parts.join(',');
+    }
+    case 'hysteria2': {
+      const parts = [`${tag} = Hysteria2,${server},${port},"${n(node.password)}"`];
+      if (s?.server_name) parts.push(`sni=${n(s.server_name)}`);
+      if (s?.insecure) parts.push('skip-cert-verify=true');
+      const obfs = node.obfs as AnyObj | undefined;
+      if (obfs?.password) parts.push(`salamander-password=${n(obfs.password)}`);
+      if (node.down_mbps) parts.push(`download-bandwidth=${n(node.down_mbps)}`);
+      parts.push('udp=true');
+      return parts.join(',');
+    }
+    case 'http': {
+      const kind = s?.enabled ? 'https' : 'http';
+      const parts = [`${tag} = ${kind},${server},${port}`];
+      const user = n(g(node, 'username'));
+      const pass = n(g(node, 'password'));
+      if (user) parts.push(user, `"${pass}"`);
+      if (s?.enabled && s.server_name) parts.push(`sni=${n(s.server_name)}`);
       return parts.join(',');
     }
     case 'trojan': {
@@ -223,14 +292,36 @@ function quantumultProxy(node: ProxyNode): string | null {
   }
 }
 
+function wgSection(node: ProxyNode): string {
+  const tag = n(node.tag);
+  const peers = (node.peers ?? []) as AnyObj[];
+  const peer = peers[0] ?? {};
+  const addrs = Array.isArray(node.address) ? (node.address as string[]) : [];
+  const v4 = addrs.find((a) => !a.includes(':')) ?? addrs[0] ?? '';
+  const v6 = addrs.find((a) => a.includes(':'));
+  const lines = [`[WireGuard ${tag}]`, `private-key = ${n(node.private_key)}`, `self-ip = ${v4.split('/')[0]}`];
+  if (v6) lines.push(`self-ip-v6 = ${v6.split('/')[0]}`);
+  lines.push(`mtu = ${n(node.mtu) || 1280}`);
+  const parts = [
+    `public-key = ${n(peer.public_key)}`,
+    'allowed-ips = "0.0.0.0/0, ::/0"',
+    `endpoint = ${n(peer.address)}:${n(peer.port)}`,
+  ];
+  if (peer['pre_shared_key']) parts.push(`preshared-key = ${n(peer['pre_shared_key'])}`);
+  lines.push(`peer = (${parts.join(', ')})`, '');
+  return lines.join('\n');
+}
+
 function build(nodes: ProxyNode[], group: string, fn: (n: ProxyNode) => string | null, format: Format): string {
   const lines: string[] = [];
   const names: string[] = [];
+  const sections: string[] = [];
   for (const node of nodes) {
     const line = fn(node);
     if (!line) continue;
     lines.push(line);
     names.push(n(node.tag));
+    if (node.type === 'wireguard') sections.push(wgSection(node));
   }
   if (names.length === 0) return '';
 
@@ -280,6 +371,7 @@ function build(nodes: ProxyNode[], group: string, fn: (n: ProxyNode) => string |
     ...lines,
     '[Proxy Group]',
     `${group} = select, ${names.join(', ')}`,
+    ...(sections.length ? ['', ...sections] : []),
     '[Rule]',
     `FINAL,${group}`,
     '',
