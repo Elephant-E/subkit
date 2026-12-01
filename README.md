@@ -39,7 +39,7 @@
 | Surge | ss、vmess、vless（含 REALITY）、trojan、hysteria2、tuic、anytls、http(s)、socks5、wireguard（`[WireGuard]` 段） |
 | Surfboard | 同 Surge（ss、vmess、vless、trojan、hysteria2、tuic、anytls、http(s)、socks5、wireguard） |
 | Quantumult X | ss、vmess、vless、trojan、http(s)、socks5、hysteria2（beta） |
-| Loon | ss、vmess、vless（含 REALITY）、trojan、hysteria2、http(s)、socks5、wireguard |
+| Loon | ss、vmess、vless（含 REALITY）、trojan、hysteria2、http(s)、socks5 |
 | Quantumult | ss、vmess、trojan、socks5 |
 
 语法依据：[Surge 代理总览](https://manual.nssurge.com/policies/overview.html)、[Surge VLESS](https://manual.nssurge.com/policies/vless.html)、[Surge WireGuard](https://manual.nssurge.com/policies/wireguard.html)、[Surfboard [Proxy]](https://getsurfboard.com/docs/profile-format/proxy/)、[Quantumult X server_local](https://qx.atlucky.me/shi-yong-fang-fa/pei-zhi-wen-jian-xiang-jie/jie-dian/serverlocal-ben-di-jie-dian)、[Loon 节点格式](https://raw.githubusercontent.com/Loon0x00/LoonExampleConfig/master/Nodes/ExampleNodes.list)
@@ -82,8 +82,9 @@ tests/           单元测试与对拍语料
 ```bash
 npm install
 npm run dev          # http://127.0.0.1:8787
-npm test             # 15 个用例
+npm test             # 26 个用例
 npm run parity       # 与 Python 版解析器对拍（需原仓库在 ~/Code/sing-box-subscribe）
+npm run typecheck    # tsc --noEmit（需先装 typescript）
 ```
 
 本地默认文件存储，数据在 `.data/`。
