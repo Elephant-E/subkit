@@ -8,7 +8,7 @@ import { deleteConfig, getConfig, listConfigs, saveConfig, validateConfig, type 
 import { getPreset, listPresets, newId, resolveShort, savePreset, saveShort, type PresetInput } from '../store/presets.ts';
 import { renderUi } from './ui.ts';
 import { getSettings, putSettings, getSources, putSources, type Settings } from '../store/settings.ts';
-import { toSurge, toQuanX, toLoon, toSurfboard, toQuantumult } from '../render/clients.ts';
+import { toSurge, toQuanX, toLoon, toSurfboard, toQuantumult, supportedCount } from '../render/clients.ts';
 import { applyNaming } from '../render/naming.ts';
 import { DEFAULT_SINGBOX, DEFAULT_MIHOMO } from '../render/defaults.ts';
 
@@ -373,7 +373,10 @@ async function serveSubscription(
       target === 'loon' ? toLoon(named, group) :
       target === 'surfboard' ? toSurfboard(named, group) : toQuantumult(named, group);
     if (!text) return new Response('unsupported nodes for ' + target, { status: 422 });
-    void notify(env, `#获取订阅 ${url.pathname}\n格式 ${target} · ${named.length} 节点`);
+    const ok = supportedCount(target, named);
+    headers['x-subkit-nodes'] = String(ok);
+    headers['x-subkit-skipped'] = String(named.length - ok);
+    void notify(env, `#获取订阅 ${url.pathname}\n格式 ${target} · ${ok}/${named.length} 节点`);
     return new Response(text, { headers: { ...headers, 'content-type': 'text/plain; charset=utf-8' } });
   }
 

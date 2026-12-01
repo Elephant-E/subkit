@@ -47,3 +47,17 @@ test('mihomo 输出可序列化且节点数匹配', () => {
   assert.ok(yaml.includes('proxies:'));
   assert.ok((cfg.proxies ?? []).length === nodes.length);
 });
+
+test('Surge 语法符合官方参数形式', async () => {
+  const { toSurge } = await import('../src/render/clients.ts');
+  const nodes = [
+    { type: 'socks', tag: 'S5', server: '1.1.1.1', server_port: 1080, username: 'u', password: 'p' },
+    { type: 'shadowsocks', tag: 'SS', server: '1.2.3.4', server_port: 8388, method: 'aes-256-gcm', password: 'pw' },
+    { type: 'anytls', tag: 'AT', server: '5.5.5.5', server_port: 443, password: 'pw' },
+  ] as never[];
+  const text = toSurge(nodes);
+  assert.ok(text.includes('S5 = socks5, 1.1.1.1, 1080, u, p'));
+  assert.ok(text.includes('SS = ss, 1.2.3.4, 8388, encrypt-method=aes-256-gcm, password=pw'));
+  assert.ok(text.includes('AT = anytls, 5.5.5.5, 443, password=pw'));
+  assert.ok(text.includes('[Proxy Group]'));
+});

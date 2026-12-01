@@ -66,12 +66,35 @@ function surgeProxy(node: ProxyNode): string | null {
     }
     case 'socks':
     case 'http': {
-      const parts = [`${tag} = ${node.type === 'socks' ? 'socks5' : 'http'}, ${server}, ${port}`];
       const user = n(g(node, 'username'));
       const pass = n(g(node, 'password'));
-      if (user) parts.push(`username=${user}`);
-      if (pass) parts.push(`password=${pass}`);
-      if (node.type === 'http' && s?.enabled) parts.push('tls=true');
+      const kind = node.type === 'socks' ? 'socks5' : s?.enabled ? 'https' : 'http';
+      const parts = [`${tag} = ${kind}, ${server}, ${port}`];
+      if (user) parts.push(user);
+      if (pass) parts.push(pass);
+      if (node.type === 'http' && s?.enabled && s.server_name) parts.push(`sni=${n(s.server_name)}`);
+      return parts.join(', ');
+    }
+    case 'vless': {
+      const parts = [`${tag} = vless, ${server}, ${port}, username=${n(node.uuid)}`];
+      if (s?.enabled) parts.push('tls=true');
+      if (s?.server_name) parts.push(`sni=${n(s.server_name)}`);
+      if (t?.type === 'ws') {
+        parts.push('ws=true', `ws-path=${n(t.path) || '/'}`);
+        const host = g(t as AnyObj, 'headers')?.Host;
+        if (host) parts.push(`ws-headers=Host:${host}`);
+      }
+      return parts.join(', ');
+    }
+    case 'tuic': {
+      const parts = [`${tag} = tuic, ${server}, ${port}, token=${n(node.password)}`];
+      if (node.alpn) parts.push(`alpn=${[].concat(node.alpn as never).join(',')}`);
+      if (s?.server_name) parts.push(`sni=${n(s.server_name)}`);
+      return parts.join(', ');
+    }
+    case 'anytls': {
+      const parts = [`${tag} = anytls, ${server}, ${port}, password=${n(node.password)}`];
+      if (s?.server_name) parts.push(`sni=${n(s.server_name)}`);
       return parts.join(', ');
     }
     default:
@@ -110,6 +133,14 @@ function quanxProxy(node: ProxyNode): string | null {
       const parts = [`socks5=${host}`];
       if (g(node, 'username')) parts.push(`username=${n(g(node, 'username'))}`);
       if (g(node, 'password')) parts.push(`password=${n(g(node, 'password'))}`);
+      parts.push(`tag=${tag}`);
+      return parts.join(', ');
+    }
+    case 'http': {
+      const parts = [`${s?.enabled ? 'https' : 'http'}=${host}`];
+      if (g(node, 'username')) parts.push(`username=${n(g(node, 'username'))}`);
+      if (g(node, 'password')) parts.push(`password=${n(g(node, 'password'))}`);
+      if (s?.enabled && s.server_name) parts.push(`tls-host=${n(s.server_name)}`);
       parts.push(`tag=${tag}`);
       return parts.join(', ');
     }
@@ -253,6 +284,18 @@ function build(nodes: ProxyNode[], group: string, fn: (n: ProxyNode) => string |
     `FINAL,${group}`,
     '',
   ].join('\n');
+}
+
+const RENDERERS: Record<Format, (n: ProxyNode) => string | null> = {
+  surge: surgeProxy,
+  surfboard: surfboardProxy,
+  quanx: quanxProxy,
+  loon: loonProxy,
+  quantumult: quantumultProxy,
+};
+
+export function supportedCount(format: Format, nodes: ProxyNode[]): number {
+  return nodes.filter((n) => RENDERERS[format](n) !== null).length;
 }
 
 export function toSurge(nodes: ProxyNode[], group = 'PROXY'): string {
