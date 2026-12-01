@@ -111,8 +111,13 @@ async function handleBuild(request: Request, env: Env): Promise<Response> {
   };
 
   let config: ConfigEntry | null = null;
-  if (body.configId) {
-    config = await getConfig(env.KV, body.configId);
+  let effectiveId = body.configId ?? '';
+  if (!effectiveId && !body.content) {
+    const settings = await getSettings(env.KV);
+    effectiveId = settings.configId ?? '';
+  }
+  if (effectiveId) {
+    config = await getConfig(env.KV, effectiveId);
     if (!config) return json({ ok: false, message: '配置不存在' }, 404);
   } else if (body.content && body.content.trim()) {
     const check = validateConfig(body.content);

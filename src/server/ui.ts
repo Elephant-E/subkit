@@ -111,10 +111,7 @@ td.r{text-align:right;white-space:nowrap}
       </div>
 
       <div class="bar">
-        <label>模板</label>
-        <select id="sub-config" style="min-width:180px"></select>
-        <label id="alt-label">另一内核</label>
-        <select id="sub-alt" style="min-width:160px"></select>
+        <label>节点</label>
         <span class="sp"></span>
         <span class="stats" id="stats"></span>
         <button class="txt" id="preview">预览</button>
@@ -128,7 +125,15 @@ td.r{text-align:right;white-space:nowrap}
     </section>
 
     <section id="view-configs" class="hide">
-      <div class="bar"><label>配置</label><span class="sp"></span><button class="ghost" id="new-config">新建</button></div>
+      <div class="bar">
+        <label>默认模板</label>
+        <select id="bind-config" style="min-width:180px"></select>
+        <label id="alt-label">另一内核</label>
+        <select id="bind-alt" style="min-width:160px"></select>
+        <button class="ghost" id="save-bind">保存</button>
+        <span class="sp"></span>
+        <button class="ghost" id="new-config">新建</button>
+      </div>
       <div id="config-list"></div>
     </section>
 
@@ -206,15 +211,29 @@ function configOptions(selected) {
     c.name + ' · ' + c.core + (c.version ? ' ' + c.version : '') + '</option>').join('');
 }
 
-function syncAlt() {
-  const primary = state.configs.find((c) => c.id === $('sub-config').value);
+function syncBind() {
+  $('bind-config').innerHTML = configOptions(state.settings.configId || '');
+  const primary = state.configs.find((c) => c.id === $('bind-config').value);
   const choices = state.configs.filter((c) => !primary || c.core !== primary.core);
   const cur = state.settings.altConfigId;
-  $('sub-alt').innerHTML = '<option value="">无</option>' + choices
+  $('bind-alt').innerHTML = '<option value="">无</option>' + choices
     .map((c) => '<option value="' + c.id + '"' + (c.id === cur ? ' selected' : '') + '>' + c.name + ' · ' + c.core + '</option>').join('');
   $('alt-label').classList.toggle('hide', choices.length === 0);
-  $('sub-alt').classList.toggle('hide', choices.length === 0);
+  $('bind-alt').classList.toggle('hide', choices.length === 0);
 }
+
+$('bind-config').addEventListener('change', syncBind);
+$('save-bind').addEventListener('click', async () => {
+  const res = await fetch('/api/settings', {
+    method: 'PUT', headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({
+      configId: $('bind-config').value || '',
+      altConfigId: $('bind-alt').value || '',
+    }),
+  });
+  state.settings = (await res.json()).item;
+  syncBind();
+});
 
 async function loadSubs() {
   const [sRes, srcRes, cRes] = await Promise.all([
@@ -226,12 +245,8 @@ async function loadSubs() {
 
   $('token').value = state.settings.token || '';
   $('sources').value = sources.join(NL);
-  $('sub-config').innerHTML = configOptions(state.settings.configId || '');
-  syncAlt();
   renderLinks();
 }
-
-$('sub-config').addEventListener('change', syncAlt);
 
 $('save').addEventListener('click', async () => {
   const sources = $('sources').value.split(NL).map((x) => x.trim()).filter(Boolean);
@@ -274,7 +289,7 @@ $('preview').addEventListener('click', async () => {
   $('stats').textContent = '...';
   const res = await fetch('/api/build', {
     method: 'POST', headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ configId: $('sub-config').value || undefined, sources }),
+    body: JSON.stringify({ sources }),
   });
   const data = await res.json();
   if (!data.ok) {
@@ -294,6 +309,30 @@ $('file').addEventListener('change', async (e) => {
   if (!f) return;
   $('sources').value = [$('sources').value, await f.text()].filter(Boolean).join(NL);
 });
+
+async function loadConfigs() {
+  const [cRes, sRes] = await Promise.all([fetch('/api/configs'), fetch('/api/settings')]);
+  state.configs = (await cRes.json()).items || [];
+  state.settings = (await sRes.json()).item;
+  syncBind();
+
+  const list = $('config-list');
+  if (!state.configs.length) { list.innerHTML = '<div class="empty">无配置</div>'; return; }
+  list.innerHTML = '<table><thead><tr><th>名称</th><th>内核</th><th>版本</th><th>更新</th><th class="r"></th></tr></thead><tbody>' +
+    state.configs.map((c) =>
+      '<tr><td class="n">' + c.name + (c.id === state.settings.configId ? ' <span class="stats">默认</span>' : '') +
+      (c.id === state.settings.altConfigId ? ' <span class="stats">另一内核</span>' : '') + '</td>' +
+      '<td>' + c.core + '</td><td>' + (c.version || '-') + '</td>' +
+      '<td class="mono">' + (c.updatedAt || '').slice(0, 16).replace('T', ' ') + '</td>' +
+      '<td class="r"><button class="txt" data-edit="' + c.id + '">编辑</button> <button class="txt danger" data-del="' + c.id + '">删除</button></td></tr>'
+    ).join('') + '</tbody></table>';
+  list.querySelectorAll('[data-edit]').forEach((b) => b.addEventListener('click', () => openEditor(b.dataset.edit)));
+  list.querySelectorAll('[data-del]').forEach((b) => b.addEventListener('click', async () => {
+    if (!confirm('删除？')) return;
+    await fetch('/api/configs/' + b.dataset.del, { method: 'DELETE' });
+    loadConfigs();
+  }));
+}
 
 async function openEditor(id) {
   state.editingId = id || null;
