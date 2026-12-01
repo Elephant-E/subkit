@@ -69,6 +69,8 @@ pre{background:var(--code-bg);border:1px solid var(--line);border-radius:5px;pad
   white-space:pre-wrap;word-break:break-all}
 .outbar{display:flex;gap:10px;align-items:center;margin-bottom:8px;font-size:12px;color:var(--text-3)}
 .outbar b{color:var(--text);font-weight:500}
+pre.err{color:#c0392b;border-color:#e2b1ac;background:#fdf4f3}
+body.dark pre.err{color:#ff8b80;border-color:#5a3330;background:#1f1716}
 table{width:100%;border-collapse:collapse;font-size:13px}
 th{text-align:left;font-weight:400;color:var(--text-3);font-size:12px;padding:0 10px 7px 0;border-bottom:1px solid var(--line)}
 td{padding:8px 10px 8px 0;border-bottom:1px solid var(--line-2);color:var(--text-2)}
@@ -101,8 +103,8 @@ td.r{text-align:right;white-space:nowrap}
       <div class="bar">
         <label>配置</label>
         <select id="gen-config" style="min-width:220px"></select>
-        <label>备用</label>
-        <select id="gen-alt-config" style="min-width:180px"></select>
+        <label id="alt-label">另一内核</label>
+        <select id="gen-alt-config" style="min-width:180px" title="保存预设时一起存下，同一个订阅地址按客户端返回对应格式"></select>
         <span class="sp"></span>
         <span class="outbar" id="status" style="margin:0"></span>
         <button class="primary" id="run">生成</button>
@@ -185,6 +187,7 @@ document.querySelectorAll('aside nav button').forEach((b) => b.addEventListener(
 
 function sources() { return $('sources').value.trim(); }
 
+$('gen-config').addEventListener('change', () => loadConfigs());
 $('pick-file').addEventListener('click', () => $('file').click());
 $('file').addEventListener('change', async (e) => {
   const f = e.target.files && e.target.files[0];
@@ -199,9 +202,14 @@ async function loadConfigs() {
   $('gen-config').innerHTML = state.configs.length
     ? state.configs.map((c) => '<option value="' + c.id + '">' + c.name + ' · ' + c.core + (c.version ? ' ' + c.version : '') + '</option>').join('')
     : '<option value="">无配置</option>';
-  $('gen-alt-config').innerHTML = '<option value="">无</option>' + state.configs
+  $('run').disabled = false;
+  const altSelect = $('gen-alt-config');
+  const primary = state.configs.find((c) => c.id === $('gen-config').value) || state.configs[0];
+  const altChoices = state.configs.filter((c) => !primary || c.core !== primary.core);
+  altSelect.innerHTML = '<option value="">无</option>' + altChoices
     .map((c) => '<option value="' + c.id + '">' + c.name + ' · ' + c.core + '</option>').join('');
-  $('run').disabled = state.configs.length === 0;
+  $('alt-label').classList.toggle('hide', altChoices.length === 0);
+  altSelect.classList.toggle('hide', altChoices.length === 0);
 
   const list = $('config-list');
   if (!state.configs.length) { list.innerHTML = '<div class="empty">无配置</div>'; return; }
@@ -272,10 +280,21 @@ $('edit-save').addEventListener('click', async () => {
   show('configs');
 });
 
+function showError(msg) {
+  $('stats').innerHTML = '';
+  const pre = $('output');
+  pre.classList.add('err');
+  pre.textContent = msg;
+  $('status').textContent = '';
+}
+
 $('run').addEventListener('click', async () => {
   const btn = $('run');
+  if (!state.configs.length) { showError('没有配置：先在「配置」里新建一份模板'); return; }
+  if (!sources()) { showError('订阅源为空'); return; }
   btn.disabled = true;
-  $('status').textContent = '...';
+  btn.textContent = '生成中';
+  $('status').textContent = '';
   try {
     const res = await fetch('/api/build', {
       method: 'POST',
@@ -283,18 +302,25 @@ $('run').addEventListener('click', async () => {
       body: JSON.stringify({ configId: $('gen-config').value, sources: sources() }),
     });
     const data = await res.json();
-    if (!data.ok) { $('status').textContent = data.message || '失败'; return; }
+    if (!data.ok) {
+      const extra = data.failedSources && data.failedSources.length ? '（' + data.failedSources.length + ' 个源拉取失败）' : '';
+      showError((data.message || '生成失败') + extra);
+      return;
+    }
     state.output = data.output || '';
-    $('output').textContent = state.output;
+    const pre = $('output');
+    pre.classList.remove('err');
+    pre.textContent = state.output;
     const chips = Object.entries(data.byType || {}).map(([k, v]) => k + ' ' + v).join(' · ');
     $('stats').innerHTML = '<b>' + data.core + '</b>' + (data.version ? ' ' + data.version : '') +
       ' · 节点 <b>' + data.nodeCount + '</b>' + (chips ? ' · ' + chips : '') +
       (data.failedSources && data.failedSources.length ? ' · 失败源 ' + data.failedSources.length : '');
     $('status').textContent = '';
   } catch (err) {
-    $('status').textContent = err.message;
+    showError(err.message);
   } finally {
-    btn.disabled = state.configs.length === 0;
+    btn.disabled = false;
+    btn.textContent = '生成';
   }
 });
 
