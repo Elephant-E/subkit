@@ -114,7 +114,7 @@ async function handleBuild(request: Request, env: Env): Promise<Response> {
   let effectiveId = body.configId ?? '';
   if (!effectiveId && !body.content) {
     const settings = await getSettings(env.KV);
-    effectiveId = settings.configId ?? '';
+    effectiveId = (body.core === 'mihomo' ? settings.mihomoConfigId : settings.singboxConfigId) ?? '';
   }
   if (effectiveId) {
     config = await getConfig(env.KV, effectiveId);
@@ -218,13 +218,15 @@ async function handlePresets(request: Request, env: Env, id?: string): Promise<R
 const CLASH_UA = /clash|mihomo|stash|verge|flclash|clashx|clashmi/i;
 const SINGBOX_UA = /sing-?box|sfa|sfi|sfm|karing|hiddify/i;
 
-async function pickConfigByCore(env: Env, preset: { configId?: string; altConfigId?: string }, core: 'singbox' | 'mihomo'): Promise<ConfigEntry | null> {
-  if (!preset.configId) return null;
-  const primary = await getConfig(env.KV, preset.configId);
-  const alt = preset.altConfigId ? await getConfig(env.KV, preset.altConfigId) : null;
-  if (primary?.core === core) return primary;
-  if (alt?.core === core) return alt;
-  return null;
+async function pickConfigByCore(
+  env: Env,
+  bound: { singboxConfigId?: string; mihomoConfigId?: string },
+  core: 'singbox' | 'mihomo',
+): Promise<ConfigEntry | null> {
+  const id = core === 'mihomo' ? bound.mihomoConfigId : bound.singboxConfigId;
+  if (!id) return null;
+  const config = await getConfig(env.KV, id);
+  return config && config.core === core ? config : null;
 }
 
 function buildInputFor(config: ConfigEntry | null, core: 'singbox' | 'mihomo', nodes: ProxyNode[], version?: string) {
@@ -313,7 +315,7 @@ async function serveSubscription(
   request: Request,
   url: URL,
   sources: string[],
-  bound: { configId?: string; altConfigId?: string },
+  bound: { singboxConfigId?: string; mihomoConfigId?: string },
 ): Promise<Response> {
   const { nodes, links, userinfo } = await collectNodes(sources);
   if (nodes.length === 0) return new Response('no nodes', { status: 422 });

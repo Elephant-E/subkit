@@ -4,8 +4,8 @@ import { newId } from './presets.ts';
 export type Settings = {
   enabled: boolean;
   token: string;
-  configId?: string;
-  altConfigId?: string;
+  singboxConfigId?: string;
+  mihomoConfigId?: string;
 };
 
 const SETTINGS_KEY = 'settings';
@@ -28,8 +28,8 @@ export async function putSettings(kv: KV, input: Partial<Settings>): Promise<Set
   const next: Settings = {
     enabled: input.enabled ?? cur.enabled,
     token: input.token ?? cur.token,
-    configId: input.configId !== undefined ? input.configId : cur.configId,
-    altConfigId: input.altConfigId !== undefined ? input.altConfigId : cur.altConfigId,
+    singboxConfigId: input.singboxConfigId !== undefined ? input.singboxConfigId : cur.singboxConfigId,
+    mihomoConfigId: input.mihomoConfigId !== undefined ? input.mihomoConfigId : cur.mihomoConfigId,
   };
   if (next.enabled && !next.token) next.token = newId(12);
   await kv.put(SETTINGS_KEY, JSON.stringify(next));

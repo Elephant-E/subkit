@@ -199,7 +199,10 @@ td.r{text-align:right;white-space:nowrap}
           <div class="card-head"><span class="card-title">模板</span><span class="meta">未绑定时使用内置默认结构</span><span class="sp"></span>
             <button class="btn" id="save-bind">保存</button>
           </div>
-          <div class="card-body"><select id="bind-config" style="width:100%"></select></div>
+          <div class="card-body grid2">
+            <label class="field"><span>sing-box</span><select id="bind-singbox"></select></label>
+            <label class="field"><span>mihomo</span><select id="bind-mihomo"></select></label>
+          </div>
         </div>
 
         <div class="card"><div id="config-list"></div></div>
@@ -278,10 +281,11 @@ document.querySelectorAll('[data-copy]').forEach((b) => b.addEventListener('clic
   setTimeout(() => { b.textContent = t; }, 1200);
 }));
 
-function configOptions(selected) {
+function configOptions(selected, core) {
   const head = '<option value=""' + (!selected ? ' selected' : '') + '>默认</option>';
-  if (!state.configs.length) return head;
-  return head + state.configs.map((c) =>
+  const list = core ? state.configs.filter((c) => c.core === core) : state.configs;
+  if (!list.length) return head;
+  return head + list.map((c) =>
     '<option value="' + c.id + '"' + (c.id === selected ? ' selected' : '') + '>' +
     c.name + ' · ' + c.core + (c.version ? ' ' + c.version : '') + '</option>').join('');
 }
@@ -356,13 +360,16 @@ async function loadConfigs() {
   const [cRes, sRes] = await Promise.all([fetch('/api/configs'), fetch('/api/settings')]);
   state.configs = (await cRes.json()).items || [];
   state.settings = (await sRes.json()).item;
-  $('bind-config').innerHTML = configOptions(state.settings.configId || '');
+  $('bind-singbox').innerHTML = configOptions(state.settings.singboxConfigId || '', 'singbox');
+  $('bind-mihomo').innerHTML = configOptions(state.settings.mihomoConfigId || '', 'mihomo');
 
   const list = $('config-list');
   if (!state.configs.length) { list.innerHTML = '<div class="empty">无配置</div>'; return; }
   list.innerHTML = '<table><thead><tr><th>名称</th><th>内核</th><th>版本</th><th>更新</th><th class="r"></th></tr></thead><tbody>' +
     state.configs.map((c) =>
-      '<tr><td class="n">' + c.name + (c.id === state.settings.configId ? '<span class="tag">使用中</span>' : '') + '</td>' +
+      '<tr><td class="n">' + c.name +
+      (c.id === state.settings.singboxConfigId || c.id === state.settings.mihomoConfigId ? '<span class="tag">使用中</span>' : '') +
+      '</td>' +
       '<td>' + c.core + '</td><td>' + (c.version || '-') + '</td>' +
       '<td class="mono">' + (c.updatedAt || '').slice(0, 16).replace('T', ' ') + '</td>' +
       '<td class="r"><button class="btn link" data-edit="' + c.id + '">编辑</button> <button class="btn link danger" data-del="' + c.id + '">删除</button></td></tr>'
@@ -378,7 +385,10 @@ async function loadConfigs() {
 $('save-bind').addEventListener('click', async () => {
   const res = await fetch('/api/settings', {
     method: 'PUT', headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ configId: $('bind-config').value || '' }),
+    body: JSON.stringify({
+      singboxConfigId: $('bind-singbox').value || '',
+      mihomoConfigId: $('bind-mihomo').value || '',
+    }),
   });
   state.settings = (await res.json()).item;
   loadConfigs();
