@@ -1,0 +1,8 @@
+name = "subkit"
+main = "src/worker.ts"
+compatibility_date = "2026-07-09"
+compatibility_flags = ["nodejs_compat"]
+
+[[kv_namespaces]]
+binding = "SUBKIT_KV"
+id = "00000000000000000000000000000000"

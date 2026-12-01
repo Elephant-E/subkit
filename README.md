@@ -1,0 +1,79 @@
+# subkit
+
+多协议、多内核的订阅与配置管理台。
+
+**默认不内置任何配置**：模板由你自己新建、粘贴或导入，存进 KV 后长期管理。
+
+## 能力
+
+- 解析 12 类协议：vmess、vless、trojan、shadowsocks、hysteria、hysteria2、tuic、anytls、socks、http(s)、wireguard
+- 双内核：sing-box（1.11 ~ 1.15，模板决定 DNS 写法）与 mihomo（YAML）
+- 配置管理：Web 内新建 / 编辑 / 删除 / 导入（文件或粘贴）；sing-box 版本用下拉选择（1.11 ~ 1.15）
+- 输入方式：单个文本框一次粘贴多条（订阅 URL / 节点链接 / YAML / JSON / base64），或从文件导入
+- 预设与短链：把「配置 + 订阅源」存成预设，生成 `/s/<code>` 直接当订阅地址
+- 存储：Cloudflare KV / Upstash / 本地文件 / 内存
+
+## 目录
+
+```
+src/parsers/     协议解析（输出统一 IR）
+src/render/      sing-box / mihomo 渲染、YAML 序列化、版本能力表
+src/fetch/       UA 探测与格式识别
+src/transform/   Clash → IR 反向转换
+src/store/       KV 抽象、配置与预设
+src/server/      路由与 Web UI
+tests/           单元测试与对拍语料
+```
+
+## 本地开发
+
+```bash
+npm install
+npm run dev          # http://127.0.0.1:8787
+npm test             # 15 个用例
+npm run parity       # 与 Python 版解析器对拍（需原仓库在 ~/Code/sing-box-subscribe）
+```
+
+本地默认文件存储，数据在 `.data/`。
+
+## 部署
+
+### Cloudflare Workers
+
+```bash
+npx wrangler kv namespace create SUBKIT_KV   # 把 id 填进 wrangler.toml
+npm run deploy
+```
+
+### Docker
+
+```bash
+docker compose up -d --build   # http://127.0.0.1:8787，数据在 ./data
+```
+
+### Vercel
+
+构建入口 `api/index.ts`。要持久化配置与预设，需配置 `UPSTASH_REDIS_REST_URL` / `UPSTASH_REDIS_REST_TOKEN`；未配置时用内存存储，实例重启即失效。
+
+## API
+
+| 方法 | 路径 | 说明 |
+|---|---|---|
+| GET | `/api/health` | 健康检查 |
+| GET/POST | `/api/configs` | 配置列表 / 新建 |
+| GET/PUT/DELETE | `/api/configs/:id` | 配置详情 / 更新 / 删除 |
+| POST | `/api/build` | `{configId, sources}` → 配置文本 |
+| GET/POST | `/api/presets` | 预设列表 / 新建（返回短码） |
+| GET/DELETE | `/api/presets/:id` | 预设详情 / 删除 |
+| GET | `/sub/:id` | 按预设生成订阅 |
+| GET | `/s/:code` | 短链订阅 |
+| GET | `/config/<urlencoded 订阅地址>?config=<配置ID>` | 兼容旧版路径 |
+
+## 版本兼容
+
+| sing-box | DNS 写法 | wireguard |
+|---|---|---|
+| 1.11 | legacy（`address`） | endpoints |
+| 1.12 ~ 1.15 | 新写法（`type`） | endpoints |
+
+`anytls` 需要 1.12+，渲染时按目标版本自动过滤。

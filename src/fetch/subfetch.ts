@@ -1,0 +1,97 @@
+import { detect, USABLE } from './detect.ts';
+import type { ProxyNode } from '../parsers/types.ts';
+
+export const CLIENT_UA = [
+  'v2rayN/6.31',
+  'clash.meta',
+  'sing-box 1.11.0',
+  'Shadowrocket/2.2.62',
+];
+
+export const BROWSER_UA =
+  'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/16.5 Safari/605.1.15';
+
+export type Attempt = { ua: string; status: number; size: number; fmt: string };
+
+export type FetchResult = {
+  ok: boolean;
+  fmt: string;
+  text: string;
+  nodes: ProxyNode[];
+  ua?: string;
+  status?: number;
+  attempts: Attempt[];
+  error?: string;
+};
+
+const uaCache = new Map<string, string>();
+
+export type FetchOptions = {
+  timeoutMs?: number;
+  retries?: number;
+  uaList?: string[];
+  verbose?: boolean;
+};
+
+function hostOf(url: string): string {
+  try {
+    return new URL(url).host;
+  } catch {
+    return '';
+  }
+}
+
+export async function fetchSubscription(url: string, options: FetchOptions = {}): Promise<FetchResult> {
+  const timeoutMs = options.timeoutMs ?? 30000;
+  const retries = options.retries ?? 2;
+  const verbose = options.verbose ?? false;
+  const host = hostOf(url);
+  const cached = uaCache.get(host);
+
+  const sequence: string[] = [];
+  for (const ua of [...(options.uaList ?? []), ...(cached ? [cached] : []), ...CLIENT_UA, BROWSER_UA]) {
+    if (ua && !sequence.includes(ua)) sequence.push(ua);
+  }
+
+  const attempts: Attempt[] = [];
+  let lastError: string | undefined;
+
+  for (const ua of sequence) {
+    for (let i = 0; i < retries; i += 1) {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), timeoutMs);
+      let resp: Response;
+      try {
+        resp = await fetch(url, { headers: { 'User-Agent': ua }, signal: controller.signal });
+      } catch (err) {
+        lastError = `${(err as Error).name}: ${(err as Error).message}`;
+        continue;
+      } finally {
+        clearTimeout(timer);
+      }
+
+      if (resp.status !== 200) {
+        attempts.push({ ua, status: resp.status, size: 0, fmt: `http-${resp.status}` });
+        break;
+      }
+
+      const text = await resp.text();
+      const d = detect(text);
+      attempts.push({ ua, status: resp.status, size: text.length, fmt: d.fmt });
+
+      if (USABLE.includes(d.fmt)) {
+        if (host) uaCache.set(host, ua);
+        if (verbose) console.log(`fetch ok: ua=${ua} fmt=${d.fmt} ${text.length}B`);
+        return { ok: true, fmt: d.fmt, text: d.text, nodes: d.nodes, ua, status: resp.status, attempts };
+      }
+      break;
+    }
+  }
+
+  if (verbose) {
+    console.log('fetch failed:');
+    for (const a of attempts) console.log(`  ua=${a.ua} status=${a.status} size=${a.size} fmt=${a.fmt}`);
+    if (lastError) console.log(`  error=${lastError}`);
+  }
+  return { ok: false, fmt: 'unknown', text: '', nodes: [], attempts, error: lastError };
+}
