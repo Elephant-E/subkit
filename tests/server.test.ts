@@ -191,6 +191,23 @@ test('同名 server:port 去重', async () => {
   assert.equal(out.nodeCount, 1);
 });
 
+test('缺少目标内核配置时降级 base64', async () => {
+  const cfg = await createConfig('fb-cfg', SB_TEMPLATE, 'singbox');
+  const create = await handleRequest(
+    req('/api/presets', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ name: 'fb', configId: cfg.id, sources: ['ss://YWVzLTI1Ni1nY206cGFzczE@1.2.3.4:8388#A'] }),
+    }),
+    env,
+  );
+  const short = (await create.json()).short;
+  const res = await handleRequest(req(`/s/${short}?clash`), env);
+  const text = await res.text();
+  const decoded = Buffer.from(text, 'base64').toString('utf8');
+  assert.ok(decoded.includes('ss://'));
+});
+
 test('旧路径需要 config 参数', async () => {
   const res = await handleRequest(req('/config/ss%3A%2F%2FYWVzLTI1Ni1nY206cGFzczE%401.2.3.4%3A8388%23A'), env);
   assert.equal(res.status, 400);

@@ -257,7 +257,10 @@ async function buildByPreset(env: Env, presetId: string, request: Request, url: 
   }
 
   const config = await pickConfigByCore(env, preset, target);
-  if (!config) return new Response(`缺少 ${target} 配置`, { status: 422 });
+  if (!config) {
+    const body = b64(links.join('\n'));
+    return new Response(body, { headers: { ...headers, 'content-type': 'text/plain; charset=utf-8' } });
+  }
 
   const out = await build({
     core: config.core,
