@@ -16,18 +16,18 @@ body{background:var(--bg);color:var(--text);font-size:15px;line-height:1.7;
   font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
   -webkit-font-smoothing:antialiased}
 .shell{display:flex;min-height:100vh}
-.side{width:236px;flex:none;background:var(--side);border-right:1px solid var(--line-soft);
+.side{width:228px;flex:none;background:var(--side);border-right:1px solid var(--line-soft);
   padding:28px 0;position:sticky;top:0;height:100vh;display:flex;flex-direction:column}
-.brand{padding:0 22px 26px;font-size:18px;font-weight:650;letter-spacing:-.01em;display:flex;align-items:center;gap:8px}
-.brand i{width:8px;height:8px;border-radius:50%;background:var(--accent);display:inline-block}
-.brand small{display:block;font-size:12px;color:var(--text-3);font-weight:400;margin-top:8px;letter-spacing:0}
+.brand{padding:0 22px 30px;display:flex;flex-direction:column;gap:3px}
+.brand strong{font-size:17px;font-weight:650;letter-spacing:-.01em;line-height:1.2}
+.brand span{font-size:11.5px;color:var(--text-3);letter-spacing:.02em;white-space:nowrap}
 .side nav{display:flex;flex-direction:column;gap:2px;padding:0 12px}
 .side nav button{background:none;border:0;color:var(--text-2);text-align:left;padding:10px 12px;
   font-size:14px;cursor:pointer;border-radius:8px;transition:.15s}
-.side nav button:hover{background:#17171b;color:var(--text)}
-.side nav button.on{background:var(--accent-soft);color:#cfe0ff}
+.side nav button:hover{background:#131418;color:var(--text)}
+.side nav button.on{background:#15171c;color:#fff;box-shadow:inset 2px 0 0 var(--accent)}
 .side .foot{padding:0 22px;margin-top:auto;font-size:12px;color:var(--text-3);line-height:1.8}
-.main{flex:1;min-width:0;padding:36px 44px 80px;max-width:1320px}
+.main{flex:1;min-width:0;padding:40px 48px 80px;max-width:1220px}
 .head{margin-bottom:28px}
 .head h1{font-size:24px;font-weight:650;letter-spacing:-.01em}
 .head p{color:var(--text-2);font-size:14px;margin-top:8px;max-width:760px}
@@ -86,7 +86,7 @@ td.right{text-align:right;white-space:nowrap}
 <body>
 <div class="shell">
   <aside class="side">
-    <div class="brand"><i></i>subkit<small>sing-box / mihomo 订阅管理</small></div>
+    <div class="brand"><strong>subkit</strong><span>订阅管理台</span></div>
     <nav>
       <button data-view="gen" class="on">生成配置</button>
       <button data-view="configs">配置模板</button>
