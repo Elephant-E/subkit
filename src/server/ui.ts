@@ -5,6 +5,7 @@ export function renderUi(): string {
 <title>subkit</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><rect width='16' height='16' fill='%23111'/><rect x='3' y='7' width='10' height='2' fill='%23e8e8ea'/></svg>"/>
 <style>
+*{margin:0;padding:0;box-sizing:border-box}
 :root{
   --bg:#ffffff;--panel:#ffffff;--panel-2:#f2f4f7;--line:#c8ced7;--line-2:#e4e8ee;
   --text:#111418;--text-2:#4c545f;--text-3:#7b8390;--accent:#2f6fed;
@@ -17,6 +18,10 @@ body.dark{
   --btn:#e9ebef;--btn-hover:#d8dbe1;--btn-text:#111418;
   --code-bg:#16171a;--side-bg:#141519;
 }
+html{background:var(--bg)}
+body{background:var(--bg);color:var(--text);font-size:13px;line-height:1.6;
+  font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
+  -webkit-font-smoothing:antialiased}
 .app{display:flex;min-height:100vh}
 aside{width:168px;flex:none;background:var(--side-bg);border-right:1px solid var(--line-2);padding:18px 0;display:flex;flex-direction:column}
 .brand{padding:0 16px 18px;font-size:15px;font-weight:600;letter-spacing:-.01em;color:var(--text)}
@@ -49,13 +54,17 @@ button.ghost:disabled{opacity:.4;cursor:default}
 button.txt{background:none;border:0;color:var(--text-2);font-size:12px;cursor:pointer;padding:0}
 button.txt:hover{color:var(--text)}
 button.txt.danger:hover{color:#d0342c}
-.split{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px;align-items:stretch;height:calc(100vh - 152px);min-height:320px}
+.split{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px;
+  height:calc(100vh - 106px);min-height:320px}
+.split>*{min-width:0;min-height:0}
+.rightcol{display:flex;flex-direction:column;min-height:0}
+.rightcol .outbar{flex:none}
 @media(max-width:1000px){.split{grid-template-columns:1fr}}
-textarea{width:100%;height:100%;min-height:280px;resize:none;color:var(--text);background:var(--code-bg);
+textarea{width:100%;height:100%;min-height:0;resize:none;color:var(--text);background:var(--code-bg);
   font-family:"SF Mono","Fira Code",ui-monospace,monospace;font-size:12.5px;line-height:1.8}
 textarea::placeholder{color:var(--text-3)}
 pre{background:var(--code-bg);border:1px solid var(--line);border-radius:5px;padding:10px;
-  height:calc(100% - 26px);overflow:auto;
+  flex:1;min-height:0;height:auto;overflow:auto;
   font-family:"SF Mono","Fira Code",ui-monospace,monospace;font-size:12px;line-height:1.75;color:var(--text);
   white-space:pre-wrap;word-break:break-all}
 .outbar{display:flex;gap:10px;align-items:center;margin-bottom:8px;font-size:12px;color:var(--text-3)}
@@ -101,7 +110,7 @@ td.r{text-align:right;white-space:nowrap}
       </div>
       <div class="split">
         <textarea id="sources" placeholder="https://example.com/sub&#10;ss://...&#10;vmess://..."></textarea>
-        <div>
+        <div class="rightcol">
           <div class="outbar">
             <span id="stats"></span>
             <span class="sp" style="flex:1"></span>
