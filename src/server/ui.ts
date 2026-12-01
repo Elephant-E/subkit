@@ -3,6 +3,7 @@ export function renderUi(): string {
 <html lang="zh-CN"><head><meta charset="utf-8"/>
 <meta name="viewport" content="width=device-width,initial-scale=1"/>
 <title>subkit</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><rect width='16' height='16' fill='%23111'/><rect x='3' y='7' width='10' height='2' fill='%23e8e8ea'/></svg>"/>
 <style>
 :root{
   --bg:#0b0b0c;--panel:#111113;--panel-2:#17171a;--line:#232327;--line-2:#1a1a1d;
@@ -40,13 +41,13 @@ button.ghost:disabled{opacity:.4;cursor:default}
 button.txt{background:none;border:0;color:var(--text-2);font-size:12px;cursor:pointer;padding:0}
 button.txt:hover{color:var(--text)}
 button.txt.danger:hover{color:#e2564f}
-.split{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px;align-items:stretch}
+.split{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px;align-items:stretch;height:calc(100vh - 152px);min-height:320px}
 @media(max-width:1000px){.split{grid-template-columns:1fr}}
-textarea{width:100%;height:calc(100vh - 190px);min-height:280px;resize:none;color:#e8e8ea;
+textarea{width:100%;height:100%;min-height:280px;resize:none;color:#e8e8ea;
   font-family:"SF Mono","Fira Code",ui-monospace,monospace;font-size:12.5px;line-height:1.8}
 textarea::placeholder{color:#5a5a62}
 pre{background:var(--panel);border:1px solid var(--line);border-radius:5px;padding:10px;
-  height:calc(100vh - 248px);min-height:230px;overflow:auto;
+  height:calc(100% - 26px);overflow:auto;
   font-family:"SF Mono","Fira Code",ui-monospace,monospace;font-size:12px;line-height:1.75;color:#cfcfd6;
   white-space:pre-wrap;word-break:break-all}
 .outbar{display:flex;gap:10px;align-items:center;margin-bottom:8px;font-size:12px;color:var(--text-3)}
