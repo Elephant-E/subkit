@@ -7,16 +7,17 @@
 固定订阅地址，改节点不用改地址：
 
 ```
-/sub?token=xxx&clash   → mihomo YAML
-/sub?token=xxx&sb      → sing-box JSON
-/sub?token=xxx&sub     → base64 链接列表
-/sub?token=xxx&surge   → Surge
-/sub?token=xxx&quanx   → Quantumult X
-/sub?token=xxx&loon    → Loon
-/sub?token=xxx&surfboard → Surfboard
-/sub?token=xxx&quantumult → Quantumult
-/<token>?clash         → 同样的内容，路径当密码
+/<token>?clash       → mihomo YAML
+/<token>?sb          → sing-box JSON
+/<token>?sub         → base64 链接列表
+/<token>?surge       → Surge
+/<token>?quanx       → Quantumult X
+/<token>?loon        → Loon
+/<token>?surfboard   → Surfboard
+/<token>?quantumult  → Quantumult
 ```
+
+路径本身就是密码（沿用旧项目形态）；`/sub?token=<token>` 作为等价写法保留。
 
 支持的客户端与入口：
 

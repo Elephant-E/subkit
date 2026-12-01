@@ -311,8 +311,8 @@ function setOut(text, isErr) {
 
 function renderLinks() {
   const s = state.settings;
-  const q = s.token ? '?token=' + encodeURIComponent(s.token) + '&' : '?';
-  const base = location.origin + '/sub' + q;
+  const key = s.token || '';
+  const base = location.origin + '/' + (key ? encodeURIComponent(key) : 'sub') + '?';
   $('link-clash').textContent = base + 'clash';
   $('link-sb').textContent = base + 'sb';
   $('link-sub').textContent = base + 'sub';
