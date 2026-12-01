@@ -66,8 +66,16 @@ docker compose up -d --build   # http://127.0.0.1:8787，数据在 ./data
 | GET/POST | `/api/presets` | 预设列表 / 新建（返回短码） |
 | GET/DELETE | `/api/presets/:id` | 预设详情 / 删除 |
 | GET | `/sub/:id` | 按预设生成订阅 |
-| GET | `/s/:code` | 短链订阅 |
+| GET | `/s/:code` | 短链订阅（按 UA 自动选 sing-box / mihomo / base64，可用 `?clash` `?sb` `?sub` 强制） |
 | GET | `/config/<urlencoded 订阅地址>?config=<配置ID>` | 兼容旧版路径 |
+
+## 订阅端点行为
+
+- **格式协商**：Clash 系 UA → mihomo YAML；sing-box 系 UA → sing-box JSON；其他或 `?sub` → base64 链接列表
+- **强制格式**：`?clash` / `?mihomo` / `?singbox` / `?sb` / `?sub` / `?target=`
+- **响应头**：`Profile-Update-Interval`、`Profile-web-page-url`、`Content-Disposition`（文件名取 `SUB_NAME`），上游有流量信息时透传 `Subscription-Userinfo`
+- **去重**：按 `server:port` 去重
+- **访问保护**：设置 `ACCESS_TOKEN` 后，订阅地址必须带 `?token=`
 
 ## 版本兼容
 

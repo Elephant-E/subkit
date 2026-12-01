@@ -18,7 +18,13 @@ const server = createServer(async (req, res) => {
   });
 
   try {
-    const response = await handleRequest(request, { KV: kv });
+    const response = await handleRequest(request, {
+      KV: kv,
+      FETCH_PROXY: process.env.FETCH_PROXY,
+      ACCESS_TOKEN: process.env.ACCESS_TOKEN,
+      SUB_UPDATE_INTERVAL: process.env.SUB_UPDATE_INTERVAL,
+      SUB_NAME: process.env.SUB_NAME,
+    });
     res.writeHead(response.status, Object.fromEntries(response.headers.entries()));
     const buf = Buffer.from(await response.arrayBuffer());
     res.end(buf);

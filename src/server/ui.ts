@@ -194,7 +194,7 @@ td.right{text-align:right;white-space:nowrap}
     <section id="view-presets" class="hide">
       <div class="head">
         <h1>预设与订阅</h1>
-        <p>把「配置 + 订阅源」存成预设，得到的 /s/&lt;code&gt; 可以直接填到客户端里当订阅地址。</p>
+        <p>把「配置 + 订阅源」存成预设，得到的 /s/&lt;code&gt; 可以直接填到客户端里当订阅地址。同一个地址会自动按客户端 UA 返回对应格式，也可以加参数强制：<span class="mono">?clash</span> / <span class="mono">?sb</span> / <span class="mono">?sub</span>（base64）。</p>
       </div>
       <div id="preset-list"></div>
     </section>

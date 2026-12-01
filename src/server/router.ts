@@ -8,7 +8,7 @@ import { deleteConfig, getConfig, listConfigs, saveConfig, validateConfig, type 
 import { getPreset, listPresets, newId, resolveShort, savePreset, saveShort, type PresetInput } from '../store/presets.ts';
 import { renderUi } from './ui.ts';
 
-export type Env = { KV: KV; ASSETS?: unknown; FETCH_PROXY?: string };
+export type Env = { KV: KV; ASSETS?: unknown; FETCH_PROXY?: string; ACCESS_TOKEN?: string; SUB_UPDATE_INTERVAL?: string; SUB_NAME?: string };
 
 const JSON_HEADERS = { 'content-type': 'application/json; charset=utf-8' };
 
@@ -20,13 +20,28 @@ function splitSources(raw: string): string[] {
   return raw.split(/[\n\r]+/).map((s) => s.trim()).filter(Boolean);
 }
 
-async function collectNodes(sources: string[]): Promise<{ nodes: ProxyNode[]; failed: string[]; detail: unknown[] }> {
+function dedupeNodes(nodes: ProxyNode[]): ProxyNode[] {
+  const seen = new Set<string>();
+  const out: ProxyNode[] = [];
+  for (const n of nodes) {
+    const key = `${n.server}:${n.server_port}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push(n);
+  }
+  return out;
+}
+
+async function collectNodes(sources: string[]): Promise<{ nodes: ProxyNode[]; failed: string[]; detail: unknown[]; userinfo?: string | null; links: string[] }> {
   const nodes: ProxyNode[] = [];
   const failed: string[] = [];
   const detail: unknown[] = [];
+  const links: string[] = [];
+  let userinfo: string | null = null;
   for (const src of sources) {
     if (!/^https?:\/\//i.test(src)) {
       nodes.push(...parseText(src));
+      links.push(src);
       continue;
     }
     const r = await fetchSubscription(src, { verbose: false });
@@ -35,14 +50,18 @@ async function collectNodes(sources: string[]): Promise<{ nodes: ProxyNode[]; fa
       detail.push({ url: src, attempts: r.attempts, error: r.error });
       continue;
     }
+    if (r.userinfo && !userinfo) userinfo = r.userinfo;
     if (r.nodes.length === 0 && parseText(r.text).length === 0) {
       failed.push(src);
       detail.push({ url: src, fmt: r.fmt, size: r.text.length, attempts: r.attempts });
       continue;
     }
+    if (r.fmt === 'uri-list') {
+      links.push(...r.text.split(/\r?\n/).map((x) => x.trim()).filter((x) => x && !x.startsWith('#')));
+    }
     nodes.push(...(r.nodes.length > 0 ? r.nodes : parseText(r.text)));
   }
-  return { nodes, failed, detail };
+  return { nodes: dedupeNodes(nodes), failed, detail, userinfo, links };
 }
 
 function templateOf(config: ConfigEntry): unknown {
@@ -178,32 +197,67 @@ async function handlePresets(request: Request, env: Env, id?: string): Promise<R
 const CLASH_UA = /clash|mihomo|stash|verge|flclash|clashx|clashmi/i;
 const SINGBOX_UA = /sing-?box|sfa|sfi|sfm|karing|hiddify/i;
 
-async function pickConfigByUA(env: Env, preset: { configId: string; altConfigId?: string }, request: Request): Promise<ConfigEntry | null> {
+async function pickConfigByCore(env: Env, preset: { configId: string; altConfigId?: string }, core: 'singbox' | 'mihomo'): Promise<ConfigEntry | null> {
   const primary = await getConfig(env.KV, preset.configId);
   const alt = preset.altConfigId ? await getConfig(env.KV, preset.altConfigId) : null;
-  const ua = request.headers.get('user-agent') ?? '';
-
-  if (CLASH_UA.test(ua)) {
-    if (primary?.core === 'mihomo') return primary;
-    if (alt?.core === 'mihomo') return alt;
-    return primary ?? alt;
-  }
-  if (SINGBOX_UA.test(ua)) {
-    if (primary?.core === 'singbox') return primary;
-    if (alt?.core === 'singbox') return alt;
-    return primary ?? alt;
-  }
-  return primary ?? alt;
+  if (primary?.core === core) return primary;
+  if (alt?.core === core) return alt;
+  return null;
 }
 
-async function buildByPreset(env: Env, presetId: string, request: Request): Promise<Response> {
+type Target = 'singbox' | 'mihomo' | 'base64';
+
+function targetFromQuery(url: URL): Target | null {
+  const t = (url.searchParams.get('target') ?? '').toLowerCase();
+  if (t === 'clash' || t === 'mihomo' || t === 'clash.meta') return 'mihomo';
+  if (t === 'singbox' || t === 'sing-box' || t === 'sb') return 'singbox';
+  if (t === 'base64' || t === 'sub' || t === 'v2ray') return 'base64';
+  if (url.searchParams.has('clash')) return 'mihomo';
+  if (url.searchParams.has('singbox') || url.searchParams.has('sb')) return 'singbox';
+  if (url.searchParams.has('sub')) return 'base64';
+  return null;
+}
+
+function targetFromUA(ua: string): Target | null {
+  if (CLASH_UA.test(ua)) return 'mihomo';
+  if (SINGBOX_UA.test(ua)) return 'singbox';
+  return null;
+}
+
+function b64(text: string): string {
+  const bytes = new TextEncoder().encode(text);
+  let bin = '';
+  for (const b of bytes) bin += String.fromCharCode(b);
+  return btoa(bin);
+}
+
+async function buildByPreset(env: Env, presetId: string, request: Request, url: URL): Promise<Response> {
+  if (env.ACCESS_TOKEN && url.searchParams.get('token') !== env.ACCESS_TOKEN) {
+    return new Response('unauthorized', { status: 401 });
+  }
   const preset = await getPreset(env.KV, presetId);
   if (!preset) return new Response('not found', { status: 404 });
-  const config = await pickConfigByUA(env, preset, request);
-  if (!config) return new Response('config not found', { status: 404 });
 
-  const { nodes } = await collectNodes(preset.sources);
+  const { nodes, links, userinfo } = await collectNodes(preset.sources);
   if (nodes.length === 0) return new Response('no nodes', { status: 422 });
+
+  const ua = request.headers.get('user-agent') ?? '';
+  const target = targetFromQuery(url) ?? targetFromUA(ua) ?? (preset.core === 'mihomo' ? 'mihomo' : 'singbox');
+
+  const headers: Record<string, string> = {
+    'profile-update-interval': String(env.SUB_UPDATE_INTERVAL ?? '12'),
+    'profile-web-page-url': url.origin,
+    'content-disposition': `attachment; filename*=utf-8''${encodeURIComponent((env.SUB_NAME ?? 'subkit') + (target === 'mihomo' ? '.yaml' : '.json'))}`,
+  };
+  if (userinfo) headers['subscription-userinfo'] = userinfo;
+
+  if (target === 'base64') {
+    const body = b64(links.join('\n'));
+    return new Response(body, { headers: { ...headers, 'content-type': 'text/plain; charset=utf-8' } });
+  }
+
+  const config = await pickConfigByCore(env, preset, target);
+  if (!config) return new Response(`缺少 ${target} 配置`, { status: 422 });
 
   const out = await build({
     core: config.core,
@@ -215,7 +269,7 @@ async function buildByPreset(env: Env, presetId: string, request: Request): Prom
 
   const bodyText = config.core === 'mihomo' ? (out.yaml ?? '') : (out.json ?? '');
   return new Response(bodyText, {
-    headers: { 'content-type': config.core === 'mihomo' ? 'text/yaml; charset=utf-8' : 'application/json; charset=utf-8' },
+    headers: { ...headers, 'content-type': config.core === 'mihomo' ? 'text/yaml; charset=utf-8' : 'application/json; charset=utf-8' },
   });
 }
 
@@ -259,13 +313,13 @@ export async function handleRequest(request: Request, env: Env): Promise<Respons
   }
 
   const sub = path.match(/^\/sub\/([a-z0-9]+)$/);
-  if (sub) return buildByPreset(env, sub[1], request);
+  if (sub) return buildByPreset(env, sub[1], request, url);
 
   const short = path.match(/^\/s\/([a-z0-9]+)$/);
   if (short) {
     const presetId = await resolveShort(env.KV, short[1]);
     if (!presetId) return new Response('not found', { status: 404 });
-    return buildByPreset(env, presetId, request);
+    return buildByPreset(env, presetId, request, url);
   }
 
   return new Response('not found', { status: 404 });

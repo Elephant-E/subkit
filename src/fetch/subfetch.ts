@@ -15,6 +15,7 @@ export type Attempt = { ua: string; status: number; size: number; fmt: string };
 
 export type FetchResult = {
   ok: boolean;
+  userinfo?: string | null;
   fmt: string;
   text: string;
   nodes: ProxyNode[];
@@ -84,6 +85,7 @@ export async function fetchSubscription(url: string, options: FetchOptions = {})
         break;
       }
 
+      const userinfo = resp.headers.get('subscription-userinfo');
       const text = await resp.text();
       if (verbose) console.log(`  ${ua} -> ${resp.status} ${text.length}B`);
       const d = detect(text);
@@ -92,7 +94,7 @@ export async function fetchSubscription(url: string, options: FetchOptions = {})
       if (USABLE.includes(d.fmt)) {
         if (host) uaCache.set(host, ua);
         if (verbose) console.log(`fetch ok: ua=${ua} fmt=${d.fmt} ${text.length}B`);
-        return { ok: true, fmt: d.fmt, text: d.text, nodes: d.nodes, ua, status: resp.status, attempts };
+        return { ok: true, fmt: d.fmt, text: d.text, nodes: d.nodes, ua, status: resp.status, attempts, userinfo };
       }
       break;
     }

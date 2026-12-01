@@ -132,6 +132,65 @@ test('订阅地址按 UA 返回不同内核格式', async () => {
   assert.ok((sbox.headers.get('content-type') || '').includes('json'));
 });
 
+test('查询参数可覆盖格式并带订阅响应头', async () => {
+  const sb = await createConfig('ov-sb', SB_TEMPLATE, 'singbox');
+  const mh = await createConfig('ov-mh', 'mixed-port: 7899\nmode: rule\nproxy-groups:\n  - name: PROXY\n    type: select\n    proxies: [\"{all}\"]\nrules:\n  - MATCH,PROXY\n', 'mihomo');
+  const create = await handleRequest(
+    req('/api/presets', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ name: 'ov', configId: sb.id, altConfigId: mh.id, sources: ['ss://YWVzLTI1Ni1nY206cGFzczE@1.2.3.4:8388#A'] }),
+    }),
+    env,
+  );
+  const short = (await create.json()).short;
+
+  const forced = await handleRequest(req(`/s/${short}?clash`, { headers: { 'user-agent': 'Mozilla/5.0' } }), env);
+  assert.ok((forced.headers.get('content-type') || '').includes('yaml'));
+  assert.ok(forced.headers.get('profile-update-interval'));
+  assert.ok(forced.headers.get('content-disposition'));
+
+  const b64res = await handleRequest(req(`/s/${short}?sub`), env);
+  const body = await b64res.text();
+  const decoded = Buffer.from(body, 'base64').toString('utf8');
+  assert.ok(decoded.includes('ss://YWVzLTI1Ni1nY206cGFzczE'));
+});
+
+test('设置 ACCESS_TOKEN 后需要 token', async () => {
+  const cfg = await createConfig('tok-cfg');
+  const create = await handleRequest(
+    req('/api/presets', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ name: 'tok', configId: cfg.id, sources: ['ss://YWVzLTI1Ni1nY206cGFzczE@1.2.3.4:8388#A'] }),
+    }),
+    env,
+  );
+  const short = (await create.json()).short;
+  const guarded = { KV: kv, ACCESS_TOKEN: 'secret123' };
+  const denied = await handleRequest(req(`/s/${short}`), guarded);
+  assert.equal(denied.status, 401);
+  const ok = await handleRequest(req(`/s/${short}?token=secret123`), guarded);
+  assert.equal(ok.status, 200);
+});
+
+test('同名 server:port 去重', async () => {
+  const cfg = await createConfig('dup-cfg');
+  const build = await handleRequest(
+    req('/api/build', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        configId: cfg.id,
+        sources: 'ss://YWVzLTI1Ni1nY206cGFzczE@1.2.3.4:8388#A\nss://YWVzLTI1Ni1nY206cGFzczI@1.2.3.4:8388#B',
+      }),
+    }),
+    env,
+  );
+  const out = await build.json();
+  assert.equal(out.nodeCount, 1);
+});
+
 test('旧路径需要 config 参数', async () => {
   const res = await handleRequest(req('/config/ss%3A%2F%2FYWVzLTI1Ni1nY206cGFzczE%401.2.3.4%3A8388%23A'), env);
   assert.equal(res.status, 400);
