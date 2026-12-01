@@ -39,6 +39,18 @@ export function parse(data: string): ParseResult | [ProxyNode, ProxyNode] {
   const param0 = data.slice(5);
   if (!param0 || param0.trim() === '') return null;
 
+  const bodyPre = param0.split('#')[0];
+  const atPre = bodyPre.lastIndexOf('@');
+  if (atPre > 0 && bodyPre.slice(0, atPre).includes('/')) {
+    const userinfo = bodyPre.slice(0, atPre);
+    const rest = param0.slice(atPre + 1);
+    try {
+      return parse(`ss://${btoa(userinfo)}@${rest}`);
+    } catch {
+      /* 落到常规解析 */
+    }
+  }
+
   const node: ProxyNode = {
     tag: `${genName()}_shadowsocks`,
     type: 'shadowsocks',

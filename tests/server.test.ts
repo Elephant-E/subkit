@@ -16,6 +16,8 @@ const SB_TEMPLATE = JSON.stringify({
   ],
 });
 
+const MH_TEMPLATE = 'mixed-port: 7899\nmode: rule\nproxy-groups:\n  - name: PROXY\n    type: select\n    proxies: ["{all}"]\nrules:\n  - MATCH,PROXY\n';
+
 function req(path: string, init?: RequestInit) {
   const headers = new Headers(init?.headers ?? {});
   headers.set('cookie', `subkit_admin=${ADMIN}`);
@@ -121,74 +123,16 @@ test('配置 CRUD 与生成', async () => {
   assert.equal(after.status, 404);
 });
 
-test('预设与短链订阅', async () => {
-  const config = await createConfig('preset-cfg');
-  const create = await handleRequest(
-    req('/api/presets', {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ name: 'p1', configId: config.id, sources: corpus.split('\n').slice(0, 3) }),
-    }),
-    env,
-  );
-  const created = await create.json();
-  assert.equal(created.ok, true);
-  const short = created.short;
-
-  const sub = await handleRequest(req(`/s/${short}`), env);
-  assert.equal(sub.status, 200);
-  assert.ok((await sub.text()).includes('"outbounds"'));
-
-  const del = await handleRequest(req(`/api/presets/${created.item.id}`, { method: 'DELETE' }), env);
-  assert.equal(del.status, 200);
-});
-
 test('订阅地址按 UA 返回不同内核格式', async () => {
   const sb = await createConfig('双内核-sb', SB_TEMPLATE, 'singbox');
-  const alt = await createConfig('双内核-mh', 'mixed-port: 7899\nmode: rule\nproxy-groups:\n  - name: PROXY\n    type: select\n    proxies: [\"{all}\"]\nrules:\n  - MATCH,PROXY\n', 'mihomo');
-  const create = await handleRequest(
-    req('/api/presets', {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ name: 'ua', configId: sb.id, altConfigId: alt.id, sources: ['ss://YWVzLTI1Ni1nY206cGFzczE@1.2.3.4:8388#A'] }),
+  const mh = await createConfig('双内核-mh', MH_TEMPLATE, 'mihomo');
+  await handleRequest(
+    req('/api/settings', {
+      method: 'PUT', headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ singboxConfigId: sb.id, mihomoConfigId: mh.id }),
     }),
     env,
   );
-  const short = (await create.json()).short;
-
-  const clash = await handleRequest(req(`/s/${short}`, { headers: { 'user-agent': 'clash-verge/v2.0.0' } }), env);
-  assert.ok((clash.headers.get('content-type') || '').includes('yaml'));
-
-  const sbox = await handleRequest(req(`/s/${short}`, { headers: { 'user-agent': 'SFM/1.11.0 (sing-box 1.11.0)' } }), env);
-  assert.ok((sbox.headers.get('content-type') || '').includes('json'));
-});
-
-test('查询参数可覆盖格式并带订阅响应头', async () => {
-  const sb = await createConfig('ov-sb', SB_TEMPLATE, 'singbox');
-  const mh = await createConfig('ov-mh', 'mixed-port: 7899\nmode: rule\nproxy-groups:\n  - name: PROXY\n    type: select\n    proxies: [\"{all}\"]\nrules:\n  - MATCH,PROXY\n', 'mihomo');
-  const create = await handleRequest(
-    req('/api/presets', {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ name: 'ov', configId: sb.id, altConfigId: mh.id, sources: ['ss://YWVzLTI1Ni1nY206cGFzczE@1.2.3.4:8388#A'] }),
-    }),
-    env,
-  );
-  const short = (await create.json()).short;
-
-  const forced = await handleRequest(req(`/s/${short}?clash`, { headers: { 'user-agent': 'Mozilla/5.0' } }), env);
-  assert.ok((forced.headers.get('content-type') || '').includes('yaml'));
-  assert.ok(forced.headers.get('profile-update-interval'));
-  assert.ok(forced.headers.get('content-disposition'));
-
-  const b64res = await handleRequest(req(`/s/${short}?sub`), env);
-  const body = await b64res.text();
-  const decoded = Buffer.from(body, 'base64').toString('utf8');
-  assert.ok(decoded.includes('ss://YWVzLTI1Ni1nY206cGFzczE'));
-});
-
-test('访客 token 只读可用，密码错误拒绝', async () => {
-  const cfg = await createConfig('guest-cfg');
   await handleRequest(
     req('/api/sources', {
       method: 'PUT', headers: { 'content-type': 'application/json' },
@@ -196,19 +140,58 @@ test('访客 token 只读可用，密码错误拒绝', async () => {
     }),
     env,
   );
-  const saved = await handleRequest(
-    req('/api/settings', { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ enabled: true }) }),
+  const token = (await (await handleRequest(req('/api/settings'), env)).json()).item.token;
+
+  const clash = await handleRequest(req(`/sub?token=${token}`, { headers: { 'user-agent': 'clash-verge/v2.0.0' } }), env);
+  assert.ok((clash.headers.get('content-type') || '').includes('yaml'));
+
+  const sbox = await handleRequest(req(`/sub?token=${token}`, { headers: { 'user-agent': 'SFM/1.11.0 (sing-box 1.11.0)' } }), env);
+  assert.ok((sbox.headers.get('content-type') || '').includes('json'));
+});
+
+test('查询参数可覆盖格式并带订阅响应头', async () => {
+  const sb = await createConfig('ov-sb', SB_TEMPLATE, 'singbox');
+  const mh = await createConfig('ov-mh', MH_TEMPLATE, 'mihomo');
+  await handleRequest(
+    req('/api/settings', {
+      method: 'PUT', headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ singboxConfigId: sb.id, mihomoConfigId: mh.id }),
+    }),
     env,
   );
-  const item = (await saved.json()).item;
+  await handleRequest(
+    req('/api/sources', {
+      method: 'PUT', headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ sources: ['ss://YWVzLTI1Ni1nY206cGFzczE@1.2.3.4:8388#A'] }),
+    }),
+    env,
+  );
+  const token = (await (await handleRequest(req('/api/settings'), env)).json()).item.token;
+
+  const forced = await handleRequest(req(`/sub?token=${token}&clash`, { headers: { 'user-agent': 'Mozilla/5.0' } }), env);
+  assert.ok((forced.headers.get('content-type') || '').includes('yaml'));
+  assert.ok(forced.headers.get('profile-update-interval'));
+  assert.ok(forced.headers.get('content-disposition'));
+
+  const b64res = await handleRequest(req(`/sub?token=${token}&sub`), env);
+  const decoded = Buffer.from(await b64res.text(), 'base64').toString('utf8');
+  assert.ok(decoded.includes('ss://YWVzLTI1Ni1nY206cGFzczE'));
+});
+
+test('访客 token 只读可用，密码错误拒绝', async () => {
+  await handleRequest(
+    req('/api/sources', {
+      method: 'PUT', headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ sources: ['ss://YWVzLTI1Ni1nY206cGFzczE@1.2.3.4:8388#A'] }),
+    }),
+    env,
+  );
+  const item = (await (await handleRequest(req('/api/settings'), env)).json()).item;
   assert.ok(item.token && item.guestToken);
 
-  const main = await handleRequest(req(`/sub?token=${item.token}&sb`), env);
-  assert.equal(main.status, 200);
-  const guest = await handleRequest(req(`/sub?token=${item.guestToken}&sb`), env);
-  assert.equal(guest.status, 200);
-  const bad = await handleRequest(req('/sub?token=nope'), env);
-  assert.equal(bad.status, 401);
+  assert.equal((await handleRequest(req(`/sub?token=${item.token}&sb`), env)).status, 200);
+  assert.equal((await handleRequest(req(`/sub?token=${item.guestToken}&sb`), env)).status, 200);
+  assert.equal((await handleRequest(req('/sub?token=nope'), env)).status, 401);
 
   const byPath = await handleRequest(req(`/${item.token}?clash`), env);
   assert.equal(byPath.status, 200);
@@ -298,18 +281,24 @@ test('同名 server:port 去重', async () => {
   assert.equal(out.nodeCount, 1);
 });
 
-test('未绑定目标内核时用内置默认模板', async () => {
-  const cfg = await createConfig('fb-cfg', SB_TEMPLATE, 'singbox');
-  const create = await handleRequest(
-    req('/api/presets', {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ name: 'fb', configId: cfg.id, sources: ['ss://YWVzLTI1Ni1nY206cGFzczE@1.2.3.4:8388#A'] }),
+test('未绑定 mihomo 模板时用内置默认结构', async () => {
+  const sb = await createConfig('fb-sb', SB_TEMPLATE, 'singbox');
+  await handleRequest(
+    req('/api/settings', {
+      method: 'PUT', headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ singboxConfigId: sb.id, mihomoConfigId: '' }),
     }),
     env,
   );
-  const short = (await create.json()).short;
-  const res = await handleRequest(req(`/s/${short}?clash`), env);
+  await handleRequest(
+    req('/api/sources', {
+      method: 'PUT', headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ sources: ['ss://YWVzLTI1Ni1nY206cGFzczE@1.2.3.4:8388#A'] }),
+    }),
+    env,
+  );
+  const token = (await (await handleRequest(req('/api/settings'), env)).json()).item.token;
+  const res = await handleRequest(req(`/sub?token=${token}&clash`), env);
   assert.ok((res.headers.get('content-type') || '').includes('yaml'));
   const text = await res.text();
   assert.ok(text.includes('proxy-groups'));

@@ -81,3 +81,34 @@ test('Surge 输出 wireguard 段与 reality 字段', async () => {
   assert.ok(line.includes('reality-public-key=PBK'));
   assert.ok(line.includes('reality-short-id=ab'));
 });
+
+test('mihomo 合并模板自带 proxies 并保证分组非空', async () => {
+  const { buildMihomo } = await import('../src/render/mihomo.ts');
+  const tpl = {
+    proxies: [{ name: 'MYSTATIC', type: 'socks5', server: '1.1.1.1', port: 1080 }],
+    'proxy-groups': [{ name: 'P', type: 'select', proxies: ['MYSTATIC'] }],
+    rules: ['MATCH,P'],
+  } as never;
+  const out = buildMihomo(tpl, { main: [] });
+  const names = (out.proxies as { name: string }[]).map((p) => p.name);
+  assert.ok(names.includes('MYSTATIC'));
+  assert.ok((out['proxy-groups'] as { proxies: string[] }[])[0].proxies.length > 0);
+});
+
+test('Surfboard 输出 wireguard 段', async () => {
+  const { toSurfboard } = await import('../src/render/clients.ts');
+  const wg = {
+    type: 'wireguard', tag: 'WG', address: ['10.0.0.2/32'], private_key: 'pk',
+    peers: [{ address: '1.2.3.4', port: 51820, public_key: 'pub' }], mtu: 1280,
+  } as never;
+  const text = toSurfboard([wg]);
+  assert.ok(text.includes('[WireGuard WG]'));
+  assert.ok(text.includes('WG = wireguard, section-name=WG'));
+});
+
+test('http 不强制 TLS，https 才开', async () => {
+  const { parseLine } = await import('../src/parsers/index.ts');
+  const b = (t: string) => Buffer.from(t).toString('base64');
+  assert.equal(parseLine(`http://${b('u:p@1.2.3.4:8080')}`)[0].tls, undefined);
+  assert.equal(parseLine(`https://${b('u:p@1.2.3.4:8443')}`)[0].tls?.enabled, true);
+});

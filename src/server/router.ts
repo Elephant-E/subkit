@@ -5,7 +5,6 @@ import { parseText } from '../parsers/index.ts';
 import type { ProxyNode } from '../parsers/types.ts';
 import type { KV } from '../store/kv.ts';
 import { deleteConfig, getConfig, listConfigs, saveConfig, validateConfig, type ConfigEntry } from '../store/configs.ts';
-import { getPreset, listPresets, newId, resolveShort, savePreset, saveShort, type PresetInput } from '../store/presets.ts';
 import { renderUi } from './ui.ts';
 import { getSettings, putSettings, getSources, putSources, type Settings } from '../store/settings.ts';
 import { toSurge, toQuanX, toLoon, toSurfboard, toQuantumult, supportedCount } from '../render/clients.ts';
@@ -179,60 +178,6 @@ async function handleBuild(request: Request, env: Env): Promise<Response> {
     failedSources: failed,
     output: core === 'mihomo' ? out.yaml : out.json,
   });
-}
-
-async function handlePresets(request: Request, env: Env, id?: string): Promise<Response> {
-  if (request.method === 'GET' && !id) return json({ ok: true, items: await listPresets(env.KV) });
-  if (request.method === 'GET' && id) {
-    const item = await getPreset(env.KV, id);
-    return item ? json({ ok: true, item }) : json({ ok: false, message: '不存在' }, 404);
-  }
-  if (request.method === 'DELETE' && id) {
-    await env.KV.delete(`preset:${id}`);
-    return json({ ok: true });
-  }
-  if (request.method === 'PUT' && id) {
-    const existing = await getPreset(env.KV, id);
-    if (!existing) return json({ ok: false, message: '不存在' }, 404);
-    const body = (await request.json()) as Partial<PresetInput>;
-    const configId = 'configId' in body ? (body.configId || undefined) : existing.configId;
-    const config = configId ? await getConfig(env.KV, configId) : null;
-    if (configId && !config) return json({ ok: false, message: '配置不存在' }, 400);
-    const updated = {
-      ...existing,
-      name: body.name ?? existing.name,
-      core: config ? config.core : 'singbox',
-      version: config ? config.version : '1.15',
-      sources: body.sources ?? existing.sources,
-      configId,
-      altConfigId: body.altConfigId ?? existing.altConfigId,
-      groupName: body.groupName ?? existing.groupName,
-    };
-    await env.KV.put(`preset:${id}`, JSON.stringify(updated));
-    return json({ ok: true, item: updated });
-  }
-  if (request.method === 'POST' && !id) {
-    const body = (await request.json()) as Partial<PresetInput>;
-    if (!body.name || !Array.isArray(body.sources)) {
-      return json({ ok: false, message: 'name / sources 必填' }, 400);
-    }
-    const config = body.configId ? await getConfig(env.KV, body.configId) : null;
-    if (body.configId && !config) return json({ ok: false, message: '配置不存在' }, 404);
-    const code = newId(6);
-    const preset = await savePreset(env.KV, {
-      name: body.name,
-      core: config ? config.core : 'singbox',
-      version: config ? config.version : '1.15',
-      sources: body.sources,
-      configId: body.configId,
-      altConfigId: body.altConfigId,
-      groupName: body.groupName,
-      short: code,
-    });
-    await saveShort(env.KV, code, preset.id);
-    return json({ ok: true, item: preset, short: code });
-  }
-  return json({ ok: false, message: 'method not allowed' }, 405);
 }
 
 const CLASH_UA = /clash|mihomo|stash|verge|flclash|clashx|clashmi/i;
@@ -452,18 +397,6 @@ async function viaConverter(
   }
 }
 
-async function buildByPreset(env: Env, presetId: string, request: Request, url: URL): Promise<Response> {
-  const preset = await getPreset(env.KV, presetId);
-  if (!preset) return new Response('not found', { status: 404 });
-  const settings: Settings = {
-    enabled: true,
-    token: '',
-    singboxConfigId: preset.core === 'singbox' ? preset.configId : undefined,
-    mihomoConfigId: preset.core === 'mihomo' ? preset.configId : undefined,
-  };
-  return serveSubscription(env, request, url, settings, preset.sources);
-}
-
 const ADMIN_COOKIE = 'subkit_admin';
 
 const hits = new Map<string, { n: number; ts: number }>();
@@ -590,21 +523,6 @@ async function route(request: Request, env: Env): Promise<Response> {
     if (!valid) return new Response('unauthorized', { status: 401 });
     const { links } = await collectNodes(await getSources(env.KV));
     return new Response(b64(links.join('\n')), { headers: { 'content-type': 'text/plain; charset=utf-8' } });
-  }
-
-  if (path === '/api/presets' || path.startsWith('/api/presets/')) {
-    const id = path.startsWith('/api/presets/') ? path.split('/').pop() : undefined;
-    return handlePresets(request, env, id);
-  }
-
-  const sub = path.match(/^\/sub\/([a-z0-9]+)$/);
-  const short = path.match(/^\/s\/([a-z0-9]+)$/);
-  if (sub || short) {
-    if (!settings.enabled) return new Response('subscription disabled', { status: 403 });
-    if (sub) return buildByPreset(env, sub[1], request, url);
-    const presetId = await resolveShort(env.KV, short![1]);
-    if (!presetId) return new Response('not found', { status: 404 });
-    return buildByPreset(env, presetId, request, url);
   }
 
   const mode = settings.mask?.mode ?? 'off';

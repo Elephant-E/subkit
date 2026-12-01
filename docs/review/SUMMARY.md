@@ -73,3 +73,13 @@
 - `node scripts/parity.ts`：一致 20/20
 - `sing-box 1.14.6 check`：通过；`mihomo -t`：通过（含 `HK #1` 之类恶意名）
 - 响应：`cache-control: no-store`、`x-subkit-nodes` / `x-subkit-skipped`
+
+## 第三轮重构（已修）
+
+- mihomo 覆盖模板自带 proxies → 改为合并；分组被过滤清空时回退 `DIRECT`
+- `clients.ts` 分组列表改用净化后的名字（此前节点行净化、分组仍用原名，引用断裂）
+- Surfboard 补 `[WireGuard]` 段；QuanX `tag=` 净化；Loon REALITY 改用 `public-key`/`short-id`；Surge/Surfboard hysteria2 补 `salamander-password`
+- `http://` 不再强制 TLS（Python 版旧行为，对拍已加白名单）
+- presets 死代码整块移除：`/api/presets`、`/s/:code`、`/sub/:id`、`store/presets.ts`，`newId` 迁到 `store/kv.ts`
+- ss 明文 userinfo 含 `/` 时不再整行丢弃
+- 回归用例新增 3 条（mihomo 模板代理合并、Surfboard wireguard 段、http 不强制 TLS）

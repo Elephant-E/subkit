@@ -8,12 +8,19 @@ const ref = JSON.parse(execFileSync('python3', ['scripts/ref_parse.py', corpus],
 
 const GEN = /^[A-Za-z0-9]{8}_(vmess|vless|trojan|hysteria2|anytls|tuic|shadowsocks|wireguard|socks|http|hysteria)$/;
 
+// 已知的有意差异：http:// 不再强制 TLS（Python 版是 bug）
+const KNOWN: Record<string, string[]> = { http: ['tls'] };
+
 function canon(v: unknown, key = ''): unknown {
   if (Array.isArray(v)) return v.map((x) => canon(x));
   if (v && typeof v === 'object') {
     const o = v as Record<string, unknown>;
+    const drop = typeof o.type === 'string' ? KNOWN[o.type] ?? [] : [];
     const out: Record<string, unknown> = {};
-    for (const k of Object.keys(o).sort()) out[k] = canon(o[k], k);
+    for (const k of Object.keys(o).sort()) {
+      if (drop.includes(k)) continue;
+      out[k] = canon(o[k], k);
+    }
     return out;
   }
   if (key === 'tag' && typeof v === 'string' && GEN.test(v)) return '<<gen>>';

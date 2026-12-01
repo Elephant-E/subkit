@@ -18,9 +18,9 @@ export function parse(data: string): ParseResult {
     type: 'http',
     server: stripBrackets(hp[0]),
     server_port: toInt(hp[1]),
-    tls: { enabled: true, insecure: true },
   };
-  if (asString(netlocQuery.sni)) node.tls!.server_name = asString(netlocQuery.sni);
+  const sni = asString(netlocQuery.sni);
+  if (sni) node.tls = { enabled: false, server_name: sni };
   if (cred) {
     node.username = cred.split(':')[0];
     node.password = cred.split(':')[1];

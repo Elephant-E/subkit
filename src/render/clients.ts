@@ -64,6 +64,8 @@ function surgeProxy(node: ProxyNode): string | null {
       if (s?.server_name) parts.push(`sni=${n(s.server_name)}`);
       if (s?.insecure) parts.push('skip-cert-verify=true');
       if (node.down_mbps) parts.push(`download-bandwidth=${n(node.down_mbps)}`);
+      const obfs = node.obfs as AnyObj | undefined;
+      if (obfs?.password) parts.push(`salamander-password=${n(obfs.password)}`);
       return parts.join(', ');
     }
     case 'socks':
@@ -113,7 +115,7 @@ function surgeProxy(node: ProxyNode): string | null {
 }
 
 function quanxProxy(node: ProxyNode): string | null {
-  const tag = n(node.tag);
+  const tag = safeName(node.tag);
   const host = `${n(node.server)}:${n(node.server_port)}`;
   const t = transport(node);
   const s = tls(node);
@@ -213,8 +215,8 @@ function loonProxy(node: ProxyNode): string | null {
         parts.push('transport=tcp');
       }
       if (s?.reality && s.reality.public_key) {
-        parts.push(`reality-public-key=${n(s.reality.public_key)}`);
-        if (s.reality.short_id) parts.push(`reality-short-id=${n(s.reality.short_id)}`);
+        parts.push(`public-key=${n(s.reality.public_key)}`);
+        if (s.reality.short_id) parts.push(`short-id=${n(s.reality.short_id)}`);
         if (s.server_name) parts.push(`sni=${n(s.server_name)}`);
         parts.push('over-tls=true');
       } else if (s?.enabled) {
@@ -322,7 +324,7 @@ function build(nodes: ProxyNode[], group: string, fn: (n: ProxyNode) => string |
     const line = fn(node);
     if (!line) continue;
     lines.push(line);
-    names.push(n(node.tag));
+    names.push(safeName(node.tag));
     if (node.type === 'wireguard') sections.push(wgSection(node));
   }
   if (names.length === 0) return '';
@@ -338,6 +340,7 @@ function build(nodes: ProxyNode[], group: string, fn: (n: ProxyNode) => string |
       ...lines,
       '[Proxy Group]',
       `${group} = select, ${names.join(', ')}`,
+      ...(sections.length ? ['', ...sections] : []),
       '[Rule]',
       'FINAL,' + group,
       '',

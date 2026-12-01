@@ -1,5 +1,5 @@
 import type { KV } from './kv.ts';
-import { newId } from './presets.ts';
+import { newId } from './kv.ts';
 
 export type Settings = {
   enabled: boolean;

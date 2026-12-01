@@ -255,10 +255,13 @@ export function buildMihomo(template: MihomoTemplate, groups: Record<string, Pro
         resolved.push(entry);
       }
     }
-    group.proxies = Array.from(new Set(resolved));
+    const finalList = Array.from(new Set(resolved));
+    group.proxies = finalList.length > 0 ? finalList : ['DIRECT'];
+    if (finalList.length === 0) group.proxies = ['DIRECT'];
     delete group.filter;
   }
 
-  config.proxies = proxies;
+  const tplProxies = (config.proxies ?? []) as AnyObj[];
+  config.proxies = [...tplProxies, ...proxies];
   return config;
 }
