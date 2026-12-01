@@ -347,7 +347,14 @@ $('run').addEventListener('click', async () => {
       body: JSON.stringify({ configId: $('gen-config').value, sources: sources() }),
     });
     const data = await res.json();
-    if (!data.ok) { $('status').textContent = data.message || '失败'; return; }
+    if (!data.ok) {
+      let msg = data.message || '失败';
+      if (data.failedSources && data.failedSources.length) {
+        msg += '（' + data.failedSources.length + ' 个订阅源拉取失败，可能是对方拦截了数据中心 IP，可改用节点链接或在服务端配置 FETCH_PROXY）';
+      }
+      $('status').textContent = msg;
+      return;
+    }
     state.output = data.output || '';
     $('result-empty').classList.add('hide');
     $('result-body').classList.remove('hide');

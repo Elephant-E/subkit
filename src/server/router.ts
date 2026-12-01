@@ -1,6 +1,6 @@
 import { parse as parseYaml } from 'yaml';
 import { build } from '../pipeline.ts';
-import { fetchSubscription } from '../fetch/subfetch.ts';
+import { fetchSubscription, setFetchProxy } from '../fetch/subfetch.ts';
 import { parseText } from '../parsers/index.ts';
 import type { ProxyNode } from '../parsers/types.ts';
 import type { KV } from '../store/kv.ts';
@@ -8,7 +8,7 @@ import { deleteConfig, getConfig, listConfigs, saveConfig, validateConfig, type 
 import { getPreset, listPresets, newId, resolveShort, savePreset, saveShort, type PresetInput } from '../store/presets.ts';
 import { renderUi } from './ui.ts';
 
-export type Env = { KV: KV; ASSETS?: unknown };
+export type Env = { KV: KV; ASSETS?: unknown; FETCH_PROXY?: string };
 
 const JSON_HEADERS = { 'content-type': 'application/json; charset=utf-8' };
 
@@ -20,9 +20,10 @@ function splitSources(raw: string): string[] {
   return raw.split(/[\n\r]+/).map((s) => s.trim()).filter(Boolean);
 }
 
-async function collectNodes(sources: string[]): Promise<{ nodes: ProxyNode[]; failed: string[] }> {
+async function collectNodes(sources: string[]): Promise<{ nodes: ProxyNode[]; failed: string[]; detail: unknown[] }> {
   const nodes: ProxyNode[] = [];
   const failed: string[] = [];
+  const detail: unknown[] = [];
   for (const src of sources) {
     if (!/^https?:\/\//i.test(src)) {
       nodes.push(...parseText(src));
@@ -31,11 +32,17 @@ async function collectNodes(sources: string[]): Promise<{ nodes: ProxyNode[]; fa
     const r = await fetchSubscription(src, { verbose: false });
     if (!r.ok) {
       failed.push(src);
+      detail.push({ url: src, attempts: r.attempts, error: r.error });
+      continue;
+    }
+    if (r.nodes.length === 0 && parseText(r.text).length === 0) {
+      failed.push(src);
+      detail.push({ url: src, fmt: r.fmt, size: r.text.length, attempts: r.attempts });
       continue;
     }
     nodes.push(...(r.nodes.length > 0 ? r.nodes : parseText(r.text)));
   }
-  return { nodes, failed };
+  return { nodes, failed, detail };
 }
 
 function templateOf(config: ConfigEntry): unknown {
@@ -103,8 +110,8 @@ async function handleBuild(request: Request, env: Env): Promise<Response> {
     return json({ ok: false, message: '还没有配置，请先新建或导入一份' }, 400);
   }
 
-  const { nodes, failed } = await collectNodes(splitSources(body.sources ?? ''));
-  if (nodes.length === 0) return json({ ok: false, message: '没有解析到任何节点', failedSources: failed }, 400);
+  const { nodes, failed, detail } = await collectNodes(splitSources(body.sources ?? ''));
+  if (nodes.length === 0) return json({ ok: false, message: '没有解析到任何节点', failedSources: failed, failedDetail: detail }, 400);
 
   let out;
   try {
@@ -191,6 +198,7 @@ async function buildByPreset(env: Env, presetId: string): Promise<Response> {
 }
 
 export async function handleRequest(request: Request, env: Env): Promise<Response> {
+  setFetchProxy(env.FETCH_PROXY);
   const url = new URL(request.url);
   const path = url.pathname;
 

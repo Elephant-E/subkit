@@ -25,6 +25,15 @@ export type FetchResult = {
 };
 
 const uaCache = new Map<string, string>();
+let fetchProxy: string | null = null;
+
+export function setFetchProxy(prefix?: string | null): void {
+  fetchProxy = prefix && prefix.trim() ? prefix.trim() : null;
+}
+
+function targetOf(url: string): string {
+  return fetchProxy ? fetchProxy + encodeURIComponent(url) : url;
+}
 
 export type FetchOptions = {
   timeoutMs?: number;
@@ -62,7 +71,7 @@ export async function fetchSubscription(url: string, options: FetchOptions = {})
       const timer = setTimeout(() => controller.abort(), timeoutMs);
       let resp: Response;
       try {
-        resp = await fetch(url, { headers: { 'User-Agent': ua }, signal: controller.signal });
+        resp = await fetch(targetOf(url), { headers: { 'User-Agent': ua }, signal: controller.signal });
       } catch (err) {
         lastError = `${(err as Error).name}: ${(err as Error).message}`;
         continue;
@@ -76,6 +85,7 @@ export async function fetchSubscription(url: string, options: FetchOptions = {})
       }
 
       const text = await resp.text();
+      if (verbose) console.log(`  ${ua} -> ${resp.status} ${text.length}B`);
       const d = detect(text);
       attempts.push({ ua, status: resp.status, size: text.length, fmt: d.fmt });
 
