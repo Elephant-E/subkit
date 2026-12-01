@@ -31,11 +31,26 @@ async function createConfig(name = 'c1', content = SB_TEMPLATE, core = 'singbox'
   return (await res.json()).item;
 }
 
-test('首页返回 HTML', async () => {
-  const res = await handleRequest(req('/'), env);
-  assert.equal(res.status, 200);
-  const html = await res.text();
-  assert.ok(html.includes('subkit'));
+test('根路径不可访问，管理页在 /admin', async () => {
+  const root = await handleRequest(req('/'), env);
+  assert.equal(root.status, 404);
+
+  const admin = await handleRequest(req('/admin'), env);
+  assert.equal(admin.status, 200);
+  assert.ok((await admin.text()).includes('subkit'));
+});
+
+test('设置 ADMIN_TOKEN 后管理页需要密码', async () => {
+  const guarded = { KV: kv, ADMIN_TOKEN: 'adm1n' };
+  const denied = await handleRequest(req('/admin'), guarded);
+  assert.equal(denied.status, 401);
+
+  const api = await handleRequest(req('/api/settings'), guarded);
+  assert.equal(api.status, 401);
+
+  const ok = await handleRequest(req('/admin?token=adm1n'), guarded);
+  assert.equal(ok.status, 200);
+  assert.ok((ok.headers.get('set-cookie') || '').includes('subkit_admin'));
 });
 
 test('默认没有任何配置', async () => {

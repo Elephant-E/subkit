@@ -10,7 +10,7 @@ import { renderUi } from './ui.ts';
 import { getSettings, putSettings, getSources, putSources } from '../store/settings.ts';
 import { DEFAULT_SINGBOX, DEFAULT_MIHOMO } from '../render/defaults.ts';
 
-export type Env = { KV: KV; ASSETS?: unknown; FETCH_PROXY?: string; ACCESS_TOKEN?: string; SUB_UPDATE_INTERVAL?: string; SUB_NAME?: string };
+export type Env = { KV: KV; ASSETS?: unknown; FETCH_PROXY?: string; ACCESS_TOKEN?: string; SUB_UPDATE_INTERVAL?: string; SUB_NAME?: string; ADMIN_TOKEN?: string };
 
 const JSON_HEADERS = { 'content-type': 'application/json; charset=utf-8' };
 
@@ -342,15 +342,55 @@ async function serveSubscription(
   });
 }
 
+const ADMIN_COOKIE = 'subkit_admin';
+
+function cookieOf(request: Request, name: string): string {
+  const raw = request.headers.get('cookie') ?? '';
+  for (const part of raw.split(';')) {
+    const [k, ...rest] = part.trim().split('=');
+    if (k === name) return decodeURIComponent(rest.join('='));
+  }
+  return '';
+}
+
+function adminOk(request: Request, env: Env, url: URL): boolean {
+  if (!env.ADMIN_TOKEN) return true;
+  const token = url.searchParams.get('token') ?? '';
+  if (token && token === env.ADMIN_TOKEN) return true;
+  return cookieOf(request, ADMIN_COOKIE) === env.ADMIN_TOKEN;
+}
+
+function loginPage(): Response {
+  const html = `<!doctype html><html><head><meta charset="utf-8"/><title>subkit</title>
+<style>body{margin:0;height:100vh;display:grid;place-items:center;background:#0c0c0e;color:#f0f0f2;
+font:13.5px -apple-system,"PingFang SC",sans-serif}form{display:flex;gap:8px}
+input{background:#191a1d;border:1px solid #33343a;border-radius:7px;color:#f0f0f2;padding:7px 10px;outline:none}
+input:focus{border-color:#2f4370}button{background:#f0f0f2;color:#0c0c0e;border:0;border-radius:7px;padding:7px 14px;font-weight:600;cursor:pointer}</style>
+</head><body><form method="get" action="/admin">
+<input name="token" type="password" placeholder="访问密码" autofocus/><button>进入</button></form></body></html>`;
+  return new Response(html, { status: 401, headers: { 'content-type': 'text/html; charset=utf-8' } });
+}
+
 export async function handleRequest(request: Request, env: Env): Promise<Response> {
   setFetchProxy(env.FETCH_PROXY);
   const url = new URL(request.url);
   const path = url.pathname;
 
-  if (path === '/' || path === '/index.html') {
-    return new Response(renderUi(), { headers: { 'content-type': 'text/html; charset=utf-8' } });
+  if (path === '/' || path === '/index.html') return new Response('not found', { status: 404 });
+
+  if (path === '/admin' || path === '/admin/') {
+    if (!adminOk(request, env, url)) return loginPage();
+    const headers: Record<string, string> = { 'content-type': 'text/html; charset=utf-8' };
+    if (env.ADMIN_TOKEN && url.searchParams.get('token')) {
+      headers['set-cookie'] = `${ADMIN_COOKIE}=${encodeURIComponent(env.ADMIN_TOKEN)}; Path=/; HttpOnly; SameSite=Lax; Max-Age=604800`;
+    }
+    return new Response(renderUi(), { headers });
   }
   if (path === '/api/health') return json({ ok: true, time: new Date().toISOString() });
+
+  if (path.startsWith('/api/') && !adminOk(request, env, url)) {
+    return json({ ok: false, message: 'unauthorized' }, 401);
+  }
 
   if (path === '/api/configs' || path.startsWith('/api/configs/')) {
     const id = path.startsWith('/api/configs/') ? path.split('/').pop() : undefined;

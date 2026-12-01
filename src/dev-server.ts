@@ -24,6 +24,7 @@ const server = createServer(async (req, res) => {
       ACCESS_TOKEN: process.env.ACCESS_TOKEN,
       SUB_UPDATE_INTERVAL: process.env.SUB_UPDATE_INTERVAL,
       SUB_NAME: process.env.SUB_NAME,
+      ADMIN_TOKEN: process.env.ADMIN_TOKEN,
     });
     res.writeHead(response.status, Object.fromEntries(response.headers.entries()));
     const buf = Buffer.from(await response.arrayBuffer());
