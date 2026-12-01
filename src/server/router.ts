@@ -257,15 +257,16 @@ function targetFromQuery(url: URL): Target | null {
   if (t === 'clash' || t === 'mihomo' || t === 'clash.meta') return 'mihomo';
   if (t === 'singbox' || t === 'sing-box' || t === 'sb') return 'singbox';
   if (t === 'base64' || t === 'sub' || t === 'v2ray') return 'base64';
-  if (url.searchParams.has('clash')) return 'mihomo';
+  if (url.searchParams.has('clash') || url.searchParams.has('mihomo')) return 'mihomo';
   if (url.searchParams.has('singbox') || url.searchParams.has('sb')) return 'singbox';
-  if (url.searchParams.has('sub')) return 'base64';
+  if (url.searchParams.has('sub') || url.searchParams.has('b64') || url.searchParams.has('base64')) return 'base64';
   return null;
 }
 
 function targetFromUA(ua: string): Target | null {
   if (CLASH_UA.test(ua)) return 'mihomo';
   if (SINGBOX_UA.test(ua)) return 'singbox';
+  if (/nekobox|v2ray|shadowrocket|quantumult|surge|loon|stash/i.test(ua)) return 'base64';
   return null;
 }
 
