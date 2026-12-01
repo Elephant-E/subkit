@@ -1,13 +1,13 @@
 type Scalar = string | number | boolean | null;
 type Value = Scalar | Value[] | { [k: string]: Value };
 
-const NEEDS_QUOTE = /^(?:$|true$|false$|null$|~$|[-?:,\[\]{}#&*!|>'"%@`]|.*[:#]\s|.*\s$|^\s)/;
+const NEEDS_QUOTE = /[\s:#,\[\]{}&*!|>'\"%@`]|^$|^(?:true|false|null|~|-?\d+(?:\.\d+)?(?:[eE][-+]?\d+)?|0x[0-9a-f]+)$/i;
 
 function scalar(v: Scalar): string {
   if (v === null) return 'null';
   if (typeof v === 'boolean' || typeof v === 'number') return String(v);
   const s = String(v);
-  if (NEEDS_QUOTE.test(s) || /^[\d.+-]+$/.test(s)) return JSON.stringify(s);
+  if (s.trim() !== s || NEEDS_QUOTE.test(s) || /^[\d.+-]+$/.test(s)) return JSON.stringify(s);
   return s;
 }
 

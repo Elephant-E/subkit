@@ -41,8 +41,6 @@ export function parse(data: string): ParseResult {
     packet_encoding: asString(q.packetEncoding, 'xudp') || 'xudp',
   };
 
-  if (asString(q.flow)) node.flow = 'xtls-rprx-vision';
-
   const security = asString(q.security);
   if (!['None', 'none', ''].includes(security) || asString(q.tls) === '1') {
     node.tls = { enabled: true, insecure: false, server_name: '' };
@@ -59,6 +57,9 @@ export function parse(data: string): ParseResult {
       if (asString(q.fp)) node.tls.utls = { enabled: true, fingerprint: asString(q.fp) };
     }
   }
+
+  const flow = asString(q.flow);
+  if (flow && node.tls?.enabled) node.flow = flow;
 
   const type = asString(q.type);
   const obfs = asString(q.obfs);

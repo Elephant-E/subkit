@@ -28,7 +28,7 @@ function dedupeNodes(nodes: ProxyNode[]): ProxyNode[] {
   const seen = new Set<string>();
   const out: ProxyNode[] = [];
   for (const n of nodes) {
-    const key = `${n.server}:${n.server_port}`;
+    const key = `${n.type}|${n.server}|${n.server_port}`;
     if (seen.has(key)) continue;
     seen.add(key);
     out.push(n);
@@ -36,35 +36,53 @@ function dedupeNodes(nodes: ProxyNode[]): ProxyNode[] {
   return out;
 }
 
-async function collectNodes(sources: string[]): Promise<{ nodes: ProxyNode[]; failed: string[]; detail: unknown[]; userinfo?: string | null; links: string[] }> {
+const URI_RE = /^[a-z][a-z0-9+.-]*:\/\//i;
+
+async function collectNodes(
+  sources: string[],
+): Promise<{ nodes: ProxyNode[]; failed: string[]; detail: unknown[]; userinfo?: string | null; links: string[] }> {
   const nodes: ProxyNode[] = [];
+  const links: string[] = [];
   const failed: string[] = [];
   const detail: unknown[] = [];
-  const links: string[] = [];
   let userinfo: string | null = null;
+
+  const remote: string[] = [];
   for (const src of sources) {
-    if (!/^https?:\/\//i.test(src)) {
-      nodes.push(...parseText(src));
-      links.push(src);
+    if (/^https?:\/\//i.test(src)) {
+      remote.push(src);
       continue;
     }
-    const r = await fetchSubscription(src, { verbose: false });
+    nodes.push(...parseText(src));
+    links.push(...src.split(/\r?\n/).map((x) => x.trim()).filter(Boolean));
+  }
+
+  const results = await Promise.all(
+    remote.map(async (src) => {
+      const r = await fetchSubscription(src, { verbose: false });
+      return { src, r };
+    }),
+  );
+
+  for (const { src, r } of results) {
     if (!r.ok) {
       failed.push(src);
       detail.push({ url: src, attempts: r.attempts, error: r.error });
       continue;
     }
     if (r.userinfo && !userinfo) userinfo = r.userinfo;
-    if (r.nodes.length === 0 && parseText(r.text).length === 0) {
+    const parsed = r.nodes.length > 0 ? r.nodes : parseText(r.text);
+    if (parsed.length === 0) {
       failed.push(src);
       detail.push({ url: src, fmt: r.fmt, size: r.text.length, attempts: r.attempts });
       continue;
     }
-    if (r.fmt === 'uri-list') {
-      links.push(...r.text.split(/\r?\n/).map((x) => x.trim()).filter((x) => x && !x.startsWith('#')));
+    nodes.push(...parsed);
+    if (r.fmt === 'uri-list' || r.fmt === 'base64') {
+      links.push(...r.text.split(/\r?\n/).map((x) => x.trim()).filter((x) => x && URI_RE.test(x)));
     }
-    nodes.push(...(r.nodes.length > 0 ? r.nodes : parseText(r.text)));
   }
+
   return { nodes: dedupeNodes(nodes), failed, detail, userinfo, links };
 }
 
@@ -324,10 +342,10 @@ async function notify(env: Env, text: string): Promise<void> {
   }
 }
 
-const NAMES: Record<Target, string> = {
-  singbox: 'subkit.json', mihomo: 'subkit.yaml', base64: 'subkit.txt',
-  surge: 'subkit.conf', quanx: 'subkit.conf', loon: 'subkit.conf',
-  surfboard: 'subkit.conf', quantumult: 'subkit.conf',
+const EXT: Record<Target, string> = {
+  singbox: 'json', mihomo: 'yaml', base64: 'txt',
+  surge: 'conf', quanx: 'conf', loon: 'conf',
+  surfboard: 'conf', quantumult: 'conf',
 };
 
 async function serveSubscription(
@@ -351,7 +369,9 @@ async function serveSubscription(
   const headers: Record<string, string> = {
     'profile-update-interval': String(env.SUB_UPDATE_INTERVAL ?? '12'),
     'profile-web-page-url': url.origin,
-    'content-disposition': `attachment; filename*=utf-8''${encodeURIComponent((env.SUB_NAME ?? 'subkit') + '-' + NAMES[target])}`,
+    'content-disposition': `attachment; filename*=utf-8''${encodeURIComponent(`${env.SUB_NAME ?? 'subkit'}.${EXT[target]}`)}`,
+    'cache-control': 'no-store',
+    'x-content-type-options': 'nosniff',
   };
   const info = userinfoOf(settings) ?? userinfo;
   if (info) headers['subscription-userinfo'] = info;
@@ -456,7 +476,7 @@ function cookieOf(request: Request, name: string): string {
 }
 
 function adminOk(request: Request, env: Env, url: URL): boolean {
-  if (!env.ADMIN_TOKEN) return true;
+  if (!env.ADMIN_TOKEN) return false;
   const token = url.searchParams.get('token') ?? '';
   if (token && token === env.ADMIN_TOKEN) return true;
   return cookieOf(request, ADMIN_COOKIE) === env.ADMIN_TOKEN;
@@ -473,7 +493,7 @@ input:focus{border-color:#2f4370}button{background:#f0f0f2;color:#0c0c0e;border:
   return new Response(html, { status: 401, headers: { 'content-type': 'text/html; charset=utf-8' } });
 }
 
-export async function handleRequest(request: Request, env: Env): Promise<Response> {
+async function route(request: Request, env: Env): Promise<Response> {
   setFetchProxy(env.FETCH_PROXY);
   const url = new URL(request.url);
   const path = url.pathname;
@@ -481,10 +501,20 @@ export async function handleRequest(request: Request, env: Env): Promise<Respons
   if (path === '/' || path === '/index.html') return new Response('not found', { status: 404 });
 
   if (path === '/admin' || path === '/admin/') {
+    if (!env.ADMIN_TOKEN) {
+      return new Response('ADMIN_TOKEN 未配置，管理页已禁用', { status: 503 });
+    }
     if (!adminOk(request, env, url)) return loginPage();
-    const headers: Record<string, string> = { 'content-type': 'text/html; charset=utf-8' };
+    const headers: Record<string, string> = {
+      'content-type': 'text/html; charset=utf-8',
+      'cache-control': 'no-store',
+      'x-frame-options': 'DENY',
+      'x-content-type-options': 'nosniff',
+      'referrer-policy': 'no-referrer',
+    };
     if (env.ADMIN_TOKEN && url.searchParams.get('token')) {
-      headers['set-cookie'] = `${ADMIN_COOKIE}=${encodeURIComponent(env.ADMIN_TOKEN)}; Path=/; HttpOnly; SameSite=Lax; Max-Age=604800`;
+      const secure = url.protocol === 'https:' ? '; Secure' : '';
+      headers['set-cookie'] = `${ADMIN_COOKIE}=${encodeURIComponent(env.ADMIN_TOKEN)}; Path=/; HttpOnly; SameSite=Lax; Max-Age=604800${secure}`;
     }
     return new Response(renderUi(), { headers });
   }
@@ -535,9 +565,8 @@ export async function handleRequest(request: Request, env: Env): Promise<Respons
 
   if (path === '/raw') {
     const qToken = url.searchParams.get('token') ?? '';
-    if (settings.token && qToken !== settings.token && qToken !== settings.guestToken) {
-      return new Response('unauthorized', { status: 401 });
-    }
+    const valid = !!qToken && (qToken === settings.token || (!!settings.guestToken && qToken === settings.guestToken));
+    if (!valid) return new Response('unauthorized', { status: 401 });
     const { links } = await collectNodes(await getSources(env.KV));
     return new Response(b64(links.join('\n')), { headers: { 'content-type': 'text/plain; charset=utf-8' } });
   }
@@ -548,11 +577,11 @@ export async function handleRequest(request: Request, env: Env): Promise<Respons
   }
 
   const sub = path.match(/^\/sub\/([a-z0-9]+)$/);
-  if (sub) return buildByPreset(env, sub[1], request, url);
-
   const short = path.match(/^\/s\/([a-z0-9]+)$/);
-  if (short) {
-    const presetId = await resolveShort(env.KV, short[1]);
+  if (sub || short) {
+    if (!settings.enabled) return new Response('subscription disabled', { status: 403 });
+    if (sub) return buildByPreset(env, sub[1], request, url);
+    const presetId = await resolveShort(env.KV, short![1]);
     if (!presetId) return new Response('not found', { status: 404 });
     return buildByPreset(env, presetId, request, url);
   }
@@ -561,9 +590,24 @@ export async function handleRequest(request: Request, env: Env): Promise<Respons
   const target = settings.mask?.target ?? '';
   if (mode === 'redirect' && target) return Response.redirect(target, 302);
   if (mode === 'proxy' && target) {
+    let allowed = false;
     try {
-      const upstream = await fetch(target.replace(/\/$/, '') + path + url.search);
-      return new Response(await upstream.arrayBuffer(), {
+      const u = new URL(target);
+      allowed = /^https?:$/.test(u.protocol) && !isPrivateHost(u.hostname);
+    } catch {
+      allowed = false;
+    }
+    if (!allowed) return new Response('bad target', { status: 502 });
+    if (/\.\.|%2e%2e/i.test(path)) return new Response('bad path', { status: 400 });
+    try {
+      const upstream = await fetch(new URL(path + url.search, target.replace(/\/$/, '') + '/').toString(), {
+        method: request.method === 'HEAD' ? 'HEAD' : 'GET',
+        redirect: 'manual',
+        signal: AbortSignal.timeout(5000),
+      });
+      const buf = await upstream.arrayBuffer();
+      if (buf.byteLength > 2 * 1024 * 1024) return new Response('too large', { status: 502 });
+      return new Response(buf, {
         status: upstream.status,
         headers: { 'content-type': upstream.headers.get('content-type') ?? 'text/html; charset=utf-8' },
       });
@@ -575,6 +619,27 @@ export async function handleRequest(request: Request, env: Env): Promise<Respons
   return new Response('not found', { status: 404 });
 }
 
+function isPrivateHost(host: string): boolean {
+  let h = host.toLowerCase().replace(/^\[|\]$/g, '');
+  if (h.startsWith('::ffff:')) h = h.slice(7);
+  if (h === 'localhost' || h.endsWith('.local') || h.endsWith('.internal')) return true;
+  if (h.includes(':')) {
+    if (h === '::1' || h === '::') return true;
+    if (/^f[cd][0-9a-f]{2}:/.test(h)) return true;
+    if (/^fe[89ab][0-9a-f]:/.test(h)) return true;
+    return false;
+  }
+  const m = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(h);
+  if (!m) return false;
+  const [a, b] = [Number(m[1]), Number(m[2])];
+  if (a === 10 || a === 127 || a === 0) return true;
+  if (a === 169 && b === 254) return true;
+  if (a === 172 && b >= 16 && b <= 31) return true;
+  if (a === 192 && b === 168) return true;
+  if (a === 100 && b >= 64 && b <= 127) return true;
+  return false;
+}
+
 function maskPage(env: Env, url: URL): string {
   const name = env.SUB_NAME ?? 'subkit';
   return `<!doctype html><html><head><meta charset="utf-8"/><title>Welcome to nginx!</title>
@@ -583,4 +648,16 @@ function maskPage(env: Env, url: URL): string {
 <p>If you see this page, the nginx web server is successfully installed and working. Further configuration is required.</p>
 <p>For online documentation and support please refer to <a href="http://nginx.org/">nginx.org</a>.</p>
 <hr/><p><em>Thank you for using ${name}.</em></p></body></html>`;
+}
+
+export async function handleRequest(request: Request, env: Env): Promise<Response> {
+  try {
+    return await route(request, env);
+  } catch (err) {
+    console.error('unhandled', err);
+    return new Response(JSON.stringify({ ok: false, message: 'internal error' }), {
+      status: 500,
+      headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' },
+    });
+  }
 }

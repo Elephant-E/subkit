@@ -163,6 +163,7 @@ export function parse(data: string): ParseResult | [ProxyNode, ProxyNode] {
     node.server_port = m[4].split('&')[0];
   }
 
+  node.server = String(stripBrackets(String(node.server ?? '')));
   node.server_port = firstInt(String(node.server_port));
 
   let shadowTls: ProxyNode | null = null;

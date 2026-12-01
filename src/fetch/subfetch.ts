@@ -66,13 +66,26 @@ export async function fetchSubscription(url: string, options: FetchOptions = {})
   const attempts: Attempt[] = [];
   let lastError: string | undefined;
 
+  const MAX_BODY = 8 * 1024 * 1024;
+
   for (const ua of sequence) {
     for (let i = 0; i < retries; i += 1) {
       const controller = new AbortController();
       const timer = setTimeout(() => controller.abort(), timeoutMs);
-      let resp: Response;
+      let resp: Response | undefined;
+      let text: string | undefined;
+      let userinfo: string | null = null;
       try {
         resp = await fetch(targetOf(url), { headers: { 'User-Agent': ua }, signal: controller.signal });
+        if (resp.status === 200) {
+          const len = Number(resp.headers.get('content-length') ?? 0);
+          if (len && len > MAX_BODY) {
+            lastError = `body too large: ${len}`;
+            break;
+          }
+          userinfo = resp.headers.get('subscription-userinfo');
+          text = await resp.text();
+        }
       } catch (err) {
         lastError = `${(err as Error).name}: ${(err as Error).message}`;
         continue;
@@ -80,19 +93,22 @@ export async function fetchSubscription(url: string, options: FetchOptions = {})
         clearTimeout(timer);
       }
 
+      if (!resp) continue;
       if (resp.status !== 200) {
         attempts.push({ ua, status: resp.status, size: 0, fmt: `http-${resp.status}` });
         break;
       }
+      if (text === undefined) continue;
 
-      const userinfo = resp.headers.get('subscription-userinfo');
-      const text = await resp.text();
       if (verbose) console.log(`  ${ua} -> ${resp.status} ${text.length}B`);
       const d = detect(text);
       attempts.push({ ua, status: resp.status, size: text.length, fmt: d.fmt });
 
       if (USABLE.includes(d.fmt)) {
-        if (host) uaCache.set(host, ua);
+        if (host) {
+          if (uaCache.size > 500) uaCache.clear();
+          uaCache.set(host, ua);
+        }
         if (verbose) console.log(`fetch ok: ua=${ua} fmt=${d.fmt} ${text.length}B`);
         return { ok: true, fmt: d.fmt, text: d.text, nodes: d.nodes, ua, status: resp.status, attempts, userinfo };
       }

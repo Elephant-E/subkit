@@ -36,13 +36,24 @@ export function getParser(uri: string): Parser | null {
   return parsers[proto] ?? null;
 }
 
+function isValid(node: ProxyNode): boolean {
+  if (node.detour) return true;
+  const port = Number(node.server_port);
+  if (node.type === 'wireguard') return Array.isArray(node.peers) && node.peers.length > 0;
+  if (node.type === 'shadowtls') return true;
+  if (!node.server || String(node.server).trim() === '') return false;
+  if (!Number.isInteger(port) || port < 1 || port > 65535) return false;
+  return true;
+}
+
 export function parseLine(uri: string): ProxyNode[] {
   const parser = getParser(uri);
   if (!parser) return [];
   try {
     const out = parser(uri);
     if (!out) return [];
-    return Array.isArray(out) ? out : [out];
+    const list = Array.isArray(out) ? out : [out];
+    return list.filter(isValid);
   } catch {
     return [];
   }

@@ -14,7 +14,17 @@ export function genName(length = 8): string {
 }
 
 export function unquote(s: string): string {
-  return decodeURIComponent(s);
+  try {
+    return decodeURIComponent(s);
+  } catch {
+    return s;
+  }
+}
+
+export function parsePort(v: unknown): number | null {
+  const n = Number(String(v ?? '').trim());
+  if (!Number.isInteger(n) || n < 1 || n > 65535) return null;
+  return n;
 }
 
 export function b64Decode(input: string): string {
@@ -44,9 +54,11 @@ export function parseQuery(query: string): Record<string, string | string[]> {
   const out: Record<string, string | string[]> = {};
   const params = new URLSearchParams(query);
   const grouped: Record<string, string[]> = {};
-  for (const [k, v] of params) {
+  for (const [rawKey, v] of params) {
     if (v === '') continue;
-    (grouped[k] ??= []).push(v);
+    (grouped[rawKey] ??= []).push(v);
+    const lower = rawKey.toLowerCase();
+    if (lower !== rawKey && !(lower in grouped)) (grouped[lower] ??= []).push(v);
   }
   for (const [k, v] of Object.entries(grouped)) {
     out[k] = v.length > 1 ? v : v[0];

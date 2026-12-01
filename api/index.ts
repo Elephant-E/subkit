@@ -16,7 +16,13 @@ export default async function handler(req: any, res: any): Promise<void> {
   const proto = req.headers['x-forwarded-proto'] ?? 'https';
   const url = new URL(req.url, `${proto}://${req.headers.host ?? 'localhost'}`);
   const chunks: Buffer[] = [];
-  for await (const chunk of req) chunks.push(chunk as Buffer);
+  try {
+    for await (const chunk of req) chunks.push(chunk as Buffer);
+  } catch {
+    res.statusCode = 400;
+    res.end('bad request body');
+    return;
+  }
 
   const request = new Request(url.toString(), {
     method: req.method,
@@ -24,7 +30,15 @@ export default async function handler(req: any, res: any): Promise<void> {
     body: chunks.length > 0 ? Buffer.concat(chunks) : undefined,
   });
 
-  const response = await handleRequest(request, { KV: store() });
+  const response = await handleRequest(request, {
+    KV: store(),
+    ADMIN_TOKEN: process.env.ADMIN_TOKEN,
+    FETCH_PROXY: process.env.FETCH_PROXY,
+    SUB_UPDATE_INTERVAL: process.env.SUB_UPDATE_INTERVAL,
+    SUB_NAME: process.env.SUB_NAME,
+    TG_TOKEN: process.env.TG_TOKEN,
+    TG_ID: process.env.TG_ID,
+  });
   res.statusCode = response.status;
   response.headers.forEach((v, k) => res.setHeader(k, v));
   res.end(Buffer.from(await response.arrayBuffer()));

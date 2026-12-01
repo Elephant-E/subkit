@@ -289,6 +289,7 @@ td.r{text-align:right;white-space:nowrap}
 <script>
 const $ = (id) => document.getElementById(id);
 const NL = String.fromCharCode(10);
+const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 let state = { configs: [], settings: { enabled: false, token: '' }, editingId: null };
 
 function show(view) {
@@ -334,8 +335,8 @@ function configOptions(selected, core) {
   const list = core ? state.configs.filter((c) => c.core === core) : state.configs;
   if (!list.length) return head;
   return head + list.map((c) =>
-    '<option value="' + c.id + '"' + (c.id === selected ? ' selected' : '') + '>' +
-    c.name + (c.version ? ' · ' + c.version : '') + '</option>').join('');
+    '<option value="' + esc(c.id) + '"' + (c.id === selected ? ' selected' : '') + '>' +
+    esc(c.name) + (c.version ? ' · ' + esc(c.version) : '') + '</option>').join('');
 }
 
 async function loadSubs() {
@@ -437,9 +438,9 @@ async function loadConfigs() {
   if (!state.configs.length) { list.innerHTML = '<div class="empty">无配置</div>'; return; }
   list.innerHTML = '<table><thead><tr><th>名称</th><th>内核</th><th>版本</th><th>更新</th><th class="r"></th></tr></thead><tbody>' +
     state.configs.map((c) =>
-      '<tr><td class="n">' + c.name +
+      '<tr><td class="n">' + esc(c.name) +
       (c.id === state.settings.singboxConfigId || c.id === state.settings.mihomoConfigId ? '<span class="tag">使用中</span>' : '') +
-      '</td><td>' + c.core + '</td><td>' + (c.version || '-') + '</td>' +
+      '</td><td>' + esc(c.core) + '</td><td>' + esc(c.version || '-') + '</td>' +
       '<td class="mono">' + (c.updatedAt || '').slice(0, 16).replace('T', ' ') + '</td>' +
       '<td class="r"><button class="btn link" data-edit="' + c.id + '">编辑</button> <button class="btn link danger" data-del="' + c.id + '">删除</button></td></tr>'
     ).join('') + '</tbody></table>';

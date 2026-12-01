@@ -203,6 +203,7 @@ export function buildMihomo(template: MihomoTemplate, groups: Record<string, Pro
   const groupTpl0 = (config['proxy-groups'] ?? []) as AnyObj[];
   const nodes = Object.values(groups).flat();
   const proxies: AnyObj[] = [];
+  const finalName = new Map<string, string>();
   const seen = new Set<string>(groupTpl0.map((g) => String(g.name ?? '')));
   for (const node of nodes) {
     const proxy = toMihomoProxy(node);
@@ -215,6 +216,7 @@ export function buildMihomo(template: MihomoTemplate, groups: Record<string, Pro
     }
     seen.add(name);
     proxy.name = name;
+    finalName.set(String(node.tag), name);
     proxies.push(proxy);
   }
 
@@ -230,7 +232,8 @@ export function buildMihomo(template: MihomoTemplate, groups: Record<string, Pro
         for (const k of bucketKeys) {
           const filtered = applyFilters(groups[k] ?? [], group.filter as Filter[], k);
           for (const node of filtered) {
-            if (proxies.some((p) => p.name === node.tag)) resolved.push(String(node.tag));
+            const final = finalName.get(String(node.tag));
+            if (final) resolved.push(final);
           }
         }
       } else if (typeof entry === 'string') {

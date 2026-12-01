@@ -3,6 +3,8 @@ import type { ProxyNode } from '../parsers/types.ts';
 type AnyObj = Record<string, any>;
 
 const n = (v: unknown) => (v === undefined || v === null ? '' : String(v));
+const safeName = (v: unknown) => n(v).replace(/[,;#\r\n]+/g, ' ').replace(/\s+/g, ' ').trim() || 'node';
+const quoteName = (v: unknown) => `"${n(v).replace(/["\\]/g, '\\$&')}"`;
 const g = (o: AnyObj | undefined, key: string) => (o ? o[key] : undefined);
 
 function transport(node: ProxyNode): AnyObj | undefined {
@@ -14,7 +16,7 @@ function tls(node: ProxyNode): AnyObj | undefined {
 }
 
 function surgeProxy(node: ProxyNode): string | null {
-  const tag = n(node.tag);
+  const tag = safeName(node.tag);
   const server = n(node.server);
   const port = n(node.server_port);
   const t = transport(node);
@@ -177,7 +179,7 @@ function quanxProxy(node: ProxyNode): string | null {
 }
 
 function loonProxy(node: ProxyNode): string | null {
-  const tag = n(node.tag);
+  const tag = safeName(node.tag);
   const server = n(node.server);
   const port = n(node.server_port);
   const t = transport(node);
@@ -264,7 +266,7 @@ function surfboardProxy(node: ProxyNode): string | null {
 }
 
 function quantumultProxy(node: ProxyNode): string | null {
-  const tag = n(node.tag);
+  const tag = safeName(node.tag);
   const server = n(node.server);
   const port = n(node.server_port);
   const t = transport(node);

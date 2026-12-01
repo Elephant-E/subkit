@@ -32,7 +32,12 @@ function hasUriLine(text: string): boolean {
 }
 
 function tryBase64(text: string): string | null {
-  const s = decodeURIComponent(text.trim());
+  let s = text.trim();
+  try {
+    s = decodeURIComponent(s);
+  } catch {
+    /* 含非法 % 转义，按原文处理 */
+  }
   if (!s || s.length < 16) return null;
   const normalized = s.replace(/-/g, '+').replace(/_/g, '/');
   for (const candidate of [normalized, normalized + '='.repeat((4 - (normalized.length % 4)) % 4)]) {

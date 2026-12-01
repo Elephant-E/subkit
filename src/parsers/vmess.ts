@@ -6,16 +6,17 @@ export function parse(data: string): ParseResult {
   if (!info || info.trim() === '') return null;
 
   if (info.includes('?')) {
-    const serverInfo = new URL(`vmess://${info}`);
-    const q = parseQuery(serverInfo.search.replace(/^\?/, ''));
-    let pathParts: string[];
+    const [main, search = ''] = info.split('?');
+    const q = parseQuery(search.split('#')[0]);
+    const [cred, hostPart = ''] = main.split('@');
+    let credDecoded = cred;
     try {
-      pathParts = b64Decode(serverInfo.pathname).split('@');
+      credDecoded = b64Decode(cred);
     } catch {
-      pathParts = serverInfo.pathname.split('@');
+      credDecoded = cred;
     }
-    const hostPort = pathParts[1].split(':');
-    const credHead = pathParts[0];
+    const hostPort = hostPart.split(':');
+    const credHead = credDecoded;
     const node: ProxyNode = {
       tag: asString(q.remarks) || `${genName()}_vmess`,
       type: 'vmess',

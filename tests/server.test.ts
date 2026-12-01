@@ -1,11 +1,12 @@
-import { test } from 'node:test';
+import { test, before } from 'node:test';
 import assert from 'node:assert';
 import { readFileSync } from 'node:fs';
 import { handleRequest } from '../src/server/router.ts';
 import { MemoryKV } from '../src/store/kv.ts';
 
 const kv = new MemoryKV();
-const env = { KV: kv };
+const ADMIN = 'test-admin';
+const env = { KV: kv, ADMIN_TOKEN: ADMIN };
 const corpus = readFileSync(new URL('./corpus.txt', import.meta.url), 'utf8');
 
 const SB_TEMPLATE = JSON.stringify({
@@ -16,8 +17,21 @@ const SB_TEMPLATE = JSON.stringify({
 });
 
 function req(path: string, init?: RequestInit) {
-  return new Request(`http://localhost${path}`, init);
+  const headers = new Headers(init?.headers ?? {});
+  headers.set('cookie', `subkit_admin=${ADMIN}`);
+  return new Request(`http://localhost${path}`, { ...init, headers });
 }
+
+before(async () => {
+  await handleRequest(
+    req('/api/settings', {
+      method: 'PUT',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ enabled: true }),
+    }),
+    env,
+  );
+});
 
 async function createConfig(name = 'c1', content = SB_TEMPLATE, core = 'singbox') {
   const res = await handleRequest(
