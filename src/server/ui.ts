@@ -126,11 +126,10 @@ td.r{text-align:right;white-space:nowrap}
 
     <section id="view-configs" class="hide">
       <div class="bar">
-        <label>默认模板</label>
+        <label>模板</label>
         <select id="bind-config" style="min-width:180px"></select>
-        <label id="alt-label">另一内核</label>
-        <select id="bind-alt" style="min-width:160px"></select>
         <button class="ghost" id="save-bind">保存</button>
+        <span class="stats">没绑定时用内置默认结构</span>
         <span class="sp"></span>
         <button class="ghost" id="new-config">新建</button>
       </div>
@@ -213,26 +212,16 @@ function configOptions(selected) {
 
 function syncBind() {
   $('bind-config').innerHTML = configOptions(state.settings.configId || '');
-  const primary = state.configs.find((c) => c.id === $('bind-config').value);
-  const choices = state.configs.filter((c) => !primary || c.core !== primary.core);
-  const cur = state.settings.altConfigId;
-  $('bind-alt').innerHTML = '<option value="">无</option>' + choices
-    .map((c) => '<option value="' + c.id + '"' + (c.id === cur ? ' selected' : '') + '>' + c.name + ' · ' + c.core + '</option>').join('');
-  $('alt-label').classList.toggle('hide', choices.length === 0);
-  $('bind-alt').classList.toggle('hide', choices.length === 0);
 }
 
-$('bind-config').addEventListener('change', syncBind);
 $('save-bind').addEventListener('click', async () => {
   const res = await fetch('/api/settings', {
     method: 'PUT', headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({
-      configId: $('bind-config').value || '',
-      altConfigId: $('bind-alt').value || '',
-    }),
+    body: JSON.stringify({ configId: $('bind-config').value || '' }),
   });
   state.settings = (await res.json()).item;
   syncBind();
+  loadConfigs();
 });
 
 async function loadSubs() {
@@ -320,8 +309,7 @@ async function loadConfigs() {
   if (!state.configs.length) { list.innerHTML = '<div class="empty">无配置</div>'; return; }
   list.innerHTML = '<table><thead><tr><th>名称</th><th>内核</th><th>版本</th><th>更新</th><th class="r"></th></tr></thead><tbody>' +
     state.configs.map((c) =>
-      '<tr><td class="n">' + c.name + (c.id === state.settings.configId ? ' <span class="stats">默认</span>' : '') +
-      (c.id === state.settings.altConfigId ? ' <span class="stats">另一内核</span>' : '') + '</td>' +
+      '<tr><td class="n">' + c.name + (c.id === state.settings.configId ? ' <span class="stats">使用中</span>' : '') + '</td>' +
       '<td>' + c.core + '</td><td>' + (c.version || '-') + '</td>' +
       '<td class="mono">' + (c.updatedAt || '').slice(0, 16).replace('T', ' ') + '</td>' +
       '<td class="r"><button class="txt" data-edit="' + c.id + '">编辑</button> <button class="txt danger" data-del="' + c.id + '">删除</button></td></tr>'
