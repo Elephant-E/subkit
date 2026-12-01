@@ -3,118 +3,114 @@ export function renderUi(): string {
 <html lang="zh-CN"><head><meta charset="utf-8"/>
 <meta name="viewport" content="width=device-width,initial-scale=1"/>
 <title>subkit</title>
-<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='8' fill='%23111113'/><path d='M10 16h12M16 10v12' stroke='%23fff' stroke-width='2.4' stroke-linecap='round'/></svg>"/>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='8' fill='%23161618'/><path d='M9 16h14M16 9v14' stroke='%23f2f2f4' stroke-width='2.4' stroke-linecap='round'/></svg>"/>
 <style>
 *{margin:0;padding:0;box-sizing:border-box}
 :root{
-  --bg:#0c0c0e;--side:#111113;--card:#161618;--hover:#1e1e22;
-  --border:#26262b;--border-2:#33333a;
-  --text:#f2f2f4;--text-2:#a5a5ad;--text-3:#75757f;
-  --accent:#6d9bff;--accent-soft:#17233d;--accent-border:#2b3d63;
-  --ok:#3ecf8e;--ok-soft:#12271e;--off:#75757f;--off-soft:#1b1b1f;
-  --code:#101012;--shadow:none;
-  --r:10px;--r-sm:6px;
+  --bg:#0c0c0e;--side:#0f0f11;--card:#151517;--card-2:#191a1d;--hover:#1f2023;
+  --border:#26262a;--border-2:#33343a;
+  --text:#f0f0f2;--text-2:#a2a2ab;--text-3:#71717a;
+  --accent:#7aa2ff;--accent-soft:#1b2740;--accent-border:#2f4370;
+  --ok:#4ade80;--ok-soft:#122a1c;
+  --code:#101012;
+  --r:10px;--r-sm:7px;
 }
 html,body{height:100%}
-body{background:var(--bg);color:var(--text);font-size:13.5px;line-height:1.55;
+body{background:var(--bg);color:var(--text);font-size:13.5px;line-height:1.5;
   font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
-  -webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
+  -webkit-font-smoothing:antialiased}
 .app{display:flex;height:100%}
-aside{width:212px;flex:none;background:var(--side);border-right:1px solid var(--border);
-  padding:16px 12px;display:flex;flex-direction:column;gap:18px}
-.brand{font-size:15px;font-weight:650;letter-spacing:-.02em;padding:2px 8px 0}
-aside nav{display:flex;flex-direction:column;gap:1px}
+aside{width:196px;flex:none;background:var(--side);border-right:1px solid var(--border);
+  padding:14px 10px;display:flex;flex-direction:column;gap:14px}
+.brand{font-size:14.5px;font-weight:650;letter-spacing:-.02em;padding:2px 8px}
+aside nav{display:flex;flex-direction:column;gap:2px}
 aside nav button{display:flex;align-items:center;gap:9px;background:none;border:0;color:var(--text-2);
-  padding:6px 8px;border-radius:var(--r-sm);font-size:13.5px;cursor:pointer;text-align:left;transition:background .12s,color .12s}
-aside nav button svg{width:15px;height:15px;flex:none;opacity:.75}
+  padding:6px 8px;border-radius:var(--r-sm);font-size:13.5px;cursor:pointer;text-align:left;transition:.12s}
+aside nav button svg{width:15px;height:15px;flex:none;opacity:.7}
 aside nav button:hover{background:var(--hover);color:var(--text)}
-aside nav button.on{background:var(--card);color:var(--text);box-shadow:var(--shadow);font-weight:550}
+aside nav button.on{background:var(--card-2);color:var(--text);font-weight:550}
 aside nav button.on svg{opacity:1;color:var(--accent)}
-.sidefoot{margin-top:auto;display:flex;gap:6px;padding:0 4px}
-.iconbtn{display:flex;align-items:center;justify-content:center;width:28px;height:28px;background:none;
-  border:1px solid transparent;border-radius:var(--r-sm);color:var(--text-3);cursor:pointer}
-.iconbtn:hover{background:var(--hover);border-color:var(--border);color:var(--text)}
-.iconbtn svg{width:15px;height:15px}
 
-main{flex:1;min-width:0;overflow:auto;padding:28px 32px 40px}
-.inner{max-width:940px;margin:0 auto;display:flex;flex-direction:column;gap:16px}
-.page{display:flex;align-items:center;gap:12px;margin-bottom:2px}
-.page h1{font-size:19px;font-weight:650;letter-spacing:-.02em}
-.page .sp{flex:1}
-.card{background:var(--card);border:1px solid var(--border);border-radius:var(--r);box-shadow:var(--shadow)}
-.card-head{display:flex;align-items:center;gap:10px;padding:12px 16px;border-bottom:1px solid var(--border)}
-.card-title{font-size:13px;font-weight:600;letter-spacing:-.01em}
-.card-head .sp{flex:1}
-.card-body{padding:14px 16px}
-.meta{color:var(--text-3);font-size:12.5px}
-
+main{flex:1;min-width:0;display:flex;flex-direction:column;padding:16px 20px 18px;gap:14px}
+header.page{display:flex;align-items:center;gap:10px;flex:none}
+header.page h1{font-size:18px;font-weight:650;letter-spacing:-.02em}
+header.page .sp{flex:1}
 .pill{display:inline-flex;align-items:center;gap:6px;font-size:12px;padding:2px 9px;border-radius:999px;
-  border:1px solid var(--border);background:var(--off-soft);color:var(--text-2)}
+  border:1px solid var(--border);color:var(--text-2)}
 .pill.on{background:var(--ok-soft);border-color:transparent;color:var(--ok)}
 .pill .dot{width:5px;height:5px;border-radius:50%;background:currentColor}
-
-.switch{position:relative;display:inline-flex;align-items:center;cursor:pointer}
+.switch{position:relative;display:inline-flex;cursor:pointer}
 .switch input{position:absolute;opacity:0;width:0;height:0}
 .switch .track{width:34px;height:20px;border-radius:999px;background:var(--border-2);transition:background .16s;position:relative}
 .switch .track:after{content:"";position:absolute;top:2px;left:2px;width:16px;height:16px;border-radius:50%;
-  background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.2);transition:transform .16s}
+  background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.35);transition:transform .16s}
 .switch input:checked+.track{background:var(--ok)}
 .switch input:checked+.track:after{transform:translateX(14px)}
 
-.btn{display:inline-flex;align-items:center;gap:6px;height:30px;padding:0 12px;border-radius:var(--r-sm);
-  border:1px solid var(--border-2);background:var(--card);color:var(--text);font-size:13px;cursor:pointer;
-  transition:background .12s,border-color .12s}
-.btn:hover{background:var(--hover)}
-.btn.primary{background:var(--text);border-color:var(--text);color:var(--bg)}
-.btn.primary:hover{opacity:.88}
-.btn:disabled{opacity:.45;cursor:default}
-.btn.link{border:0;background:none;color:var(--text-2);padding:0 4px;height:auto}
+.btn{display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 11px;border-radius:var(--r-sm);
+  border:1px solid var(--border-2);background:var(--card-2);color:var(--text);font-size:12.5px;cursor:pointer;transition:.12s}
+.btn:hover{background:var(--hover);border-color:#3d3e45}
+.btn.primary{background:#f0f0f2;border-color:#f0f0f2;color:#0c0c0e;font-weight:550}
+.btn.primary:hover{background:#fff;border-color:#fff}
+.btn.link{border:0;background:none;color:var(--text-2);height:auto;padding:2px 4px}
 .btn.link:hover{color:var(--text);background:none}
-.btn.link.danger:hover{color:#e2564f}
+.btn.link.danger:hover{color:#ff6b60}
 .btn svg{width:14px;height:14px}
 
-.field{display:flex;flex-direction:column;gap:5px}
-.field>span{font-size:12px;color:var(--text-3)}
-input[type=text],select,textarea{background:var(--card);border:1px solid var(--border-2);border-radius:var(--r-sm);
-  color:var(--text);font-size:13px;padding:6px 9px;outline:none;font-family:inherit;transition:border-color .12s,box-shadow .12s}
-input[type=text]:focus,select:focus,textarea:focus{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
+.card{background:var(--card);border:1px solid var(--border);border-radius:var(--r);display:flex;flex-direction:column;min-height:0}
+.card-head{display:flex;align-items:center;gap:9px;padding:9px 12px;border-bottom:1px solid var(--border);flex:none}
+.card-title{font-size:12.5px;font-weight:600;color:var(--text)}
+.card-head .sp{flex:1}
+.meta{color:var(--text-3);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+.urls{flex:none}
+.urls .row{display:flex;align-items:center;gap:12px;padding:0 12px;height:38px;border-bottom:1px solid var(--border)}
+.urls .row:last-child{border-bottom:0}
+.urls .k{width:62px;flex:none;font-size:12.5px;color:var(--text-2)}
+.urls .v{flex:1;min-width:0;font-family:ui-monospace,"SF Mono",monospace;font-size:12px;color:var(--text-2);
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.urls .row.off .v{color:var(--text-3);opacity:.6}
+
+.panels{flex:1;display:grid;grid-template-columns:1fr 1.05fr;gap:14px;min-height:0}
+.panel .body{flex:1;min-height:0;padding:10px}
+textarea{width:100%;height:100%;min-height:120px;resize:none;background:var(--code);
+  border:1px solid var(--border);border-radius:var(--r-sm);color:var(--text);padding:10px;outline:none;
+  font-family:ui-monospace,"SF Mono","Fira Code",monospace;font-size:12px;line-height:1.75;transition:border-color .12s}
+textarea::placeholder{color:var(--text-3)}
+textarea:focus{border-color:var(--accent-border)}
+pre{margin:0;height:100%;overflow:auto;background:var(--code);border:1px solid var(--border);border-radius:var(--r-sm);
+  padding:10px;font-family:ui-monospace,"SF Mono","Fira Code",monospace;font-size:12px;line-height:1.75;
+  color:var(--text-2);white-space:pre-wrap;word-break:break-all}
+pre.err{color:#ff8f85;border-color:#4a2b28;background:#1a1211}
+pre.empty{color:var(--text-3)}
+
+input[type=text],select{background:var(--card-2);border:1px solid var(--border-2);border-radius:var(--r-sm);
+  color:var(--text);font-size:12.5px;padding:5px 9px;outline:none;font-family:inherit;transition:.12s}
+input[type=text]:focus,select:focus{border-color:var(--accent-border);box-shadow:0 0 0 3px var(--accent-soft)}
 select{cursor:pointer;appearance:none;-webkit-appearance:none;padding-right:26px;
   background-image:linear-gradient(45deg,transparent 50%,var(--text-3) 50%),linear-gradient(135deg,var(--text-3) 50%,transparent 50%);
   background-position:calc(100% - 14px) 52%,calc(100% - 9px) 52%;background-size:4px 4px,4px 4px;background-repeat:no-repeat}
-textarea{width:100%;min-height:150px;resize:vertical;background:var(--code);
-  font-family:ui-monospace,"SF Mono","Fira Code",monospace;font-size:12.5px;line-height:1.75}
-textarea::placeholder{color:var(--text-3)}
-
-.urls{display:flex;flex-direction:column}
-.url{display:flex;align-items:center;gap:12px;padding:10px 16px;border-bottom:1px solid var(--border)}
-.url:last-child{border-bottom:0}
-.url .k{width:66px;flex:none;font-size:12.5px;color:var(--text-2)}
-.url .v{flex:1;min-width:0;font-family:ui-monospace,"SF Mono",monospace;font-size:12.5px;
-  color:var(--text);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.url.disabled .v{color:var(--text-3)}
-
-pre{margin:0;background:var(--code);border:1px solid var(--border);border-radius:var(--r-sm);padding:12px;
-  max-height:340px;overflow:auto;font-family:ui-monospace,"SF Mono","Fira Code",monospace;font-size:12.5px;
-  line-height:1.7;color:var(--text);white-space:pre-wrap;word-break:break-all}
-pre.err{color:#ff9a90;border-color:#4d2a27;background:#1b1414}
 
 table{width:100%;border-collapse:collapse}
-th{text-align:left;font-size:11.5px;font-weight:500;color:var(--text-3);padding:9px 16px;border-bottom:1px solid var(--border);background:transparent}
-td{padding:10px 16px;border-bottom:1px solid var(--border);vertical-align:middle;color:var(--text-2)}
+th{text-align:left;font-size:11.5px;font-weight:500;color:var(--text-3);padding:8px 12px;border-bottom:1px solid var(--border)}
+td{padding:9px 12px;border-bottom:1px solid var(--border);color:var(--text-2);vertical-align:middle}
 tbody tr:last-child td{border-bottom:0}
 tbody tr:hover td{background:var(--hover)}
 td.n{color:var(--text);font-weight:500}
 td.r{text-align:right;white-space:nowrap}
 .mono{font-family:ui-monospace,"SF Mono",monospace;font-size:12px}
-.tag{display:inline-block;margin-left:6px;font-size:11px;padding:1px 7px;border-radius:999px;
+.tag{display:inline-block;margin-left:6px;font-size:11px;padding:0 7px;border-radius:999px;
   background:var(--accent-soft);color:var(--accent);border:1px solid var(--accent-border)}
-.empty{padding:28px 16px;text-align:center;color:var(--text-3);font-size:13px}
+.empty{padding:26px 12px;text-align:center;color:var(--text-3);font-size:12.5px}
 .hide{display:none}
-.bar{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
-.bar .sp{flex:1}
+.view{display:flex;flex-direction:column;flex:1;min-height:0;gap:14px}
+.view.hide{display:none}
+.bind{display:grid;grid-template-columns:1fr 1fr;gap:12px;padding:12px}
+.field{display:flex;flex-direction:column;gap:5px}
+.field>span{font-size:11.5px;color:var(--text-3)}
+.form{display:flex;flex-direction:column;gap:12px;padding:12px}
+.form textarea{height:300px}
 .grid2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
-.form{max-width:600px;display:flex;flex-direction:column;gap:12px}
-.form textarea{height:240px}
 </style></head>
 <body>
 <div class="app">
@@ -126,101 +122,97 @@ td.r{text-align:right;white-space:nowrap}
         订阅
       </button>
       <button data-view="configs">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 7h6M14 7h6M4 17h10M18 17h2"/><circle cx="12" cy="7" r="2"/><circle cx="16" cy="17" r="2"/></svg>
         配置
       </button>
     </nav>
   </aside>
 
   <main>
-    <div class="inner">
-      <section id="view-subs">
-        <div class="page">
-          <h1>订阅</h1>
-          <span class="pill" id="state"><span class="dot"></span>未开启</span>
-          <span class="sp"></span>
-          <label class="switch" title="开启后外部可访问">
-            <input type="checkbox" id="enabled"/><span class="track"></span>
-          </label>
-        </div>
+    <section id="view-subs" class="view">
+      <header class="page">
+        <h1>订阅</h1>
+        <span class="pill" id="state"><span class="dot"></span>未开启</span>
+        <label class="switch" title="开启后外部可访问"><input type="checkbox" id="enabled"/><span class="track"></span></label>
+        <span class="sp"></span>
+        <button class="btn primary" id="save">保存节点</button>
+      </header>
 
-        <div class="card" style="margin-bottom:16px">
-          <div class="card-head"><span class="card-title">订阅地址</span><span class="sp"></span><span class="meta" id="addr-note">未开启时不可访问</span></div>
-          <div class="urls" id="urls">
-            <div class="url"><span class="k">Clash</span><span class="v mono" id="link-clash"></span><button class="btn link" data-copy="clash">复制</button></div>
-            <div class="url"><span class="k">sing-box</span><span class="v mono" id="link-sb"></span><button class="btn link" data-copy="sb">复制</button></div>
-            <div class="url"><span class="k">通用</span><span class="v mono" id="link-sub"></span><button class="btn link" data-copy="sub">复制</button></div>
-            <div class="url"><span class="k">访问密码</span>
-              <input type="text" id="token" placeholder="留空则不校验" style="flex:1;min-width:0"/>
-              <button class="btn" id="save-token">保存</button>
-            </div>
-          </div>
+      <div class="card urls" id="urls">
+        <div class="row"><span class="k">Clash</span><span class="v" id="link-clash"></span><button class="btn link" data-copy="clash">复制</button></div>
+        <div class="row"><span class="k">sing-box</span><span class="v" id="link-sb"></span><button class="btn link" data-copy="sb">复制</button></div>
+        <div class="row"><span class="k">通用</span><span class="v" id="link-sub"></span><button class="btn link" data-copy="sub">复制</button></div>
+        <div class="row"><span class="k">访问密码</span>
+          <input type="text" id="token" placeholder="留空则不校验" style="flex:1;min-width:0"/>
+          <button class="btn link" id="save-token">保存</button>
         </div>
+      </div>
 
-        <div class="card">
+      <div class="panels">
+        <section class="card panel">
           <div class="card-head">
             <span class="card-title">节点</span>
             <span class="meta" id="stats"></span>
             <span class="sp"></span>
-            <button class="btn" id="pick">导入</button>
+            <button class="btn link" id="pick">导入</button>
             <input type="file" id="file" class="hide" accept=".txt,.yaml,.yml,.json,.conf"/>
-            <button class="btn" id="preview">预览</button>
-            <button class="btn primary" id="save">保存</button>
           </div>
-          <div class="card-body">
-            <textarea id="sources" placeholder="https://example.com/sub&#10;ss://...&#10;vmess://..."></textarea>
+          <div class="body"><textarea id="sources" placeholder="https://example.com/sub&#10;ss://...&#10;vmess://..."></textarea></div>
+        </section>
+        <section class="card panel">
+          <div class="card-head">
+            <span class="card-title">预览</span>
+            <span class="sp"></span>
+            <button class="btn link" id="preview">生成</button>
           </div>
+          <div class="body"><pre id="output" class="empty">—</pre></div>
+        </section>
+      </div>
+    </section>
+
+    <section id="view-configs" class="view hide">
+      <header class="page">
+        <h1>配置</h1><span class="sp"></span>
+        <button class="btn primary" id="new-config">新建</button>
+      </header>
+      <div class="card">
+        <div class="card-head"><span class="card-title">模板绑定</span><span class="meta">未绑定时使用内置结构</span><span class="sp"></span>
+          <button class="btn" id="save-bind">保存</button>
         </div>
-
-        <pre id="output" class="hide" style="margin-top:16px"></pre>
-      </section>
-
-      <section id="view-configs" class="hide">
-        <div class="page">
-          <h1>配置</h1><span class="sp"></span>
-          <button class="btn primary" id="new-config">新建</button>
+        <div class="bind">
+          <label class="field"><span>sing-box</span><select id="bind-singbox"></select></label>
+          <label class="field"><span>mihomo</span><select id="bind-mihomo"></select></label>
         </div>
+      </div>
+      <div class="card" style="flex:1;min-height:0;overflow:auto"><div id="config-list"></div></div>
+    </section>
 
-        <div class="card" style="margin-bottom:16px">
-          <div class="card-head"><span class="card-title">模板</span><span class="meta">未绑定时使用内置默认结构</span><span class="sp"></span>
-            <button class="btn" id="save-bind">保存</button>
+    <section id="view-config-edit" class="view hide">
+      <header class="page">
+        <h1 id="edit-title">新建配置</h1><span class="sp"></span>
+        <button class="btn" id="edit-cancel">取消</button>
+        <button class="btn primary" id="edit-save">保存</button>
+      </header>
+      <div class="card" style="flex:1;min-height:0;overflow:auto">
+        <div class="form">
+          <label class="field"><span>名称</span><input type="text" id="edit-name"/></label>
+          <div class="grid2">
+            <label class="field"><span>内核</span>
+              <select id="edit-core"><option value="singbox">sing-box</option><option value="mihomo">mihomo</option></select>
+            </label>
+            <label class="field" id="version-field"><span>版本</span>
+              <select id="edit-version">
+                <option value="1.15">1.15</option><option value="1.14">1.14</option>
+                <option value="1.13">1.13</option><option value="1.12">1.12</option><option value="1.11">1.11</option>
+              </select>
+            </label>
           </div>
-          <div class="card-body grid2">
-            <label class="field"><span>sing-box</span><select id="bind-singbox"></select></label>
-            <label class="field"><span>mihomo</span><select id="bind-mihomo"></select></label>
-          </div>
+          <label class="field"><span>内容</span><textarea id="edit-content" placeholder="{ }"></textarea></label>
+          <div><button class="btn" id="edit-import">导入文件</button>
+          <input type="file" id="edit-file" class="hide" accept=".txt,.yaml,.yml,.json"/></div>
         </div>
-
-        <div class="card"><div id="config-list"></div></div>
-      </section>
-
-      <section id="view-config-edit" class="hide">
-        <div class="page">
-          <h1 id="edit-title">新建配置</h1><span class="sp"></span>
-          <button class="btn" id="edit-cancel">取消</button>
-          <button class="btn primary" id="edit-save">保存</button>
-        </div>
-        <div class="card"><div class="card-body">
-          <div class="form">
-            <label class="field"><span>名称</span><input type="text" id="edit-name"/></label>
-            <div class="grid2">
-              <label class="field"><span>内核</span>
-                <select id="edit-core"><option value="singbox">sing-box</option><option value="mihomo">mihomo</option></select>
-              </label>
-              <label class="field" id="version-field"><span>版本</span>
-                <select id="edit-version">
-                  <option value="1.15">1.15</option><option value="1.14">1.14</option>
-                  <option value="1.13">1.13</option><option value="1.12">1.12</option><option value="1.11">1.11</option>
-                </select>
-              </label>
-            </div>
-            <label class="field"><span>内容</span><textarea id="edit-content" placeholder="{ }"></textarea></label>
-            <div class="bar"><button class="btn" id="edit-import">导入文件</button>
-            <input type="file" id="edit-file" class="hide" accept=".txt,.yaml,.yml,.json"/></div>
-          </div>
-        </div></div>
-      </section>
-    </div>
+      </div>
+    </section>
   </main>
 </div>
 <script>
@@ -240,9 +232,9 @@ document.querySelectorAll('aside nav button').forEach((b) => b.addEventListener(
 
 function setOut(text, isErr) {
   const pre = $('output');
-  pre.classList.remove('hide');
   pre.classList.toggle('err', !!isErr);
-  pre.textContent = text;
+  pre.classList.toggle('empty', !text);
+  pre.textContent = text || '—';
 }
 
 function renderLinks() {
@@ -254,14 +246,12 @@ function renderLinks() {
   $('link-sub').textContent = base + 'sub';
   $('state').className = 'pill' + (s.enabled ? ' on' : '');
   $('state').innerHTML = '<span class="dot"></span>' + (s.enabled ? '已开启' : '未开启');
-  $('addr-note').textContent = s.enabled ? '' : '未开启时不可访问';
   $('enabled').checked = s.enabled;
-  document.querySelectorAll('#urls .url').forEach((el) => el.classList.toggle('disabled', !s.enabled));
+  document.querySelectorAll('#urls .row').forEach((el) => el.classList.toggle('off', !s.enabled));
 }
 
 document.querySelectorAll('[data-copy]').forEach((b) => b.addEventListener('click', async () => {
-  const el = $('link-' + b.dataset.copy);
-  await navigator.clipboard.writeText(el.textContent);
+  await navigator.clipboard.writeText($('link-' + b.dataset.copy).textContent);
   const t = b.textContent;
   b.textContent = '已复制';
   setTimeout(() => { b.textContent = t; }, 1200);
@@ -273,26 +263,24 @@ function configOptions(selected, core) {
   if (!list.length) return head;
   return head + list.map((c) =>
     '<option value="' + c.id + '"' + (c.id === selected ? ' selected' : '') + '>' +
-    c.name + ' · ' + c.core + (c.version ? ' ' + c.version : '') + '</option>').join('');
+    c.name + (c.version ? ' · ' + c.version : '') + '</option>').join('');
 }
 
 async function loadSubs() {
   const [sRes, srcRes] = await Promise.all([fetch('/api/settings'), fetch('/api/sources')]);
   state.settings = (await sRes.json()).item;
-  const sources = (await srcRes.json()).items || [];
   $('token').value = state.settings.token || '';
-  $('sources').value = sources.join(NL);
+  $('sources').value = ((await srcRes.json()).items || []).join(NL);
   renderLinks();
 }
 
 $('save').addEventListener('click', async () => {
   const sources = $('sources').value.split(NL).map((x) => x.trim()).filter(Boolean);
   const res = await fetch('/api/sources', {
-    method: 'PUT', headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ sources }),
+    method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ sources }),
   });
   const data = await res.json();
-  setOut(data.ok ? '已保存 ' + sources.length + ' 条' : (data.message || '失败'), !data.ok);
+  setOut(data.ok ? '已保存 ' + sources.length + ' 条节点' : (data.message || '失败'), !data.ok);
 });
 
 $('enabled').addEventListener('change', async () => {
@@ -320,8 +308,7 @@ $('preview').addEventListener('click', async () => {
   if (!sources) { setOut('订阅源为空', true); return; }
   $('stats').textContent = '...';
   const res = await fetch('/api/build', {
-    method: 'POST', headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ sources }),
+    method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ sources }),
   });
   const data = await res.json();
   if (!data.ok) {
@@ -331,7 +318,7 @@ $('preview').addEventListener('click', async () => {
     return;
   }
   const chips = Object.entries(data.byType || {}).map(([k, v]) => k + ' ' + v).join(' · ');
-  $('stats').innerHTML = data.core + (data.version ? ' ' + data.version : '') + ' · ' + data.nodeCount + ' 个节点' + (chips ? ' · ' + chips : '');
+  $('stats').textContent = data.core + (data.version ? ' ' + data.version : '') + ' · ' + data.nodeCount + ' 节点' + (chips ? ' · ' + chips : '');
   setOut(data.output || '', false);
 });
 
@@ -355,8 +342,7 @@ async function loadConfigs() {
     state.configs.map((c) =>
       '<tr><td class="n">' + c.name +
       (c.id === state.settings.singboxConfigId || c.id === state.settings.mihomoConfigId ? '<span class="tag">使用中</span>' : '') +
-      '</td>' +
-      '<td>' + c.core + '</td><td>' + (c.version || '-') + '</td>' +
+      '</td><td>' + c.core + '</td><td>' + (c.version || '-') + '</td>' +
       '<td class="mono">' + (c.updatedAt || '').slice(0, 16).replace('T', ' ') + '</td>' +
       '<td class="r"><button class="btn link" data-edit="' + c.id + '">编辑</button> <button class="btn link danger" data-del="' + c.id + '">删除</button></td></tr>'
     ).join('') + '</tbody></table>';
