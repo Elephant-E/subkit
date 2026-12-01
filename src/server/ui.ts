@@ -7,21 +7,13 @@ export function renderUi(): string {
 <style>
 *{margin:0;padding:0;box-sizing:border-box}
 :root{
-  --bg:#fff;--side:#fafafa;--card:#fff;--hover:#f4f4f6;
-  --border:#e8e8ec;--border-2:#dcdce2;
-  --text:#111113;--text-2:#5c5c66;--text-3:#8e8e99;
-  --accent:#2563eb;--accent-soft:#eff4ff;--accent-border:#c7d9ff;
-  --ok:#0f7b4f;--ok-soft:#e8f6ef;--off:#8e8e99;--off-soft:#f2f2f5;
-  --code:#fbfbfc;--shadow:0 1px 2px rgba(16,17,20,.04),0 1px 3px rgba(16,17,20,.03);
-  --r:10px;--r-sm:6px;
-}
-body.dark{
   --bg:#0c0c0e;--side:#111113;--card:#161618;--hover:#1e1e22;
   --border:#26262b;--border-2:#33333a;
   --text:#f2f2f4;--text-2:#a5a5ad;--text-3:#75757f;
   --accent:#6d9bff;--accent-soft:#17233d;--accent-border:#2b3d63;
   --ok:#3ecf8e;--ok-soft:#12271e;--off:#75757f;--off-soft:#1b1b1f;
   --code:#101012;--shadow:none;
+  --r:10px;--r-sm:6px;
 }
 html,body{height:100%}
 body{background:var(--bg);color:var(--text);font-size:13.5px;line-height:1.55;
@@ -78,7 +70,7 @@ main{flex:1;min-width:0;overflow:auto;padding:28px 32px 40px}
 .btn:disabled{opacity:.45;cursor:default}
 .btn.link{border:0;background:none;color:var(--text-2);padding:0 4px;height:auto}
 .btn.link:hover{color:var(--text);background:none}
-.btn.link.danger:hover{color:#d0342c}
+.btn.link.danger:hover{color:#e2564f}
 .btn svg{width:14px;height:14px}
 
 .field{display:flex;flex-direction:column;gap:5px}
@@ -104,8 +96,7 @@ textarea::placeholder{color:var(--text-3)}
 pre{margin:0;background:var(--code);border:1px solid var(--border);border-radius:var(--r-sm);padding:12px;
   max-height:340px;overflow:auto;font-family:ui-monospace,"SF Mono","Fira Code",monospace;font-size:12.5px;
   line-height:1.7;color:var(--text);white-space:pre-wrap;word-break:break-all}
-pre.err{color:#d0342c;border-color:#f0c4c0;background:#fdf5f4}
-body.dark pre.err{color:#ff9a90;border-color:#4d2a27;background:#1b1414}
+pre.err{color:#ff9a90;border-color:#4d2a27;background:#1b1414}
 
 table{width:100%;border-collapse:collapse}
 th{text-align:left;font-size:11.5px;font-weight:500;color:var(--text-3);padding:9px 16px;border-bottom:1px solid var(--border);background:transparent}
@@ -139,11 +130,6 @@ td.r{text-align:right;white-space:nowrap}
         配置
       </button>
     </nav>
-    <div class="sidefoot">
-      <button class="iconbtn" id="theme" title="切换主题">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6l1.4 1.4M17 17l1.4 1.4M18.4 5.6L17 7M7 17l-1.4 1.4"/></svg>
-      </button>
-    </div>
   </aside>
 
   <main>
@@ -433,13 +419,6 @@ $('edit-save').addEventListener('click', async () => {
   if (!data.ok) { alert(data.message || '保存失败'); return; }
   show('configs');
 });
-
-function applyTheme(dark) {
-  document.body.classList.toggle('dark', dark);
-  localStorage.setItem('subkit-theme', dark ? 'dark' : 'light');
-}
-$('theme').addEventListener('click', () => applyTheme(!document.body.classList.contains('dark')));
-applyTheme(localStorage.getItem('subkit-theme') === 'dark');
 
 loadSubs();
 </script>
