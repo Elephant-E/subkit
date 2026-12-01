@@ -67,7 +67,6 @@ docker compose up -d --build   # http://127.0.0.1:8787，数据在 ./data
 | GET/DELETE | `/api/presets/:id` | 预设详情 / 删除 |
 | GET | `/sub/:id` | 按预设生成订阅 |
 | GET | `/s/:code` | 短链订阅（按 UA 自动选 sing-box / mihomo / base64，可用 `?clash` `?sb` `?sub` 强制） |
-| GET | `/config/<urlencoded 订阅地址>?config=<配置ID>` | 兼容旧版路径 |
 
 ## 订阅端点行为
 

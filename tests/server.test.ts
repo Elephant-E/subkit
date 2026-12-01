@@ -208,11 +208,6 @@ test('缺少目标内核配置时降级 base64', async () => {
   assert.ok(decoded.includes('ss://'));
 });
 
-test('旧路径需要 config 参数', async () => {
-  const res = await handleRequest(req('/config/ss%3A%2F%2FYWVzLTI1Ni1nY206cGFzczE%401.2.3.4%3A8388%23A'), env);
-  assert.equal(res.status, 400);
-});
-
 test('未知路径 404', async () => {
   const res = await handleRequest(req('/nope'), env);
   assert.equal(res.status, 404);

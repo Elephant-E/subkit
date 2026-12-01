@@ -297,24 +297,6 @@ export async function handleRequest(request: Request, env: Env): Promise<Respons
     return handlePresets(request, env, id);
   }
 
-  const legacy = path.match(/^\/config\/(.+)$/);
-  if (legacy) {
-    const configId = url.searchParams.get('config');
-    if (!configId) return json({ ok: false, message: '需要在 URL 上带 ?config=<配置ID>' }, 400);
-    const raw = decodeURIComponent(legacy[1]);
-    const config = await getConfig(env.KV, configId);
-    if (!config) return json({ ok: false, message: '配置不存在' }, 404);
-    const { nodes } = await collectNodes([raw]);
-    const out = await build({
-      core: config.core,
-      version: config.version || undefined,
-      nodes,
-      singboxTemplate: config.core === 'singbox' ? (JSON.parse(config.content) as Record<string, unknown>) : undefined,
-      mihomoTemplate: config.core === 'mihomo' ? (parseYaml(config.content) as never) : undefined,
-    });
-    return new Response(out.json ?? '', { headers: { 'content-type': 'application/json; charset=utf-8' } });
-  }
-
   const sub = path.match(/^\/sub\/([a-z0-9]+)$/);
   if (sub) return buildByPreset(env, sub[1], request, url);
 
