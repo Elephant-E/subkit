@@ -2,6 +2,8 @@
 
 多协议、多内核的订阅与配置管理台。
 
+管理页在 `/admin`，根路径 `/` 直接 404。设置 `ADMIN_TOKEN` 后管理页与 `/api/*` 都要密码（`/admin?token=…`，进入后写 cookie）。
+
 固定订阅地址，改节点不用改地址：
 
 ```
@@ -52,6 +54,7 @@ npm run parity       # 与 Python 版解析器对拍（需原仓库在 ~/Code/si
 
 ```bash
 npx wrangler kv namespace create SUBKIT_KV   # 把 id 填进 wrangler.toml
+npx wrangler secret put ADMIN_TOKEN          # 管理页密码（可选，不设则不校验）
 npm run deploy
 ```
 
