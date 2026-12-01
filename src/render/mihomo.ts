@@ -105,7 +105,14 @@ export function toMihomoProxy(node: ProxyNode): AnyObj | null {
         };
       } else if (node.plugin === 'v2ray-plugin') {
         base.plugin = 'v2ray-plugin';
-        base['plugin-opts'] = ssPluginOpts(String(node.plugin_opts ?? ''));
+        const raw = ssPluginOpts(String(node.plugin_opts ?? ''));
+        const opts: AnyObj = { ...raw };
+        if ('tls' in opts) {
+          opts.tls = true;
+          delete opts[''];
+        }
+        if (typeof opts.mode === 'string') opts.mode = opts.mode;
+        base['plugin-opts'] = opts;
       }
       return base;
     }

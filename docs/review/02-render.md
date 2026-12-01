@@ -4,6 +4,8 @@
 
 **方法**：所有结论均喂给本地二进制校验。mihomo = `/tmp/m`（Meta v1.19.34），`-t -d /tmp -f <cfg>`；sing-box = `/tmp/sing-box-1.14.6-darwin-arm64/sing-box` 与 `/tmp/sing-box-1.11.15-darwin-arm64/sing-box`，`check -c <cfg>`；节点取 `tests/corpus.txt` 经 `parseText` 解析（20 条）。发现按 P0→P3 排列。
 
+> **第二轮独立审查（rev-render）见文末「第二轮：16:45 快照复核」。** 该轮在 `src/render/{yaml,mihomo,clients,naming}.ts` 被并发修改后重新取快照复验，除复核上文诸条外另有 14 条新增/回归发现（含 3 条新的 P0）。两轮结论请合并阅读，严重度冲突处已注明。
+
 ### P0 YAML 序列化未转义 ` #`、换行与数字字面量，真实订阅会导致内核启动失败
 
 - 位置：`src/render/yaml.ts:4-12`（`NEEDS_QUOTE` 与 `scalar()`）；影响面 `src/render/mihomo.ts` → `pipeline.ts` 的 mihomo 输出

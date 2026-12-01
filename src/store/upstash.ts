@@ -10,12 +10,14 @@ export class UpstashKV implements KV {
   }
 
   private async command(args: (string | number)[]): Promise<unknown> {
-    const res = await fetch(`${this.url}`, {
+    const res = await fetch(this.url, {
       method: 'POST',
       headers: { authorization: `Bearer ${this.token}`, 'content-type': 'application/json' },
       body: JSON.stringify(args),
     });
-    const data = (await res.json()) as { result?: unknown };
+    if (!res.ok) throw new Error(`upstash ${res.status}`);
+    const data = (await res.json()) as { result?: unknown; error?: string };
+    if (data.error) throw new Error(`upstash: ${data.error}`);
     return data.result;
   }
 

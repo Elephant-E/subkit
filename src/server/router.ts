@@ -466,6 +466,25 @@ async function buildByPreset(env: Env, presetId: string, request: Request, url: 
 
 const ADMIN_COOKIE = 'subkit_admin';
 
+const hits = new Map<string, { n: number; ts: number }>();
+
+function rateLimited(key: string, limit: number, windowMs = 60_000): boolean {
+  const now = Date.now();
+  const cur = hits.get(key);
+  if (!cur || now - cur.ts > windowMs) {
+    if (hits.size > 5000) hits.clear();
+    hits.set(key, { n: 1, ts: now });
+    return false;
+  }
+  cur.n += 1;
+  return cur.n > limit;
+}
+
+function clientKey(request: Request, url: URL): string {
+  const ip = request.headers.get('cf-connecting-ip') ?? request.headers.get('x-forwarded-for') ?? 'local';
+  return `${ip}|${url.pathname}`;
+}
+
 function cookieOf(request: Request, name: string): string {
   const raw = request.headers.get('cookie') ?? '';
   for (const part of raw.split(';')) {
@@ -518,11 +537,11 @@ async function route(request: Request, env: Env): Promise<Response> {
     }
     return new Response(renderUi(), { headers });
   }
-  if (path === '/api/health') return json({ ok: true, time: new Date().toISOString() });
-
   if (path.startsWith('/api/') && !adminOk(request, env, url)) {
     return json({ ok: false, message: 'unauthorized' }, 401);
   }
+
+  if (path === '/api/health') return json({ ok: true });
 
   if (path === '/api/configs' || path.startsWith('/api/configs/')) {
     const id = path.startsWith('/api/configs/') ? path.split('/').pop() : undefined;
@@ -552,6 +571,7 @@ async function route(request: Request, env: Env): Promise<Response> {
   const isSub = path === '/sub' || path === '/sub/';
 
   if (isSub || pathToken) {
+    if (rateLimited(clientKey(request, url), 60)) return new Response('too many requests', { status: 429 });
     if (!settings.enabled) return new Response('subscription disabled', { status: 403 });
     const qToken = url.searchParams.get('token') ?? '';
     const allowed =
@@ -564,6 +584,7 @@ async function route(request: Request, env: Env): Promise<Response> {
   }
 
   if (path === '/raw') {
+    if (rateLimited(clientKey(request, url), 30)) return new Response('too many requests', { status: 429 });
     const qToken = url.searchParams.get('token') ?? '';
     const valid = !!qToken && (qToken === settings.token || (!!settings.guestToken && qToken === settings.guestToken));
     if (!valid) return new Response('unauthorized', { status: 401 });

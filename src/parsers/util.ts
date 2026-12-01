@@ -85,15 +85,7 @@ export function getProtocol(uri: string): string | null {
   return PROTOCOL_ALIAS[raw] ?? raw;
 }
 
-export function toInt(v: unknown, fallback?: number): number {
-  if (v === undefined || v === null || v === '') {
-    if (fallback !== undefined) return fallback;
-    return NaN;
-  }
-  const n = parseInt(String(v), 10);
-  if (Number.isNaN(n)) {
-    if (fallback !== undefined) return fallback;
-    return NaN;
-  }
-  return n;
+export function toInt(v: unknown, fallback = 0): number {
+  const n = Number.parseInt(String(v ?? '').trim(), 10);
+  return Number.isFinite(n) ? n : fallback;
 }
