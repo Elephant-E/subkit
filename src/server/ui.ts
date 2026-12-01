@@ -6,16 +6,24 @@ export function renderUi(): string {
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><rect width='16' height='16' fill='%23111'/><rect x='3' y='7' width='10' height='2' fill='%23e8e8ea'/></svg>"/>
 <style>
 :root{
-  --bg:#0b0b0c;--panel:#111113;--panel-2:#17171a;--line:#232327;--line-2:#1a1a1d;
-  --text:#e8e8ea;--text-2:#9a9aa2;--text-3:#63636b;--accent:#4b7bec;
+  --bg:#ffffff;--panel:#ffffff;--panel-2:#f2f4f7;--line:#c8ced7;--line-2:#e4e8ee;
+  --text:#111418;--text-2:#4c545f;--text-3:#7b8390;--accent:#2f6fed;
+  --btn:#1f2328;--btn-hover:#333941;--btn-text:#ffffff;
+  --code-bg:#f7f9fb;--side-bg:#fafbfc;
 }
-*{margin:0;padding:0;box-sizing:border-box}
-body{background:var(--bg);color:var(--text);font-size:13px;line-height:1.6;
-  font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
-  -webkit-font-smoothing:antialiased}
+body.dark{
+  --bg:#111214;--panel:#17181b;--panel-2:#1e2024;--line:#33363c;--line-2:#26282d;
+  --text:#eceef1;--text-2:#a8aeb8;--text-3:#7e848f;--accent:#6d9bff;
+  --btn:#e9ebef;--btn-hover:#d8dbe1;--btn-text:#111418;
+  --code-bg:#16171a;--side-bg:#141519;
+}
 .app{display:flex;min-height:100vh}
-aside{width:168px;flex:none;border-right:1px solid var(--line-2);padding:18px 0}
-.brand{padding:0 16px 18px;font-size:15px;font-weight:600;letter-spacing:-.01em}
+aside{width:168px;flex:none;background:var(--side-bg);border-right:1px solid var(--line-2);padding:18px 0;display:flex;flex-direction:column}
+.brand{padding:0 16px 18px;font-size:15px;font-weight:600;letter-spacing:-.01em;color:var(--text)}
+.sidefoot{margin-top:auto;padding:0 14px 6px}
+.themebtn{width:100%;background:none;border:1px solid var(--line);color:var(--text-2);
+  border-radius:5px;padding:5px 8px;font-size:12px;cursor:pointer;text-align:left}
+.themebtn:hover{border-color:var(--text-3);color:var(--text)}
 aside nav{display:flex;flex-direction:column;padding:0 8px}
 aside nav button{background:none;border:0;color:var(--text-2);text-align:left;padding:7px 10px;
   font-size:13px;cursor:pointer;border-radius:5px}
@@ -27,28 +35,28 @@ main{flex:1;min-width:0;padding:20px 24px 40px}
 label{font-size:12px;color:var(--text-3);white-space:nowrap}
 input[type=text],select,textarea{background:var(--panel);border:1px solid var(--line);border-radius:5px;
   color:var(--text);font-size:13px;padding:7px 9px;outline:none;font-family:inherit}
-input[type=text]:focus,select:focus,textarea:focus{border-color:#3a3a42}
+input[type=text]:focus,select:focus,textarea:focus{border-color:var(--accent)}
 select{cursor:pointer;appearance:none;-webkit-appearance:none;padding-right:24px;
   background-image:linear-gradient(45deg,transparent 50%,var(--text-3) 50%),linear-gradient(135deg,var(--text-3) 50%,transparent 50%);
   background-position:calc(100% - 14px) 51%,calc(100% - 9px) 51%;background-size:5px 5px,5px 5px;background-repeat:no-repeat}
 button{font-family:inherit}
-button.primary{background:#2b2b31;border:1px solid #3a3a42;color:var(--text);padding:7px 14px;border-radius:5px;font-size:13px;cursor:pointer}
-button.primary:hover{background:#33333a}
+button.primary{background:var(--btn);border:1px solid var(--btn);color:var(--btn-text);padding:7px 14px;border-radius:5px;font-size:13px;cursor:pointer}
+button.primary:hover{background:var(--btn-hover);border-color:var(--btn-hover)}
 button.primary:disabled{opacity:.4;cursor:default}
-button.ghost{background:transparent;border:1px solid var(--line);color:var(--text-2);padding:7px 12px;border-radius:5px;font-size:13px;cursor:pointer}
-button.ghost:hover{border-color:#3a3a42;color:var(--text)}
+button.ghost{background:var(--panel);border:1px solid var(--line);color:var(--text-2);padding:7px 12px;border-radius:5px;font-size:13px;cursor:pointer}
+button.ghost:hover{border-color:var(--text-3);color:var(--text)}
 button.ghost:disabled{opacity:.4;cursor:default}
 button.txt{background:none;border:0;color:var(--text-2);font-size:12px;cursor:pointer;padding:0}
 button.txt:hover{color:var(--text)}
-button.txt.danger:hover{color:#e2564f}
+button.txt.danger:hover{color:#d0342c}
 .split{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px;align-items:stretch;height:calc(100vh - 152px);min-height:320px}
 @media(max-width:1000px){.split{grid-template-columns:1fr}}
-textarea{width:100%;height:100%;min-height:280px;resize:none;color:#e8e8ea;
+textarea{width:100%;height:100%;min-height:280px;resize:none;color:var(--text);background:var(--code-bg);
   font-family:"SF Mono","Fira Code",ui-monospace,monospace;font-size:12.5px;line-height:1.8}
-textarea::placeholder{color:#5a5a62}
-pre{background:var(--panel);border:1px solid var(--line);border-radius:5px;padding:10px;
+textarea::placeholder{color:var(--text-3)}
+pre{background:var(--code-bg);border:1px solid var(--line);border-radius:5px;padding:10px;
   height:calc(100% - 26px);overflow:auto;
-  font-family:"SF Mono","Fira Code",ui-monospace,monospace;font-size:12px;line-height:1.75;color:#cfcfd6;
+  font-family:"SF Mono","Fira Code",ui-monospace,monospace;font-size:12px;line-height:1.75;color:var(--text);
   white-space:pre-wrap;word-break:break-all}
 .outbar{display:flex;gap:10px;align-items:center;margin-bottom:8px;font-size:12px;color:var(--text-3)}
 .outbar b{color:var(--text);font-weight:500}
@@ -76,6 +84,7 @@ td.r{text-align:right;white-space:nowrap}
       <button data-view="configs">配置</button>
       <button data-view="presets">预设</button>
     </nav>
+    <div class="sidefoot"><button class="themebtn" id="theme">深色</button></div>
   </aside>
 
   <main>
@@ -344,6 +353,15 @@ async function loadPresets() {
     loadPresets();
   }));
 }
+
+const themeBtn = $('theme');
+function applyTheme(dark) {
+  document.body.classList.toggle('dark', dark);
+  themeBtn.textContent = dark ? '浅色' : '深色';
+  localStorage.setItem('subkit-theme', dark ? 'dark' : 'light');
+}
+themeBtn.addEventListener('click', () => applyTheme(!document.body.classList.contains('dark')));
+applyTheme(localStorage.getItem('subkit-theme') === 'dark');
 
 loadConfigs();
 </script>
