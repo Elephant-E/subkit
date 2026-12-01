@@ -111,6 +111,20 @@ td.r{text-align:right;white-space:nowrap}
 .form{display:flex;flex-direction:column;gap:12px;padding:12px}
 .form textarea{height:300px}
 .grid2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.check{display:flex;align-items:center;gap:7px;color:var(--text-2);font-size:12.5px;cursor:pointer}
+.check input{width:14px;height:14px;accent-color:#7aa2ff}
+@media(max-width:860px){
+  .app{flex-direction:column;height:auto}
+  aside{width:auto;flex-direction:row;align-items:center;gap:8px;border-right:0;border-bottom:1px solid var(--border);padding:10px 12px;overflow-x:auto}
+  aside nav{flex-direction:row}
+  .brand{padding:0 6px 0 0}
+  main{height:auto;padding:12px}
+  .panels{grid-template-columns:1fr}
+  .panel .body{height:260px}
+  .urls .row{height:auto;padding:8px 12px;flex-wrap:wrap}
+  .urls .k{width:56px}
+  .grid2{grid-template-columns:1fr}
+}
 </style></head>
 <body>
 <div class="app">
@@ -124,6 +138,10 @@ td.r{text-align:right;white-space:nowrap}
       <button data-view="configs">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 7h6M14 7h6M4 17h10M18 17h2"/><circle cx="12" cy="7" r="2"/><circle cx="16" cy="17" r="2"/></svg>
         配置
+      </button>
+      <button data-view="settings">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.6 1.6 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.6 1.6 0 0 0-1.8-.3 1.6 1.6 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.6 1.6 0 0 0-1-1.5 1.6 1.6 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.6 1.6 0 0 0 .3-1.8 1.6 1.6 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.6 1.6 0 0 0 1.5-1 1.6 1.6 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.6 1.6 0 0 0 1.8.3H9a1.6 1.6 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.6 1.6 0 0 0 1 1.5 1.6 1.6 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.6 1.6 0 0 0-.3 1.8V9a1.6 1.6 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.6 1.6 0 0 0-1.5 1z"/></svg>
+        设置
       </button>
     </nav>
   </aside>
@@ -142,10 +160,7 @@ td.r{text-align:right;white-space:nowrap}
         <div class="row"><span class="k">Clash</span><span class="v" id="link-clash"></span><button class="btn link" data-copy="clash">复制</button></div>
         <div class="row"><span class="k">sing-box</span><span class="v" id="link-sb"></span><button class="btn link" data-copy="sb">复制</button></div>
         <div class="row"><span class="k">通用</span><span class="v" id="link-sub"></span><button class="btn link" data-copy="sub">复制</button></div>
-        <div class="row"><span class="k">访问密码</span>
-          <input type="text" id="token" placeholder="留空则不校验" style="flex:1;min-width:0"/>
-          <button class="btn link" id="save-token">保存</button>
-        </div>
+
       </div>
 
       <div class="panels">
@@ -213,6 +228,62 @@ td.r{text-align:right;white-space:nowrap}
         </div>
       </div>
     </section>
+
+    <section id="view-settings" class="view hide">
+      <header class="page"><h1>设置</h1><span class="sp"></span>
+        <span class="meta" id="set-msg"></span>
+        <button class="btn primary" id="save-settings">保存</button>
+      </header>
+
+      <div class="card" style="overflow:auto">
+        <div class="card-head"><span class="card-title">访问</span></div>
+        <div class="form">
+          <div class="grid2">
+            <label class="field"><span>主密码（可编辑节点）</span><input type="text" id="set-token"/></label>
+            <label class="field"><span>访客密码（只读订阅）</span><input type="text" id="set-guest"/></label>
+          </div>
+          <label class="field"><span>分组名</span><input type="text" id="set-group" placeholder="PROXY"/></label>
+        </div>
+
+        <div class="card-head" style="border-top:1px solid var(--border)"><span class="card-title">节点命名</span></div>
+        <div class="form">
+          <div class="bar" style="gap:18px">
+            <label class="check"><input type="checkbox" id="set-emoji"/><span>国旗 emoji</span></label>
+            <label class="check"><input type="checkbox" id="set-prefix"/><span>序号前缀</span></label>
+            <label class="check"><input type="checkbox" id="set-sort"/><span>按名称排序</span></label>
+          </div>
+        </div>
+
+        <div class="card-head" style="border-top:1px solid var(--border)"><span class="card-title">流量显示</span></div>
+        <div class="form">
+          <div class="grid2">
+            <label class="field"><span>总量 GB</span><input type="text" id="set-total" placeholder="0"/></label>
+            <label class="field"><span>已用 GB</span><input type="text" id="set-used" placeholder="0"/></label>
+            <label class="field"><span>到期时间戳（秒）</span><input type="text" id="set-expire" placeholder="0"/></label>
+          </div>
+        </div>
+
+        <div class="card-head" style="border-top:1px solid var(--border)"><span class="card-title">伪装</span></div>
+        <div class="form">
+          <div class="grid2">
+            <label class="field"><span>模式</span>
+              <select id="set-mask">
+                <option value="off">关闭（404）</option>
+                <option value="nginx">nginx 欢迎页</option>
+                <option value="redirect">302 跳转</option>
+                <option value="proxy">反向代理</option>
+              </select>
+            </label>
+            <label class="field"><span>目标地址</span><input type="text" id="set-mask-target" placeholder="https://example.com"/></label>
+          </div>
+        </div>
+
+        <div class="card-head" style="border-top:1px solid var(--border)"><span class="card-title">外部订阅转换</span></div>
+        <div class="form">
+          <label class="field"><span>SUBAPI 地址（留空则用内置渲染）</span><input type="text" id="set-subapi" placeholder="https://sub.example.com"/></label>
+        </div>
+      </div>
+    </section>
   </main>
 </div>
 <script>
@@ -221,12 +292,13 @@ const NL = String.fromCharCode(10);
 let state = { configs: [], settings: { enabled: false, token: '' }, editingId: null };
 
 function show(view) {
-  ['subs', 'configs', 'config-edit'].forEach((v) => $('view-' + v).classList.toggle('hide', v !== view));
+  ['subs', 'configs', 'config-edit', 'settings'].forEach((v) => $('view-' + v).classList.toggle('hide', v !== view));
   document.querySelectorAll('aside nav button').forEach((b) => {
     b.classList.toggle('on', b.dataset.view === view || (view === 'config-edit' && b.dataset.view === 'configs'));
   });
   if (view === 'configs') loadConfigs();
   if (view === 'subs') loadSubs();
+  if (view === 'settings') loadSettings();
 }
 document.querySelectorAll('aside nav button').forEach((b) => b.addEventListener('click', () => show(b.dataset.view)));
 
@@ -269,7 +341,6 @@ function configOptions(selected, core) {
 async function loadSubs() {
   const [sRes, srcRes] = await Promise.all([fetch('/api/settings'), fetch('/api/sources')]);
   state.settings = (await sRes.json()).item;
-  $('token').value = state.settings.token || '';
   $('sources').value = ((await srcRes.json()).items || []).join(NL);
   renderLinks();
 }
@@ -286,20 +357,9 @@ $('save').addEventListener('click', async () => {
 $('enabled').addEventListener('change', async () => {
   const res = await fetch('/api/settings', {
     method: 'PUT', headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ enabled: $('enabled').checked, token: $('token').value.trim() }),
+    body: JSON.stringify({ enabled: $('enabled').checked }),
   });
   state.settings = (await res.json()).item;
-  $('token').value = state.settings.token;
-  renderLinks();
-});
-
-$('save-token').addEventListener('click', async () => {
-  const res = await fetch('/api/settings', {
-    method: 'PUT', headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ enabled: state.settings.enabled, token: $('token').value.trim() }),
-  });
-  state.settings = (await res.json()).item;
-  $('token').value = state.settings.token;
   renderLinks();
 });
 
@@ -327,6 +387,43 @@ $('file').addEventListener('change', async (e) => {
   const f = e.target.files && e.target.files[0];
   if (!f) return;
   $('sources').value = [$('sources').value, await f.text()].filter(Boolean).join(NL);
+});
+
+async function loadSettings() {
+  const s = (await (await fetch('/api/settings')).json()).item;
+  state.settings = s;
+  $('set-token').value = s.token || '';
+  $('set-guest').value = s.guestToken || '';
+  $('set-group').value = s.groupName || '';
+  $('set-emoji').checked = !!(s.naming && s.naming.emoji);
+  $('set-prefix').checked = !!(s.naming && s.naming.prefix);
+  $('set-sort').checked = !!(s.naming && s.naming.sort);
+  $('set-total').value = s.traffic && s.traffic.total ? String(s.traffic.total) : '';
+  $('set-used').value = s.traffic && s.traffic.used ? String(s.traffic.used) : '';
+  $('set-expire').value = s.traffic && s.traffic.expire ? String(s.traffic.expire) : '';
+  $('set-mask').value = (s.mask && s.mask.mode) || 'off';
+  $('set-mask-target').value = (s.mask && s.mask.target) || '';
+  $('set-subapi').value = s.subapi || '';
+}
+
+$('save-settings').addEventListener('click', async () => {
+  const num = (v) => { const n = Number(String(v).trim()); return Number.isFinite(n) && n > 0 ? n : 0; };
+  const body = {
+    token: $('set-token').value.trim(),
+    guestToken: $('set-guest').value.trim(),
+    groupName: $('set-group').value.trim(),
+    naming: { emoji: $('set-emoji').checked, prefix: $('set-prefix').checked, sort: $('set-sort').checked },
+    traffic: { total: num($('set-total').value), used: num($('set-used').value), expire: num($('set-expire').value) },
+    mask: { mode: $('set-mask').value, target: $('set-mask-target').value.trim() },
+    subapi: $('set-subapi').value.trim(),
+  };
+  const res = await fetch('/api/settings', {
+    method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body),
+  });
+  const data = await res.json();
+  $('set-msg').textContent = data.ok ? '已保存' : '保存失败';
+  state.settings = data.item;
+  setTimeout(() => { $('set-msg').textContent = ''; }, 1500);
 });
 
 async function loadConfigs() {

@@ -1,0 +1,204 @@
+import type { ProxyNode } from '../parsers/types.ts';
+
+type AnyObj = Record<string, any>;
+
+const n = (v: unknown) => (v === undefined || v === null ? '' : String(v));
+const g = (o: AnyObj | undefined, key: string) => (o ? o[key] : undefined);
+
+function transport(node: ProxyNode): AnyObj | undefined {
+  return node.transport as AnyObj | undefined;
+}
+
+function tls(node: ProxyNode): AnyObj | undefined {
+  return node.tls as AnyObj | undefined;
+}
+
+function surgeProxy(node: ProxyNode): string | null {
+  const tag = n(node.tag);
+  const server = n(node.server);
+  const port = n(node.server_port);
+  const t = transport(node);
+  const s = tls(node);
+
+  switch (node.type) {
+    case 'shadowsocks': {
+      let line = `${tag} = ss, ${server}, ${port}, encrypt-method=${n(node.method)}, password=${n(node.password)}`;
+      if (node.plugin === 'obfs-local') {
+        const opts = String(node.plugin_opts ?? '');
+        const mode = /obfs=([^;]+)/.exec(opts)?.[1];
+        const host = /obfs-host=([^;]+)/.exec(opts)?.[1];
+        if (mode) line += `, obfs=${mode}`;
+        if (host) line += `, obfs-host=${host}`;
+      }
+      return line;
+    }
+    case 'vmess': {
+      const parts = [`${tag} = vmess, ${server}, ${port}, username=${n(node.uuid)}`];
+      if (t?.type === 'ws') {
+        parts.push('ws=true', `ws-path=${n(t.path) || '/'}`);
+        const host = g(t as AnyObj, 'headers')?.Host;
+        if (host) parts.push(`ws-headers=Host:${host}`);
+      }
+      if (s?.enabled) {
+        parts.push('tls=true');
+        if (s.server_name) parts.push(`sni=${n(s.server_name)}`);
+        if (s.insecure) parts.push('skip-cert-verify=true');
+      }
+      return parts.join(', ');
+    }
+    case 'trojan': {
+      const parts = [`${tag} = trojan, ${server}, ${port}, password=${n(node.password)}`];
+      if (s?.server_name) parts.push(`sni=${n(s.server_name)}`);
+      if (s?.insecure) parts.push('skip-cert-verify=true');
+      if (t?.type === 'ws') {
+        parts.push('ws=true', `ws-path=${n(t.path) || '/'}`);
+        const host = g(t as AnyObj, 'headers')?.Host;
+        if (host) parts.push(`ws-headers=Host:${host}`);
+      }
+      return parts.join(', ');
+    }
+    case 'hysteria2': {
+      const parts = [`${tag} = hysteria2, ${server}, ${port}, password=${n(node.password)}`];
+      if (s?.server_name) parts.push(`sni=${n(s.server_name)}`);
+      if (s?.insecure) parts.push('skip-cert-verify=true');
+      if (node.down_mbps) parts.push(`download-bandwidth=${n(node.down_mbps)}`);
+      return parts.join(', ');
+    }
+    case 'socks':
+    case 'http': {
+      const parts = [`${tag} = ${node.type === 'socks' ? 'socks5' : 'http'}, ${server}, ${port}`];
+      const user = n(g(node, 'username'));
+      const pass = n(g(node, 'password'));
+      if (user) parts.push(`username=${user}`);
+      if (pass) parts.push(`password=${pass}`);
+      if (node.type === 'http' && s?.enabled) parts.push('tls=true');
+      return parts.join(', ');
+    }
+    default:
+      return null;
+  }
+}
+
+function quanxProxy(node: ProxyNode): string | null {
+  const tag = n(node.tag);
+  const host = `${n(node.server)}:${n(node.server_port)}`;
+  const t = transport(node);
+  const s = tls(node);
+
+  switch (node.type) {
+    case 'shadowsocks':
+      return `shadowsocks=${host}, method=${n(node.method)}, password=${n(node.password)}, tag=${tag}`;
+    case 'vmess': {
+      const parts = [`vmess=${host}`, 'method=chacha20-poly1305', `password=${n(node.uuid)}`];
+      if (t?.type === 'ws') {
+        parts.push('obfs=ws', `obfs-uri=${n(t.path) || '/'}`);
+        const h = g(t as AnyObj, 'headers')?.Host;
+        if (h) parts.push(`obfs-host=${h}`);
+      }
+      if (s?.enabled) {
+        parts.push('tls-verification=true', `tls-host=${n(s.server_name)}`);
+      }
+      parts.push('fast-open=false', `tag=${tag}`);
+      return parts.join(', ');
+    }
+    case 'trojan': {
+      const parts = [`trojan=${host}`, `password=${n(node.password)}`, 'over-tls=true', `tls-host=${n(s?.server_name)}`];
+      parts.push(`tag=${tag}`);
+      return parts.join(', ');
+    }
+    case 'socks': {
+      const parts = [`socks5=${host}`];
+      if (g(node, 'username')) parts.push(`username=${n(g(node, 'username'))}`);
+      if (g(node, 'password')) parts.push(`password=${n(g(node, 'password'))}`);
+      parts.push(`tag=${tag}`);
+      return parts.join(', ');
+    }
+    default:
+      return null;
+  }
+}
+
+function loonProxy(node: ProxyNode): string | null {
+  const tag = n(node.tag);
+  const server = n(node.server);
+  const port = n(node.server_port);
+  const t = transport(node);
+  const s = tls(node);
+
+  switch (node.type) {
+    case 'shadowsocks':
+      return `${tag} = Shadowsocks,${server},${port},${n(node.method)},"${n(node.password)}"`;
+    case 'vmess': {
+      const parts = [`${tag} = vmess,${server},${port},chacha20-poly1305,"${n(node.uuid)}"`];
+      if (s?.enabled) {
+        parts.push('over-tls=true', `tls-name=${n(s.server_name)}`);
+      }
+      if (t?.type === 'ws') {
+        parts.push('transport=ws', `path=${n(t.path) || '/'}`);
+        const h = g(t as AnyObj, 'headers')?.Host;
+        if (h) parts.push(`host=${h}`);
+      }
+      return parts.join(',');
+    }
+    case 'trojan': {
+      const parts = [`${tag} = trojan,${server},${port},"${n(node.password)}"`, 'over-tls=true'];
+      if (s?.server_name) parts.push(`tls-name=${n(s.server_name)}`);
+      return parts.join(',');
+    }
+    case 'socks': {
+      const parts = [`${tag} = socks5,${server},${port}`];
+      if (g(node, 'username')) parts.push(`"${n(g(node, 'username'))}"`, `"${n(g(node, 'password'))}"`);
+      return parts.join(',');
+    }
+    default:
+      return null;
+  }
+}
+
+type Format = 'surge' | 'quanx' | 'loon';
+
+function build(nodes: ProxyNode[], group: string, fn: (n: ProxyNode) => string | null, format: Format): string {
+  const lines: string[] = [];
+  const names: string[] = [];
+  for (const node of nodes) {
+    const line = fn(node);
+    if (!line) continue;
+    lines.push(line);
+    names.push(n(node.tag));
+  }
+  if (names.length === 0) return '';
+
+  if (format === 'quanx') {
+    return [
+      '[server_local]',
+      ...lines,
+      '[policy]',
+      `static=${group}, ${names.join(', ')}`,
+      '[filter_local]',
+      `final, ${group}`,
+      '',
+    ].join('\n');
+  }
+
+  return [
+    '[Proxy]',
+    ...lines,
+    '[Proxy Group]',
+    `${group} = select, ${names.join(', ')}`,
+    '[Rule]',
+    `FINAL,${group}`,
+    '',
+  ].join('\n');
+}
+
+export function toSurge(nodes: ProxyNode[], group = 'PROXY'): string {
+  return build(nodes, group, surgeProxy, 'surge');
+}
+
+export function toQuanX(nodes: ProxyNode[], group = 'PROXY'): string {
+  return build(nodes, group, quanxProxy, 'quanx');
+}
+
+export function toLoon(nodes: ProxyNode[], group = 'PROXY'): string {
+  return build(nodes, group, loonProxy, 'loon');
+}

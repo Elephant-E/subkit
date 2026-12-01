@@ -10,7 +10,19 @@
 /sub?token=xxx&clash   → mihomo YAML
 /sub?token=xxx&sb      → sing-box JSON
 /sub?token=xxx&sub     → base64 链接列表
+/sub?token=xxx&surge   → Surge
+/sub?token=xxx&quanx   → Quantumult X
+/sub?token=xxx&loon    → Loon
+/<token>?clash         → 同样的内容，路径当密码
 ```
+
+- 参数别名：`?clash` `?mihomo` `?singbox` `?sb` `?sub` `?b64` `?base64` `?surge` `?quanx` `?loon` `?target=`
+- 访客密码：只读订阅，不能进管理页
+- 未知路径伪装：关闭(404)、nginx 欢迎页、302 跳转、反向代理
+- 节点命名：国旗 emoji、序号前缀、按名称排序
+- 流量显示：自定义总量/已用/到期，写入 `Subscription-Userinfo`
+- 外部订阅转换：填 `SUBAPI` 后转发给 subconverter（`/raw` 提供数据源），失败自动回退内置渲染
+- Telegram 通知：环境变量 `TG_TOKEN`、`TG_ID`
 
 - **默认关闭**：没在页面点「开启」前，`/sub` 一律 403
 - 开启时自动生成访问密码，也可自己填；密码不对 401

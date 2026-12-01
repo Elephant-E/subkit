@@ -7,10 +7,12 @@ import type { KV } from '../store/kv.ts';
 import { deleteConfig, getConfig, listConfigs, saveConfig, validateConfig, type ConfigEntry } from '../store/configs.ts';
 import { getPreset, listPresets, newId, resolveShort, savePreset, saveShort, type PresetInput } from '../store/presets.ts';
 import { renderUi } from './ui.ts';
-import { getSettings, putSettings, getSources, putSources } from '../store/settings.ts';
+import { getSettings, putSettings, getSources, putSources, type Settings } from '../store/settings.ts';
+import { toSurge, toQuanX, toLoon } from '../render/clients.ts';
+import { applyNaming } from '../render/naming.ts';
 import { DEFAULT_SINGBOX, DEFAULT_MIHOMO } from '../render/defaults.ts';
 
-export type Env = { KV: KV; ASSETS?: unknown; FETCH_PROXY?: string; ACCESS_TOKEN?: string; SUB_UPDATE_INTERVAL?: string; SUB_NAME?: string; ADMIN_TOKEN?: string };
+export type Env = { KV: KV; ASSETS?: unknown; FETCH_PROXY?: string; ACCESS_TOKEN?: string; SUB_UPDATE_INTERVAL?: string; SUB_NAME?: string; ADMIN_TOKEN?: string; TG_TOKEN?: string; TG_ID?: string };
 
 const JSON_HEADERS = { 'content-type': 'application/json; charset=utf-8' };
 
@@ -250,23 +252,34 @@ function buildInputFor(config: ConfigEntry | null, core: 'singbox' | 'mihomo', n
   };
 }
 
-type Target = 'singbox' | 'mihomo' | 'base64';
+type Target = 'singbox' | 'mihomo' | 'base64' | 'surge' | 'quanx' | 'loon';
 
 function targetFromQuery(url: URL): Target | null {
   const t = (url.searchParams.get('target') ?? '').toLowerCase();
-  if (t === 'clash' || t === 'mihomo' || t === 'clash.meta') return 'mihomo';
-  if (t === 'singbox' || t === 'sing-box' || t === 'sb') return 'singbox';
-  if (t === 'base64' || t === 'sub' || t === 'v2ray') return 'base64';
-  if (url.searchParams.has('clash') || url.searchParams.has('mihomo')) return 'mihomo';
-  if (url.searchParams.has('singbox') || url.searchParams.has('sb')) return 'singbox';
-  if (url.searchParams.has('sub') || url.searchParams.has('b64') || url.searchParams.has('base64')) return 'base64';
+  const map: Record<string, Target> = {
+    clash: 'mihomo', mihomo: 'mihomo', 'clash.meta': 'mihomo',
+    singbox: 'singbox', 'sing-box': 'singbox', sb: 'singbox',
+    base64: 'base64', sub: 'base64', v2ray: 'base64',
+    surge: 'surge', quanx: 'quanx', quantumult: 'quanx', loon: 'loon',
+  };
+  if (map[t]) return map[t];
+  const flags: [string, Target][] = [
+    ['clash', 'mihomo'], ['mihomo', 'mihomo'],
+    ['singbox', 'singbox'], ['sb', 'singbox'],
+    ['sub', 'base64'], ['b64', 'base64'], ['base64', 'base64'],
+    ['surge', 'surge'], ['quanx', 'quanx'], ['loon', 'loon'],
+  ];
+  for (const [key, target] of flags) if (url.searchParams.has(key)) return target;
   return null;
 }
 
 function targetFromUA(ua: string): Target | null {
   if (CLASH_UA.test(ua)) return 'mihomo';
   if (SINGBOX_UA.test(ua)) return 'singbox';
-  if (/nekobox|v2ray|shadowrocket|quantumult|surge|loon|stash/i.test(ua)) return 'base64';
+  if (/surge/i.test(ua)) return 'surge';
+  if (/quantumult|quanx/i.test(ua)) return 'quanx';
+  if (/loon/i.test(ua)) return 'loon';
+  if (/nekobox|v2ray|shadowrocket|stash/i.test(ua)) return 'base64';
   return null;
 }
 
@@ -277,70 +290,136 @@ function b64(text: string): string {
   return btoa(bin);
 }
 
-async function buildByPreset(env: Env, presetId: string, request: Request, url: URL): Promise<Response> {
-  if (env.ACCESS_TOKEN && url.searchParams.get('token') !== env.ACCESS_TOKEN) {
-    return new Response('unauthorized', { status: 401 });
-  }
-  const preset = await getPreset(env.KV, presetId);
-  if (!preset) return new Response('not found', { status: 404 });
-
-  const { nodes, links, userinfo } = await collectNodes(preset.sources);
-  if (nodes.length === 0) return new Response('no nodes', { status: 422 });
-
-  const ua = request.headers.get('user-agent') ?? '';
-  const target = targetFromQuery(url) ?? targetFromUA(ua) ?? (preset.core === 'mihomo' ? 'mihomo' : 'singbox');
-
-  const headers: Record<string, string> = {
-    'profile-update-interval': String(env.SUB_UPDATE_INTERVAL ?? '12'),
-    'profile-web-page-url': url.origin,
-    'content-disposition': `attachment; filename*=utf-8''${encodeURIComponent((env.SUB_NAME ?? 'subkit') + (target === 'mihomo' ? '.yaml' : '.json'))}`,
-  };
-  if (userinfo) headers['subscription-userinfo'] = userinfo;
-
-  if (target === 'base64') {
-    const body = b64(links.join('\n'));
-    return new Response(body, { headers: { ...headers, 'content-type': 'text/plain; charset=utf-8' } });
-  }
-
-  const config = await pickConfigByCore(env, preset, target);
-  const out = await build(buildInputFor(config, target as 'singbox' | 'mihomo', nodes));
-
-  const bodyText = target === 'mihomo' ? (out.yaml ?? '') : (out.json ?? '');
-  return new Response(bodyText, {
-    headers: { ...headers, 'content-type': target === 'mihomo' ? 'text/yaml; charset=utf-8' : 'application/json; charset=utf-8' },
-  });
+function userinfoOf(settings: Settings): string | null {
+  const t = settings.traffic;
+  if (!t || (!t.total && !t.used && !t.expire)) return null;
+  const gb = 1024 * 1024 * 1024;
+  const total = Math.round((t.total ?? 0) * gb);
+  const used = Math.round((t.used ?? 0) * gb);
+  const expire = t.expire ?? 0;
+  return `upload=0; download=${used}; total=${total}; expire=${expire}`;
 }
+
+async function notify(env: Env, text: string): Promise<void> {
+  if (!env.TG_TOKEN || !env.TG_ID) return;
+  try {
+    await fetch(`https://api.telegram.org/bot${env.TG_TOKEN}/sendMessage`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ chat_id: env.TG_ID, text, parse_mode: 'HTML', disable_web_page_preview: true }),
+    });
+  } catch {
+    /* ignore */
+  }
+}
+
+const NAMES: Record<Target, string> = {
+  singbox: 'subkit.json', mihomo: 'subkit.yaml', base64: 'subkit.txt',
+  surge: 'subkit.conf', quanx: 'subkit.conf', loon: 'subkit.conf',
+};
 
 async function serveSubscription(
   env: Env,
   request: Request,
   url: URL,
+  settings: Settings,
   sources: string[],
-  bound: { singboxConfigId?: string; mihomoConfigId?: string },
 ): Promise<Response> {
   const { nodes, links, userinfo } = await collectNodes(sources);
-  if (nodes.length === 0) return new Response('no nodes', { status: 422 });
+  if (nodes.length === 0) {
+    void notify(env, `#订阅失败 ${url.pathname}\n没有解析到节点`);
+    return new Response('no nodes', { status: 422 });
+  }
 
   const ua = request.headers.get('user-agent') ?? '';
   const target = targetFromQuery(url) ?? targetFromUA(ua) ?? 'singbox';
+  const named = applyNaming(nodes, settings.naming ?? {});
+  const group = settings.groupName || 'PROXY';
 
   const headers: Record<string, string> = {
     'profile-update-interval': String(env.SUB_UPDATE_INTERVAL ?? '12'),
     'profile-web-page-url': url.origin,
-    'content-disposition': `attachment; filename*=utf-8''${encodeURIComponent((env.SUB_NAME ?? 'subkit') + (target === 'mihomo' ? '.yaml' : '.json'))}`,
+    'content-disposition': `attachment; filename*=utf-8''${encodeURIComponent((env.SUB_NAME ?? 'subkit') + '-' + NAMES[target])}`,
   };
-  if (userinfo) headers['subscription-userinfo'] = userinfo;
+  const info = userinfoOf(settings) ?? userinfo;
+  if (info) headers['subscription-userinfo'] = info;
+
+  if (settings.subapi && target !== 'base64') {
+    const remote = await viaConverter(env, url, settings, target, request.headers.get('user-agent') ?? '');
+    if (remote) return remote;
+  }
 
   if (target === 'base64') {
+    void notify(env, `#获取订阅 ${url.pathname}\n格式 base64 · ${named.length} 节点`);
     return new Response(b64(links.join('\n')), { headers: { ...headers, 'content-type': 'text/plain; charset=utf-8' } });
   }
 
-  const config = await pickConfigByCore(env, bound, target);
-  const out = await build(buildInputFor(config, target, nodes));
+  if (target === 'surge' || target === 'quanx' || target === 'loon') {
+    const text = target === 'surge' ? toSurge(named, group) : target === 'quanx' ? toQuanX(named, group) : toLoon(named, group);
+    if (!text) return new Response('unsupported nodes for ' + target, { status: 422 });
+    void notify(env, `#获取订阅 ${url.pathname}\n格式 ${target} · ${named.length} 节点`);
+    return new Response(text, { headers: { ...headers, 'content-type': 'text/plain; charset=utf-8' } });
+  }
+
+  const config = await pickConfigByCore(env, settings, target);
+  const out = await build(buildInputFor(config, target, named));
   const body = target === 'mihomo' ? (out.yaml ?? '') : (out.json ?? '');
+  void notify(env, `#获取订阅 ${url.pathname}\n格式 ${target} · ${named.length} 节点`);
   return new Response(body, {
     headers: { ...headers, 'content-type': target === 'mihomo' ? 'text/yaml; charset=utf-8' : 'application/json; charset=utf-8' },
   });
+}
+
+async function viaConverter(
+  env: Env,
+  url: URL,
+  settings: Settings,
+  target: Target,
+  ua: string,
+): Promise<Response | null> {
+  const base = (settings.subapi ?? '').replace(/\/$/, '');
+  if (!base) return null;
+  const map: Record<Target, string> = { singbox: 'singbox', mihomo: 'clash', surge: 'surge', quanx: 'quanx', loon: 'loon', base64: 'mixed' };
+  const raw = `${url.origin}/raw?token=${encodeURIComponent(settings.token)}`;
+  const qs = new URLSearchParams({
+    target: map[target],
+    url: raw,
+    insert: 'false',
+    emoji: 'true',
+    list: 'false',
+    tfo: 'false',
+    scv: 'true',
+    fdn: 'false',
+    sort: 'false',
+    new_name: 'true',
+  });
+  try {
+    const res = await fetch(`${base}/sub?${qs.toString()}`, { headers: { 'User-Agent': ua || 'subkit' } });
+    if (!res.ok) return null;
+    const text = await res.text();
+    if (!text.trim()) return null;
+    return new Response(text, {
+      headers: {
+        'content-type': 'text/plain; charset=utf-8',
+        'profile-update-interval': String(env.SUB_UPDATE_INTERVAL ?? '12'),
+        'profile-web-page-url': url.origin,
+      },
+    });
+  } catch {
+    return null;
+  }
+}
+
+async function buildByPreset(env: Env, presetId: string, request: Request, url: URL): Promise<Response> {
+  const preset = await getPreset(env.KV, presetId);
+  if (!preset) return new Response('not found', { status: 404 });
+  const settings: Settings = {
+    enabled: true,
+    token: '',
+    singboxConfigId: preset.core === 'singbox' ? preset.configId : undefined,
+    mihomoConfigId: preset.core === 'mihomo' ? preset.configId : undefined,
+  };
+  return serveSubscription(env, request, url, settings, preset.sources);
 }
 
 const ADMIN_COOKIE = 'subkit_admin';
@@ -415,13 +494,30 @@ export async function handleRequest(request: Request, env: Env): Promise<Respons
     }
   }
 
-  if (path === '/sub' || path === '/sub/') {
-    const settings = await getSettings(env.KV);
+  const settings = await getSettings(env.KV);
+  const seg = path.replace(/^\/+|\/+$/g, '');
+  const pathToken = seg && !seg.includes('/') && (seg === settings.token || (!!settings.guestToken && seg === settings.guestToken));
+  const isSub = path === '/sub' || path === '/sub/';
+
+  if (isSub || pathToken) {
     if (!settings.enabled) return new Response('subscription disabled', { status: 403 });
-    if (settings.token && url.searchParams.get('token') !== settings.token) {
+    const qToken = url.searchParams.get('token') ?? '';
+    const allowed =
+      !settings.token ||
+      qToken === settings.token ||
+      (!!settings.guestToken && qToken === settings.guestToken) ||
+      pathToken;
+    if (!allowed) return new Response('unauthorized', { status: 401 });
+    return serveSubscription(env, request, url, settings, await getSources(env.KV));
+  }
+
+  if (path === '/raw') {
+    const qToken = url.searchParams.get('token') ?? '';
+    if (settings.token && qToken !== settings.token && qToken !== settings.guestToken) {
       return new Response('unauthorized', { status: 401 });
     }
-    return serveSubscription(env, request, url, await getSources(env.KV), settings);
+    const { links } = await collectNodes(await getSources(env.KV));
+    return new Response(b64(links.join('\n')), { headers: { 'content-type': 'text/plain; charset=utf-8' } });
   }
 
   if (path === '/api/presets' || path.startsWith('/api/presets/')) {
@@ -439,5 +535,30 @@ export async function handleRequest(request: Request, env: Env): Promise<Respons
     return buildByPreset(env, presetId, request, url);
   }
 
+  const mode = settings.mask?.mode ?? 'off';
+  const target = settings.mask?.target ?? '';
+  if (mode === 'redirect' && target) return Response.redirect(target, 302);
+  if (mode === 'proxy' && target) {
+    try {
+      const upstream = await fetch(target.replace(/\/$/, '') + path + url.search);
+      return new Response(await upstream.arrayBuffer(), {
+        status: upstream.status,
+        headers: { 'content-type': upstream.headers.get('content-type') ?? 'text/html; charset=utf-8' },
+      });
+    } catch {
+      return new Response('bad gateway', { status: 502 });
+    }
+  }
+  if (mode === 'nginx') return new Response(maskPage(env, url), { headers: { 'content-type': 'text/html; charset=utf-8' } });
   return new Response('not found', { status: 404 });
+}
+
+function maskPage(env: Env, url: URL): string {
+  const name = env.SUB_NAME ?? 'subkit';
+  return `<!doctype html><html><head><meta charset="utf-8"/><title>Welcome to nginx!</title>
+<style>body{width:35em;margin:0 auto;font-family:Tahoma,Verdana,Arial,sans-serif}hr{color:#fff}</style></head>
+<body><h1>Welcome to nginx!</h1>
+<p>If you see this page, the nginx web server is successfully installed and working. Further configuration is required.</p>
+<p>For online documentation and support please refer to <a href="http://nginx.org/">nginx.org</a>.</p>
+<hr/><p><em>Thank you for using ${name}.</em></p></body></html>`;
 }

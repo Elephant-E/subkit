@@ -172,22 +172,72 @@ test('查询参数可覆盖格式并带订阅响应头', async () => {
   assert.ok(decoded.includes('ss://YWVzLTI1Ni1nY206cGFzczE'));
 });
 
-test('设置 ACCESS_TOKEN 后需要 token', async () => {
-  const cfg = await createConfig('tok-cfg');
-  const create = await handleRequest(
-    req('/api/presets', {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ name: 'tok', configId: cfg.id, sources: ['ss://YWVzLTI1Ni1nY206cGFzczE@1.2.3.4:8388#A'] }),
+test('访客 token 只读可用，密码错误拒绝', async () => {
+  const cfg = await createConfig('guest-cfg');
+  await handleRequest(
+    req('/api/sources', {
+      method: 'PUT', headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ sources: ['ss://YWVzLTI1Ni1nY206cGFzczE@1.2.3.4:8388#A'] }),
     }),
     env,
   );
-  const short = (await create.json()).short;
-  const guarded = { KV: kv, ACCESS_TOKEN: 'secret123' };
-  const denied = await handleRequest(req(`/s/${short}`), guarded);
-  assert.equal(denied.status, 401);
-  const ok = await handleRequest(req(`/s/${short}?token=secret123`), guarded);
-  assert.equal(ok.status, 200);
+  const saved = await handleRequest(
+    req('/api/settings', { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ enabled: true }) }),
+    env,
+  );
+  const item = (await saved.json()).item;
+  assert.ok(item.token && item.guestToken);
+
+  const main = await handleRequest(req(`/sub?token=${item.token}&sb`), env);
+  assert.equal(main.status, 200);
+  const guest = await handleRequest(req(`/sub?token=${item.guestToken}&sb`), env);
+  assert.equal(guest.status, 200);
+  const bad = await handleRequest(req('/sub?token=nope'), env);
+  assert.equal(bad.status, 401);
+
+  const byPath = await handleRequest(req(`/${item.token}?clash`), env);
+  assert.equal(byPath.status, 200);
+  assert.ok((byPath.headers.get('content-type') || '').includes('yaml'));
+});
+
+test('surge / quanx / loon 输出', async () => {
+  const sRes = await handleRequest(req('/api/settings'), env);
+  const token = (await sRes.json()).item.token;
+  await handleRequest(
+    req('/api/sources', {
+      method: 'PUT', headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ sources: ['ss://YWVzLTI1Ni1nY206cGFzczE@1.2.3.4:8388#HK'] }),
+    }),
+    env,
+  );
+  const surge = await (await handleRequest(req(`/sub?token=${token}&surge`), env)).text();
+  assert.ok(surge.includes('[Proxy]'));
+  assert.ok(surge.includes('= ss, 1.2.3.4, 8388'));
+
+  const quanx = await (await handleRequest(req(`/sub?token=${token}&quanx`), env)).text();
+  assert.ok(quanx.includes('[server_local]'));
+  assert.ok(quanx.includes('shadowsocks=1.2.3.4:8388'));
+
+  const loon = await (await handleRequest(req(`/sub?token=${token}&loon`), env)).text();
+  assert.ok(loon.includes('[Proxy]'));
+  assert.ok(loon.includes('Shadowsocks,1.2.3.4,8388'));
+});
+
+test('未知路径伪装为 nginx 页', async () => {
+  await handleRequest(
+    req('/api/settings', {
+      method: 'PUT', headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ mask: { mode: 'nginx' } }),
+    }),
+    env,
+  );
+  const res = await handleRequest(req('/whatever'), env);
+  assert.equal(res.status, 200);
+  assert.ok((await res.text()).includes('Welcome to nginx'));
+  await handleRequest(
+    req('/api/settings', { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ mask: { mode: 'off' } }) }),
+    env,
+  );
 });
 
 test('同名 server:port 去重', async () => {
@@ -226,6 +276,10 @@ test('未绑定目标内核时用内置默认模板', async () => {
 });
 
 test('固定订阅地址：默认拒绝、开启后要 token', async () => {
+  await handleRequest(
+    req('/api/settings', { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ enabled: false }) }),
+    env,
+  );
   const off = await handleRequest(req('/sub'), env);
   assert.equal(off.status, 403);
 
@@ -245,6 +299,7 @@ test('固定订阅地址：默认拒绝、开启后要 token', async () => {
     }),
     env,
   );
+  const settingsAfter = (await on.clone().json()).item;
   const token = (await on.json()).item.token;
   assert.ok(token);
 
