@@ -210,6 +210,45 @@ test('未绑定目标内核时用内置默认模板', async () => {
   assert.ok(text.includes('proxies'));
 });
 
+test('固定订阅地址：默认拒绝、开启后要 token', async () => {
+  const off = await handleRequest(req('/sub'), env);
+  assert.equal(off.status, 403);
+
+  await handleRequest(
+    req('/api/sources', {
+      method: 'PUT',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ sources: ['ss://YWVzLTI1Ni1nY206cGFzczE@1.2.3.4:8388#A'] }),
+    }),
+    env,
+  );
+  const on = await handleRequest(
+    req('/api/settings', {
+      method: 'PUT',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ enabled: true }),
+    }),
+    env,
+  );
+  const token = (await on.json()).item.token;
+  assert.ok(token);
+
+  const denied = await handleRequest(req('/sub'), env);
+  assert.equal(denied.status, 401);
+
+  const clash = await handleRequest(req(`/sub?token=${token}&clash`), env);
+  assert.equal(clash.status, 200);
+  assert.ok((clash.headers.get('content-type') || '').includes('yaml'));
+
+  const sb = await handleRequest(req(`/sub?token=${token}&sb`), env);
+  assert.equal(sb.status, 200);
+  assert.ok((sb.headers.get('content-type') || '').includes('json'));
+
+  const b64res = await handleRequest(req(`/sub?token=${token}&sub`), env);
+  const decoded = Buffer.from(await b64res.text(), 'base64').toString('utf8');
+  assert.ok(decoded.includes('ss://'));
+});
+
 test('未知路径 404', async () => {
   const res = await handleRequest(req('/nope'), env);
   assert.equal(res.status, 404);

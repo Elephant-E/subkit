@@ -95,13 +95,19 @@ td.r{text-align:right;white-space:nowrap}
   <main>
     <section id="view-subs">
       <div class="bar">
-        <label>订阅</label>
-        <select id="sub-select" style="min-width:200px"></select>
-        <button class="txt" id="new-sub">新建</button>
-        <button class="txt danger" id="del-sub">删除</button>
+        <label>订阅地址</label>
+        <span class="stats" id="state"></span>
         <span class="sp"></span>
-        <span class="stats" id="stats"></span>
-        <button class="primary" id="save">保存</button>
+        <label>访问密码</label>
+        <input type="text" id="token" style="width:180px"/>
+        <button class="ghost" id="toggle">开启</button>
+        <button class="primary" id="save-settings">保存设置</button>
+      </div>
+
+      <div class="links" id="links">
+        <div class="row"><span class="k">Clash</span><span class="v mono" id="link-clash"></span><button class="txt" data-copy="clash">复制</button></div>
+        <div class="row"><span class="k">sing-box</span><span class="v mono" id="link-sb"></span><button class="txt" data-copy="sb">复制</button></div>
+        <div class="row"><span class="k">通用</span><span class="v mono" id="link-sub"></span><button class="txt" data-copy="sub">复制</button></div>
       </div>
 
       <div class="bar">
@@ -110,20 +116,15 @@ td.r{text-align:right;white-space:nowrap}
         <label id="alt-label">另一内核</label>
         <select id="sub-alt" style="min-width:160px"></select>
         <span class="sp"></span>
+        <span class="stats" id="stats"></span>
         <button class="txt" id="preview">预览</button>
         <button class="txt" id="pick">导入节点</button>
         <input type="file" id="file" class="hide" accept=".txt,.yaml,.yml,.json,.conf"/>
+        <button class="primary" id="save">保存节点</button>
       </div>
 
       <textarea id="sources" placeholder="https://example.com/sub&#10;ss://...&#10;vmess://..."></textarea>
-
-      <div class="links" id="links">
-        <div class="row"><span class="k">Clash</span><span class="v mono" id="link-clash"></span><button class="txt" data-copy="clash">复制</button></div>
-        <div class="row"><span class="k">sing-box</span><span class="v mono" id="link-sb"></span><button class="txt" data-copy="sb">复制</button></div>
-        <div class="row"><span class="k">通用</span><span class="v mono" id="link-sub"></span><button class="txt" data-copy="sub">复制</button></div>
-      </div>
-
-      <pre id="output" class="hide"></pre>
+      <pre id="output" class="hide" style="margin-top:10px"></pre>
     </section>
 
     <section id="view-configs" class="hide">
@@ -159,7 +160,7 @@ td.r{text-align:right;white-space:nowrap}
 <script>
 const $ = (id) => document.getElementById(id);
 const NL = String.fromCharCode(10);
-let state = { subs: [], configs: [], current: null, editingId: null };
+let state = { configs: [], settings: { enabled: false, token: '' }, editingId: null };
 
 function show(view) {
   ['subs', 'configs', 'config-edit'].forEach((v) => $('view-' + v).classList.toggle('hide', v !== view));
@@ -178,40 +179,24 @@ function setOut(text, isErr) {
   pre.textContent = text;
 }
 
-function linksOf(code) {
-  const base = location.origin + '/s/' + code;
-  $('link-clash').textContent = base + '?clash';
-  $('link-sb').textContent = base + '?sb';
-  $('link-sub').textContent = base + '?sub';
+function renderLinks() {
+  const q = state.settings.token ? 'token=' + encodeURIComponent(state.settings.token) + '&' : '';
+  const base = location.origin + '/sub?' + q;
+  $('link-clash').textContent = base + 'clash';
+  $('link-sb').textContent = base + 'sb';
+  $('link-sub').textContent = base + 'sub';
+  $('state').innerHTML = state.settings.enabled
+    ? '<b>已开启</b>'
+    : '未开启（外部无法访问）';
+  $('toggle').textContent = state.settings.enabled ? '关闭' : '开启';
 }
 
 document.querySelectorAll('[data-copy]').forEach((b) => b.addEventListener('click', async () => {
-  const key = b.dataset.copy;
-  if (!state.current) return;
-  const base = location.origin + '/s/' + state.current.short;
-  await navigator.clipboard.writeText(base + '?' + key);
+  const el = $('link-' + b.dataset.copy);
+  await navigator.clipboard.writeText(el.textContent);
   b.textContent = '已复制';
   setTimeout(() => { b.textContent = '复制'; }, 1200);
 }));
-
-async function loadConfigs() {
-  const data = await (await fetch('/api/configs')).json();
-  state.configs = data.items || [];
-  const list = $('config-list');
-  if (!state.configs.length) { list.innerHTML = '<div class="empty">无配置</div>'; return; }
-  list.innerHTML = '<table><thead><tr><th>名称</th><th>内核</th><th>版本</th><th>更新</th><th class="r"></th></tr></thead><tbody>' +
-    state.configs.map((c) =>
-      '<tr><td class="n">' + c.name + '</td><td>' + c.core + '</td><td>' + (c.version || '-') + '</td>' +
-      '<td class="mono">' + (c.updatedAt || '').slice(0, 16).replace('T', ' ') + '</td>' +
-      '<td class="r"><button class="txt" data-edit="' + c.id + '">编辑</button> <button class="txt danger" data-del="' + c.id + '">删除</button></td></tr>'
-    ).join('') + '</tbody></table>';
-  list.querySelectorAll('[data-edit]').forEach((b) => b.addEventListener('click', () => openEditor(b.dataset.edit)));
-  list.querySelectorAll('[data-del]').forEach((b) => b.addEventListener('click', async () => {
-    if (!confirm('删除？')) return;
-    await fetch('/api/configs/' + b.dataset.del, { method: 'DELETE' });
-    loadConfigs();
-  }));
-}
 
 function configOptions(selected) {
   const head = '<option value=""' + (!selected ? ' selected' : '') + '>默认</option>';
@@ -224,7 +209,7 @@ function configOptions(selected) {
 function syncAlt() {
   const primary = state.configs.find((c) => c.id === $('sub-config').value);
   const choices = state.configs.filter((c) => !primary || c.core !== primary.core);
-  const cur = state.current && state.current.altConfigId;
+  const cur = state.settings.altConfigId;
   $('sub-alt').innerHTML = '<option value="">无</option>' + choices
     .map((c) => '<option value="' + c.id + '"' + (c.id === cur ? ' selected' : '') + '>' + c.name + ' · ' + c.core + '</option>').join('');
   $('alt-label').classList.toggle('hide', choices.length === 0);
@@ -232,107 +217,64 @@ function syncAlt() {
 }
 
 async function loadSubs() {
-  const [pRes, cRes] = await Promise.all([fetch('/api/presets'), fetch('/api/configs')]);
-  state.subs = (await pRes.json()).items || [];
+  const [sRes, srcRes, cRes] = await Promise.all([
+    fetch('/api/settings'), fetch('/api/sources'), fetch('/api/configs'),
+  ]);
+  state.settings = (await sRes.json()).item;
+  const sources = (await srcRes.json()).items || [];
   state.configs = (await cRes.json()).items || [];
 
-  $('sub-select').innerHTML = state.subs.length
-    ? state.subs.map((p) => '<option value="' + p.id + '">' + p.name + '</option>').join('')
-    : '<option value="">无订阅</option>';
-
-  const target = state.current && state.subs.find((s) => s.id === state.current.id)
-    ? state.current.id
-    : (state.subs[0] && state.subs[0].id) || '';
-  $('sub-select').value = target;
-  await selectSub(target);
-}
-
-async function selectSub(id) {
-  state.current = state.subs.find((s) => s.id === id) || null;
-  $('output').classList.add('hide');
-  if (!state.current) {
-    $('sources').value = '';
-    $('sub-config').innerHTML = configOptions('');
-    $('sub-config').disabled = !state.configs.length;
-    syncAlt();
-    linksOf('none');
-    $('link-clash').textContent = '';
-    $('link-sb').textContent = '';
-    $('link-sub').textContent = '';
-    return;
-  }
-  $('sources').value = state.current.sources.join(NL);
-  $('sub-config').innerHTML = configOptions(state.current.configId);
-  $('sub-config').disabled = false;
+  $('token').value = state.settings.token || '';
+  $('sources').value = sources.join(NL);
+  $('sub-config').innerHTML = configOptions(state.settings.configId || '');
   syncAlt();
-  linksOf(state.current.short);
+  renderLinks();
 }
 
-$('sub-select').addEventListener('change', (e) => selectSub(e.target.value));
 $('sub-config').addEventListener('change', syncAlt);
 
-$('new-sub').addEventListener('click', async () => {
-  if (!state.configs.length) { show('configs'); return; }
-  const name = prompt('订阅名称');
-  if (!name) return;
-  const res = await fetch('/api/presets', {
-    method: 'POST',
-    headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ name, configId: $('sub-config').value || state.configs[0].id, sources: [] }),
+$('save').addEventListener('click', async () => {
+  const sources = $('sources').value.split(NL).map((x) => x.trim()).filter(Boolean);
+  const res = await fetch('/api/sources', {
+    method: 'PUT', headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ sources }),
   });
   const data = await res.json();
-  if (!data.ok) { setOut(data.message || '创建失败', true); return; }
-  state.current = data.item;
-  await loadSubs();
+  setOut(data.ok ? '已保存 ' + sources.length + ' 条' : (data.message || '失败'), !data.ok);
 });
 
-$('del-sub').addEventListener('click', async () => {
-  if (!state.current) return;
-  if (!confirm('删除订阅「' + state.current.name + '」？')) return;
-  await fetch('/api/presets/' + state.current.id, { method: 'DELETE' });
-  state.current = null;
-  await loadSubs();
+$('toggle').addEventListener('click', async () => {
+  const res = await fetch('/api/settings', {
+    method: 'PUT', headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ enabled: !state.settings.enabled, token: $('token').value.trim() }),
+  });
+  state.settings = (await res.json()).item;
+  $('token').value = state.settings.token;
+  renderLinks();
 });
 
-$('save').addEventListener('click', async () => {
-  const sources = $('sources').value.split(NL).map((s) => s.trim()).filter(Boolean);
-  const configId = $('sub-config').value;
-  const body = { sources, configId: configId || undefined, altConfigId: $('sub-alt').value || undefined };
-
-  if (!state.current) {
-    const name = prompt('订阅名称');
-    if (!name) return;
-    const res = await fetch('/api/presets', {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ name, ...body }),
-    });
-    const data = await res.json();
-    if (!data.ok) { setOut(data.message || '失败', true); return; }
-    state.current = data.item;
-  } else {
-    const res = await fetch('/api/presets/' + state.current.id, {
-      method: 'PUT',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify(body),
-    });
-    const data = await res.json();
-    if (!data.ok) { setOut(data.message || '失败', true); return; }
-    state.current = data.item;
-  }
-  await loadSubs();
-  setOut('已保存', false);
+$('save-settings').addEventListener('click', async () => {
+  const res = await fetch('/api/settings', {
+    method: 'PUT', headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({
+      enabled: state.settings.enabled,
+      token: $('token').value.trim(),
+      configId: $('sub-config').value || '',
+      altConfigId: $('sub-alt').value || '',
+    }),
+  });
+  state.settings = (await res.json()).item;
+  renderLinks();
+  setOut('设置已保存');
 });
 
 $('preview').addEventListener('click', async () => {
-  const configId = $('sub-config').value;
   const sources = $('sources').value.trim();
   if (!sources) { setOut('订阅源为空', true); return; }
   $('stats').textContent = '...';
   const res = await fetch('/api/build', {
-    method: 'POST',
-    headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ configId, sources }),
+    method: 'POST', headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ configId: $('sub-config').value || undefined, sources }),
   });
   const data = await res.json();
   if (!data.ok) {

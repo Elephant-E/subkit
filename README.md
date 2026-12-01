@@ -2,15 +2,17 @@
 
 多协议、多内核的订阅与配置管理台。
 
-放进节点或订阅链接，保存即得到订阅地址：
+固定订阅地址，改节点不用改地址：
 
 ```
-/s/<code>?clash   → mihomo YAML
-/s/<code>?sb      → sing-box JSON
-/s/<code>?sub     → base64 链接列表
+/sub?token=xxx&clash   → mihomo YAML
+/sub?token=xxx&sb      → sing-box JSON
+/sub?token=xxx&sub     → base64 链接列表
 ```
 
-不选模板时用内置默认结构（sing-box 1.15 / mihomo）；想要自定义结构再去「配置」里新建模板绑定。
+- **默认关闭**：没在页面点「开启」前，`/sub` 一律 403
+- 开启时自动生成访问密码，也可自己填；密码不对 401
+- 模板可选，默认用内置结构（sing-box 1.15 / mihomo），要自定义去「配置」建模板
 
 ## 能力
 
@@ -71,8 +73,9 @@ docker compose up -d --build   # http://127.0.0.1:8787，数据在 ./data
 | GET/POST | `/api/configs` | 配置列表 / 新建 |
 | GET/PUT/DELETE | `/api/configs/:id` | 配置详情 / 更新 / 删除 |
 | POST | `/api/build` | `{configId, sources}` → 配置文本 |
-| GET/POST | `/api/presets` | 订阅列表 / 新建（模板可省略，返回短码） |
-| GET/PUT/DELETE | `/api/presets/:id` | 订阅详情 / 更新 / 删除 |
+| GET/PUT | `/api/settings` | 开关、访问密码、绑定模板 |
+| GET/PUT | `/api/sources` | 节点 / 订阅源列表 |
+| GET | `/sub?token=…&clash\|sb\|sub` | 固定订阅地址 |
 | GET | `/sub/:id` | 按预设生成订阅 |
 | GET | `/s/:code` | 短链订阅（按 UA 自动选 sing-box / mihomo / base64，可用 `?clash` `?sb` `?sub` 强制） |
 

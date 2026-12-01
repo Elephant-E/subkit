@@ -7,6 +7,7 @@ import type { KV } from '../store/kv.ts';
 import { deleteConfig, getConfig, listConfigs, saveConfig, validateConfig, type ConfigEntry } from '../store/configs.ts';
 import { getPreset, listPresets, newId, resolveShort, savePreset, saveShort, type PresetInput } from '../store/presets.ts';
 import { renderUi } from './ui.ts';
+import { getSettings, putSettings, getSources, putSources } from '../store/settings.ts';
 import { DEFAULT_SINGBOX, DEFAULT_MIHOMO } from '../render/defaults.ts';
 
 export type Env = { KV: KV; ASSETS?: unknown; FETCH_PROXY?: string; ACCESS_TOKEN?: string; SUB_UPDATE_INTERVAL?: string; SUB_NAME?: string };
@@ -302,6 +303,38 @@ async function buildByPreset(env: Env, presetId: string, request: Request, url: 
   });
 }
 
+async function serveSubscription(
+  env: Env,
+  request: Request,
+  url: URL,
+  sources: string[],
+  bound: { configId?: string; altConfigId?: string },
+): Promise<Response> {
+  const { nodes, links, userinfo } = await collectNodes(sources);
+  if (nodes.length === 0) return new Response('no nodes', { status: 422 });
+
+  const ua = request.headers.get('user-agent') ?? '';
+  const target = targetFromQuery(url) ?? targetFromUA(ua) ?? 'singbox';
+
+  const headers: Record<string, string> = {
+    'profile-update-interval': String(env.SUB_UPDATE_INTERVAL ?? '12'),
+    'profile-web-page-url': url.origin,
+    'content-disposition': `attachment; filename*=utf-8''${encodeURIComponent((env.SUB_NAME ?? 'subkit') + (target === 'mihomo' ? '.yaml' : '.json'))}`,
+  };
+  if (userinfo) headers['subscription-userinfo'] = userinfo;
+
+  if (target === 'base64') {
+    return new Response(b64(links.join('\n')), { headers: { ...headers, 'content-type': 'text/plain; charset=utf-8' } });
+  }
+
+  const config = await pickConfigByCore(env, bound, target);
+  const out = await build(buildInputFor(config, target, nodes));
+  const body = target === 'mihomo' ? (out.yaml ?? '') : (out.json ?? '');
+  return new Response(body, {
+    headers: { ...headers, 'content-type': target === 'mihomo' ? 'text/yaml; charset=utf-8' : 'application/json; charset=utf-8' },
+  });
+}
+
 export async function handleRequest(request: Request, env: Env): Promise<Response> {
   setFetchProxy(env.FETCH_PROXY);
   const url = new URL(request.url);
@@ -317,6 +350,31 @@ export async function handleRequest(request: Request, env: Env): Promise<Respons
     return handleConfigs(request, env, id);
   }
   if (path === '/api/build' && request.method === 'POST') return handleBuild(request, env);
+
+  if (path === '/api/settings') {
+    if (request.method === 'GET') return json({ ok: true, item: await getSettings(env.KV) });
+    if (request.method === 'PUT') {
+      const body = (await request.json()) as Record<string, unknown>;
+      return json({ ok: true, item: await putSettings(env.KV, body) });
+    }
+  }
+
+  if (path === '/api/sources') {
+    if (request.method === 'GET') return json({ ok: true, items: await getSources(env.KV) });
+    if (request.method === 'PUT') {
+      const body = (await request.json()) as { sources?: string[] };
+      return json({ ok: true, items: await putSources(env.KV, Array.isArray(body.sources) ? body.sources : []) });
+    }
+  }
+
+  if (path === '/sub' || path === '/sub/') {
+    const settings = await getSettings(env.KV);
+    if (!settings.enabled) return new Response('subscription disabled', { status: 403 });
+    if (settings.token && url.searchParams.get('token') !== settings.token) {
+      return new Response('unauthorized', { status: 401 });
+    }
+    return serveSubscription(env, request, url, await getSources(env.KV), settings);
+  }
 
   if (path === '/api/presets' || path.startsWith('/api/presets/')) {
     const id = path.startsWith('/api/presets/') ? path.split('/').pop() : undefined;
