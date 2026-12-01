@@ -111,6 +111,11 @@ td.right{text-align:right;white-space:nowrap}
             <div class="hint" id="gen-config-hint" style="margin-top:10px"></div>
           </div>
           <div class="field">
+            <label>备用配置（可选，另一种内核）</label>
+            <select id="gen-alt-config"></select>
+            <div class="hint" style="margin-top:8px">填了之后，同一个订阅地址会按客户端 UA 自动返回对应格式：Clash 系拿 YAML，sing-box 系拿 JSON。</div>
+          </div>
+          <div class="field">
             <label>订阅源 / 节点</label>
             <textarea id="sources" placeholder="每行一条，可以混着放：&#10;https://example.com/sub&#10;ss://...&#10;vmess://...&#10;也可以直接粘贴整份 Clash YAML / sing-box JSON"></textarea>
             <div class="actions" style="margin-top:10px">
@@ -259,6 +264,10 @@ async function loadConfigs() {
   sel.innerHTML = state.configs.length
     ? state.configs.map((c) => '<option value="' + c.id + '">' + c.name + ' · ' + c.core + (c.version ? ' ' + c.version : '') + '</option>').join('')
     : '<option value="">（还没有配置）</option>';
+  const alt = $('gen-alt-config');
+  alt.innerHTML = '<option value="">（不使用）</option>' + state.configs
+    .map((c) => '<option value="' + c.id + '">' + c.name + ' · ' + c.core + '</option>').join('');
+
   $('gen-config-hint').innerHTML = state.configs.length
     ? '模板决定输出结构；要改结构去「配置模板」。'
     : '<span class="warn">还没有配置。请先到「配置模板」新建或导入一份，再回来生成。</span>';
@@ -399,7 +408,12 @@ $('save-preset').addEventListener('click', async () => {
   const res = await fetch('/api/presets', {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ name, configId, sources: sources().split(NL).filter(Boolean) }),
+    body: JSON.stringify({
+      name,
+      configId,
+      altConfigId: $('gen-alt-config').value || undefined,
+      sources: sources().split(NL).filter(Boolean),
+    }),
   });
   const data = await res.json();
   $('status').textContent = data.ok ? '已保存：/s/' + data.short : (data.message || '保存失败');

@@ -112,6 +112,26 @@ test('预设与短链订阅', async () => {
   assert.equal(del.status, 200);
 });
 
+test('订阅地址按 UA 返回不同内核格式', async () => {
+  const sb = await createConfig('双内核-sb', SB_TEMPLATE, 'singbox');
+  const alt = await createConfig('双内核-mh', 'mixed-port: 7899\nmode: rule\nproxy-groups:\n  - name: PROXY\n    type: select\n    proxies: [\"{all}\"]\nrules:\n  - MATCH,PROXY\n', 'mihomo');
+  const create = await handleRequest(
+    req('/api/presets', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ name: 'ua', configId: sb.id, altConfigId: alt.id, sources: ['ss://YWVzLTI1Ni1nY206cGFzczE@1.2.3.4:8388#A'] }),
+    }),
+    env,
+  );
+  const short = (await create.json()).short;
+
+  const clash = await handleRequest(req(`/s/${short}`, { headers: { 'user-agent': 'clash-verge/v2.0.0' } }), env);
+  assert.ok((clash.headers.get('content-type') || '').includes('yaml'));
+
+  const sbox = await handleRequest(req(`/s/${short}`, { headers: { 'user-agent': 'SFM/1.11.0 (sing-box 1.11.0)' } }), env);
+  assert.ok((sbox.headers.get('content-type') || '').includes('json'));
+});
+
 test('旧路径需要 config 参数', async () => {
   const res = await handleRequest(req('/config/ss%3A%2F%2FYWVzLTI1Ni1nY206cGFzczE%401.2.3.4%3A8388%23A'), env);
   assert.equal(res.status, 400);

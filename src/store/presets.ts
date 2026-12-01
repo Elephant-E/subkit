@@ -6,6 +6,7 @@ export type PresetInput = {
   version?: string;
   sources: string[];
   configId: string;
+  altConfigId?: string;
   groupName?: string;
   short?: string;
 };

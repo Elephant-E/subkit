@@ -165,6 +165,7 @@ async function handlePresets(request: Request, env: Env, id?: string): Promise<R
       version: config.version,
       sources: body.sources,
       configId: body.configId,
+      altConfigId: body.altConfigId,
       groupName: body.groupName,
       short: code,
     });
@@ -174,10 +175,31 @@ async function handlePresets(request: Request, env: Env, id?: string): Promise<R
   return json({ ok: false, message: 'method not allowed' }, 405);
 }
 
-async function buildByPreset(env: Env, presetId: string): Promise<Response> {
+const CLASH_UA = /clash|mihomo|stash|verge|flclash|clashx|clashmi/i;
+const SINGBOX_UA = /sing-?box|sfa|sfi|sfm|karing|hiddify/i;
+
+async function pickConfigByUA(env: Env, preset: { configId: string; altConfigId?: string }, request: Request): Promise<ConfigEntry | null> {
+  const primary = await getConfig(env.KV, preset.configId);
+  const alt = preset.altConfigId ? await getConfig(env.KV, preset.altConfigId) : null;
+  const ua = request.headers.get('user-agent') ?? '';
+
+  if (CLASH_UA.test(ua)) {
+    if (primary?.core === 'mihomo') return primary;
+    if (alt?.core === 'mihomo') return alt;
+    return primary ?? alt;
+  }
+  if (SINGBOX_UA.test(ua)) {
+    if (primary?.core === 'singbox') return primary;
+    if (alt?.core === 'singbox') return alt;
+    return primary ?? alt;
+  }
+  return primary ?? alt;
+}
+
+async function buildByPreset(env: Env, presetId: string, request: Request): Promise<Response> {
   const preset = await getPreset(env.KV, presetId);
   if (!preset) return new Response('not found', { status: 404 });
-  const config = await getConfig(env.KV, preset.configId);
+  const config = await pickConfigByUA(env, preset, request);
   if (!config) return new Response('config not found', { status: 404 });
 
   const { nodes } = await collectNodes(preset.sources);
@@ -237,13 +259,13 @@ export async function handleRequest(request: Request, env: Env): Promise<Respons
   }
 
   const sub = path.match(/^\/sub\/([a-z0-9]+)$/);
-  if (sub) return buildByPreset(env, sub[1]);
+  if (sub) return buildByPreset(env, sub[1], request);
 
   const short = path.match(/^\/s\/([a-z0-9]+)$/);
   if (short) {
     const presetId = await resolveShort(env.KV, short[1]);
     if (!presetId) return new Response('not found', { status: 404 });
-    return buildByPreset(env, presetId);
+    return buildByPreset(env, presetId, request);
   }
 
   return new Response('not found', { status: 404 });
