@@ -223,6 +223,32 @@ test('surge / quanx / loon 输出', async () => {
   assert.ok(loon.includes('Shadowsocks,1.2.3.4,8388'));
 });
 
+test('Surfboard / Quantumult 与客户端 UA 识别', async () => {
+  const token = (await (await handleRequest(req('/api/settings'), env)).json()).item.token;
+  await handleRequest(
+    req('/api/sources', {
+      method: 'PUT', headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ sources: ['ss://YWVzLTI1Ni1nY206cGFzczE@1.2.3.4:8388#HK'] }),
+    }),
+    env,
+  );
+  const surf = await (await handleRequest(req(`/sub?token=${token}&surfboard`), env)).text();
+  assert.ok(surf.includes('[General]'));
+  assert.ok(surf.includes('[Proxy]'));
+
+  const quan = await (await handleRequest(req(`/sub?token=${token}&quantumult`), env)).text();
+  assert.ok(quan.includes('[server]'));
+
+  const byUA = await handleRequest(req(`/sub?token=${token}`, { headers: { 'user-agent': 'Surfboard/1.0' } }), env);
+  assert.ok((await byUA.text()).includes('[General]'));
+
+  const stash = await handleRequest(req(`/sub?token=${token}`, { headers: { 'user-agent': 'Stash/2.4' } }), env);
+  assert.ok((stash.headers.get('content-type') || '').includes('yaml'));
+
+  const hiddify = await handleRequest(req(`/sub?token=${token}`, { headers: { 'user-agent': 'Hiddify/2.0' } }), env);
+  assert.ok((hiddify.headers.get('content-type') || '').includes('json'));
+});
+
 test('未知路径伪装为 nginx 页', async () => {
   await handleRequest(
     req('/api/settings', {

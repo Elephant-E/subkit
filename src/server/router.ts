@@ -8,7 +8,7 @@ import { deleteConfig, getConfig, listConfigs, saveConfig, validateConfig, type 
 import { getPreset, listPresets, newId, resolveShort, savePreset, saveShort, type PresetInput } from '../store/presets.ts';
 import { renderUi } from './ui.ts';
 import { getSettings, putSettings, getSources, putSources, type Settings } from '../store/settings.ts';
-import { toSurge, toQuanX, toLoon } from '../render/clients.ts';
+import { toSurge, toQuanX, toLoon, toSurfboard, toQuantumult } from '../render/clients.ts';
 import { applyNaming } from '../render/naming.ts';
 import { DEFAULT_SINGBOX, DEFAULT_MIHOMO } from '../render/defaults.ts';
 
@@ -252,7 +252,7 @@ function buildInputFor(config: ConfigEntry | null, core: 'singbox' | 'mihomo', n
   };
 }
 
-type Target = 'singbox' | 'mihomo' | 'base64' | 'surge' | 'quanx' | 'loon';
+type Target = 'singbox' | 'mihomo' | 'base64' | 'surge' | 'quanx' | 'loon' | 'surfboard' | 'quantumult';
 
 function targetFromQuery(url: URL): Target | null {
   const t = (url.searchParams.get('target') ?? '').toLowerCase();
@@ -260,7 +260,10 @@ function targetFromQuery(url: URL): Target | null {
     clash: 'mihomo', mihomo: 'mihomo', 'clash.meta': 'mihomo',
     singbox: 'singbox', 'sing-box': 'singbox', sb: 'singbox',
     base64: 'base64', sub: 'base64', v2ray: 'base64',
-    surge: 'surge', quanx: 'quanx', quantumult: 'quanx', loon: 'loon',
+    surge: 'surge', quanx: 'quanx', 'quantumult x': 'quanx', loon: 'loon',
+    surfboard: 'surfboard', quantumult: 'quantumult',
+    stash: 'mihomo', hiddify: 'singbox', karing: 'singbox',
+    v2rayn: 'base64', shadowrocket: 'base64', nekobox: 'base64',
   };
   if (map[t]) return map[t];
   const flags: [string, Target][] = [
@@ -268,6 +271,10 @@ function targetFromQuery(url: URL): Target | null {
     ['singbox', 'singbox'], ['sb', 'singbox'],
     ['sub', 'base64'], ['b64', 'base64'], ['base64', 'base64'],
     ['surge', 'surge'], ['quanx', 'quanx'], ['loon', 'loon'],
+    ['surfboard', 'surfboard'], ['surf', 'surfboard'],
+    ['quantumult', 'quantumult'],
+    ['stash', 'mihomo'], ['hiddify', 'singbox'], ['karing', 'singbox'],
+    ['v2rayn', 'base64'], ['shadowrocket', 'base64'], ['nekobox', 'base64'],
   ];
   for (const [key, target] of flags) if (url.searchParams.has(key)) return target;
   return null;
@@ -277,9 +284,13 @@ function targetFromUA(ua: string): Target | null {
   if (CLASH_UA.test(ua)) return 'mihomo';
   if (SINGBOX_UA.test(ua)) return 'singbox';
   if (/surge/i.test(ua)) return 'surge';
-  if (/quantumult|quanx/i.test(ua)) return 'quanx';
+  if (/surfboard/i.test(ua)) return 'surfboard';
+  if (/quantumult\s*x|quanx/i.test(ua)) return 'quanx';
+  if (/quantumult/i.test(ua)) return 'quantumult';
   if (/loon/i.test(ua)) return 'loon';
-  if (/nekobox|v2ray|shadowrocket|stash/i.test(ua)) return 'base64';
+  if (/stash/i.test(ua)) return 'mihomo';
+  if (/hiddify|karing/i.test(ua)) return 'singbox';
+  if (/nekobox|v2ray|shadowrocket/i.test(ua)) return 'base64';
   return null;
 }
 
@@ -316,6 +327,7 @@ async function notify(env: Env, text: string): Promise<void> {
 const NAMES: Record<Target, string> = {
   singbox: 'subkit.json', mihomo: 'subkit.yaml', base64: 'subkit.txt',
   surge: 'subkit.conf', quanx: 'subkit.conf', loon: 'subkit.conf',
+  surfboard: 'subkit.conf', quantumult: 'subkit.conf',
 };
 
 async function serveSubscription(
@@ -354,8 +366,12 @@ async function serveSubscription(
     return new Response(b64(links.join('\n')), { headers: { ...headers, 'content-type': 'text/plain; charset=utf-8' } });
   }
 
-  if (target === 'surge' || target === 'quanx' || target === 'loon') {
-    const text = target === 'surge' ? toSurge(named, group) : target === 'quanx' ? toQuanX(named, group) : toLoon(named, group);
+  if (target === 'surge' || target === 'quanx' || target === 'loon' || target === 'surfboard' || target === 'quantumult') {
+    const text =
+      target === 'surge' ? toSurge(named, group) :
+      target === 'quanx' ? toQuanX(named, group) :
+      target === 'loon' ? toLoon(named, group) :
+      target === 'surfboard' ? toSurfboard(named, group) : toQuantumult(named, group);
     if (!text) return new Response('unsupported nodes for ' + target, { status: 422 });
     void notify(env, `#获取订阅 ${url.pathname}\n格式 ${target} · ${named.length} 节点`);
     return new Response(text, { headers: { ...headers, 'content-type': 'text/plain; charset=utf-8' } });
@@ -379,7 +395,10 @@ async function viaConverter(
 ): Promise<Response | null> {
   const base = (settings.subapi ?? '').replace(/\/$/, '');
   if (!base) return null;
-  const map: Record<Target, string> = { singbox: 'singbox', mihomo: 'clash', surge: 'surge', quanx: 'quanx', loon: 'loon', base64: 'mixed' };
+  const map: Record<Target, string> = {
+    singbox: 'singbox', mihomo: 'clash', surge: 'surge', quanx: 'quanx',
+    loon: 'loon', surfboard: 'surfboard', quantumult: 'quanx', base64: 'mixed',
+  };
   const raw = `${url.origin}/raw?token=${encodeURIComponent(settings.token)}`;
   const qs = new URLSearchParams({
     target: map[target],

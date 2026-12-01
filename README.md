@@ -13,8 +13,23 @@
 /sub?token=xxx&surge   → Surge
 /sub?token=xxx&quanx   → Quantumult X
 /sub?token=xxx&loon    → Loon
+/sub?token=xxx&surfboard → Surfboard
+/sub?token=xxx&quantumult → Quantumult
 /<token>?clash         → 同样的内容，路径当密码
 ```
+
+支持的客户端与入口：
+
+| 客户端 | 参数 | UA 识别 |
+|---|---|---|
+| sing-box / Hiddify / Karing | `?sb` `?singbox` `?hiddify` `?karing` | `sing-box`、`SFA/SFI/SFM` |
+| Clash / mihomo / Stash / Verge | `?clash` `?mihomo` `?stash` | `clash`、`mihomo`、`stash` |
+| v2rayN / Shadowrocket / NekoBox | `?sub` `?b64` `?v2rayn` `?shadowrocket` `?nekobox` | `v2rayN`、`Shadowrocket` |
+| Surge | `?surge` | `Surge` |
+| Quantumult X | `?quanx` | `Quantumult X` |
+| Quantumult | `?quantumult` | `Quantumult` |
+| Loon | `?loon` | `Loon` |
+| Surfboard | `?surfboard` `?surf` | `Surfboard` |
 
 - 参数别名：`?clash` `?mihomo` `?singbox` `?sb` `?sub` `?b64` `?base64` `?surge` `?quanx` `?loon` `?target=`
 - 访客密码：只读订阅，不能进管理页

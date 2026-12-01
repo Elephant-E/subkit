@@ -155,7 +155,42 @@ function loonProxy(node: ProxyNode): string | null {
   }
 }
 
-type Format = 'surge' | 'quanx' | 'loon';
+type Format = 'surge' | 'quanx' | 'loon' | 'surfboard' | 'quantumult';
+
+function surfboardProxy(node: ProxyNode): string | null {
+  const base = surgeProxy(node);
+  if (!base) return null;
+  return base;
+}
+
+function quantumultProxy(node: ProxyNode): string | null {
+  const tag = n(node.tag);
+  const server = n(node.server);
+  const port = n(node.server_port);
+  const t = transport(node);
+  const s = tls(node);
+
+  switch (node.type) {
+    case 'shadowsocks':
+      return `${tag} = shadowsocks, ${server}, ${port}, ${n(node.method)}, "${n(node.password)}"`;
+    case 'vmess': {
+      const parts = [`${tag} = vmess, ${server}, ${port}, chacha20-ietf-poly1305, "${n(node.uuid)}"`];
+      if (s?.enabled) parts.push(`over-tls=true, tls-host=${n(s.server_name)}`);
+      if (t?.type === 'ws') {
+        parts.push('obfs=ws', `obfs-path=${n(t.path) || '/'}`);
+        const h = g(t as AnyObj, 'headers')?.Host;
+        if (h) parts.push(`obfs-header=Host:${h}`);
+      }
+      return parts.join(', ');
+    }
+    case 'trojan':
+      return `${tag} = trojan, ${server}, ${port}, "${n(node.password)}", over-tls=true, tls-host=${n(s?.server_name)}`;
+    case 'socks':
+      return `${tag} = socks5, ${server}, ${port}, "${n(g(node, 'username'))}", "${n(g(node, 'password'))}"`;
+    default:
+      return null;
+  }
+}
 
 function build(nodes: ProxyNode[], group: string, fn: (n: ProxyNode) => string | null, format: Format): string {
   const lines: string[] = [];
@@ -167,6 +202,35 @@ function build(nodes: ProxyNode[], group: string, fn: (n: ProxyNode) => string |
     names.push(n(node.tag));
   }
   if (names.length === 0) return '';
+
+  if (format === 'surfboard') {
+    return [
+      '[General]',
+      'loglevel = notify',
+      'bypass-system = true',
+      'skip-proxy = 127.0.0.1, 192.168.0.0/16, 10.0.0.0/8, 172.16.0.0/12, localhost, *.local',
+      'dns-server = system, 223.5.5.5, 119.29.29.29',
+      '[Proxy]',
+      ...lines,
+      '[Proxy Group]',
+      `${group} = select, ${names.join(', ')}`,
+      '[Rule]',
+      'FINAL,' + group,
+      '',
+    ].join('\n');
+  }
+
+  if (format === 'quantumult') {
+    return [
+      '[server]',
+      ...lines,
+      '[policy]',
+      `${group} = static, ${names.join(', ')}`,
+      '[filter]',
+      `FINAL,${group}`,
+      '',
+    ].join('\n');
+  }
 
   if (format === 'quanx') {
     return [
@@ -201,4 +265,12 @@ export function toQuanX(nodes: ProxyNode[], group = 'PROXY'): string {
 
 export function toLoon(nodes: ProxyNode[], group = 'PROXY'): string {
   return build(nodes, group, loonProxy, 'loon');
+}
+
+export function toSurfboard(nodes: ProxyNode[], group = 'PROXY'): string {
+  return build(nodes, group, surfboardProxy, 'surfboard');
+}
+
+export function toQuantumult(nodes: ProxyNode[], group = 'PROXY'): string {
+  return build(nodes, group, quantumultProxy, 'quantumult');
 }
