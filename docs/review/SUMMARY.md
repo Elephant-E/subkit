@@ -426,3 +426,17 @@
 - `sanitizeNode()`：真实订阅的节点带 `version/network/udp` 等 Clash 专用字段，sing-box 会 `unknown field` 直接拒整份配置 → 入口统一剔除（实测 1.11/1.14 `check` 由 FAIL 变 OK）
 - 客户端 UA 顺序调整：`sing-box/1.11.0`、`clash-verge/v2.0.0` 优先
 - 新增 `tests/anubis.test.ts`（挑战解析、求解与失败上限、cookie 归一化）
+
+### 真实订阅实测结论（2026-12-02）
+
+- 你的机场 `emos.1e.lol` 前面是 **Anubis** bot 防护：浏览器 UA 拿 7KB 挑战页；从 Cloudflare Workers 出口请求时，Anubis 给出的 **difficulty=6**（住宅 IP 只有 2）
+- 已实现挑战求解（同步 SHA-256，难度 2 约 1ms），但难度 6 平均需要 1600 万次哈希，超出 Worker CPU 配额 → 现在会明确提示「订阅源有 bot 防护，请配置 FETCH_PROXY」
+- 用住宅 IP + `sing-box/1.11.0` 抓到的真实内容（11 个 hysteria2 节点）跑通全链路，并修掉两个真实缺陷：
+  - 节点带 `version: 2` / `network` / `udp` 字段，**sing-box 全版本 `check` 直接 FAIL**（`unknown field "version"`）→ 入口统一剔除
+  - hysteria2 端口、salamander obfs、sni 在 Surge/Loon/Surfboard 输出正确；QuanX/Quantumult 不支持 hysteria2，计 0 并计入 skipped
+
+### 抓取代理可配置（替代只读环境变量）
+
+- 新增 `settings.fetchProxy`（设置页可填，形如 `https://proxy/?url=`），`FETCH_PROXY` 环境变量仍优先
+- 遇到 Anubis 挑战且难度过高时立即停止尝试（不再对 5 个 UA 反复请求，避免被目标站限流）
+- 实测：本地起一个转发桩 `http://127.0.0.1:9911/?url=`，把假订阅地址交给它，订阅输出里出现桩返回的节点，`x-subkit-nodes: 1`

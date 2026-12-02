@@ -296,6 +296,11 @@ td.r{text-align:right;white-space:nowrap}
           </div>
         </div>
 
+        <div class="card-head sec"><span class="card-title">抓取代理</span></div>
+        <div class="form">
+          <label class="field"><span>订阅抓取代理（可选，形如 https://proxy/?url=）</span><input type="text" id="set-fetch-proxy" placeholder="留空则直连"/></label>
+        </div>
+
         <div class="card-head sec"><span class="card-title">默认版本</span></div>
         <div class="form">
           <label class="field"><span>未绑定 sing-box 模板时使用的版本</span>
@@ -471,6 +476,7 @@ async function loadSettings() {
   $('set-mask').value = (s.mask && s.mask.mode) || 'off';
   $('set-mask-target').value = (s.mask && s.mask.target) || '';
   $('set-version').value = s.defaultVersion || '1.15';
+  $('set-fetch-proxy').value = s.fetchProxy || '';
 }
 
 $('save-settings').addEventListener('click', async () => {
@@ -483,6 +489,7 @@ $('save-settings').addEventListener('click', async () => {
     traffic: { total: num($('set-total').value), used: num($('set-used').value), expire: num($('set-expire').value) },
     mask: { mode: $('set-mask').value, target: $('set-mask-target').value.trim() },
     defaultVersion: $('set-version').value,
+    fetchProxy: $('set-fetch-proxy').value.trim(),
   };
   const before = state.settings || {};
   const tokenChanged = body.token !== (before.token || '');

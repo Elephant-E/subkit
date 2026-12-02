@@ -334,7 +334,8 @@ export async function serveSubscription(
   settings: Settings,
   sources: string[],
 ): Promise<Response> {
-  const { nodes, links, userinfo, dropped } = await collectNodes(sources, env.FETCH_PROXY);
+  const proxy = (env.FETCH_PROXY ?? '').trim() || (settings.fetchProxy ?? '').trim() || null;
+  const { nodes, links, userinfo, dropped } = await collectNodes(sources, proxy);
   if (nodes.length === 0) {
     void notify(env, '#订阅失败\n没有解析到节点');
     return textError(422, 'no nodes');

@@ -13,6 +13,7 @@ export type Settings = {
   naming?: { emoji?: boolean; prefix?: boolean; sort?: boolean };
   traffic?: { total?: number; used?: number; expire?: number };
   defaultVersion?: string;
+  fetchProxy?: string;
 };
 
 const SETTINGS_KEY = 'settings';
@@ -109,6 +110,12 @@ async function mergeWrite(kv: KV, input: Partial<Settings>): Promise<Settings | 
     defaultVersion: ['1.11', '1.12', '1.13', '1.14', '1.15'].includes(String(input.defaultVersion))
       ? String(input.defaultVersion)
       : cur.defaultVersion ?? '1.15',
+    fetchProxy: (() => {
+      const raw = str(input.fetchProxy, 300);
+      if (raw === undefined) return cur.fetchProxy ?? '';
+      if (!raw) return '';
+      return /^https?:\/\//i.test(raw) ? raw : cur.fetchProxy ?? '';
+    })(),
   };
   if (next.enabled && !next.token) next.token = newId(12);
   if (next.enabled && !next.guestToken) next.guestToken = newId(10);

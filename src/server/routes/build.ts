@@ -53,7 +53,8 @@ export async function handleBuild(request: Request, env: Env): Promise<Response>
     };
   }
 
-  const { nodes, failed, detail } = await collectNodes(splitSources(body.sources ?? ''));
+  const proxy = (env.FETCH_PROXY ?? '').trim() || (settingsNow.fetchProxy ?? '').trim() || null;
+  const { nodes, failed, detail } = await collectNodes(splitSources(body.sources ?? ''), proxy);
   if (nodes.length === 0) {
     const hint = (detail as { attempts?: { fmt?: string }[] }[]).some((d) =>
       (d.attempts ?? []).some((a) => String(a.fmt ?? '').startsWith('anubis')),
