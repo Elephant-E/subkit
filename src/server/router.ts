@@ -141,7 +141,7 @@ async function route(request: Request, env: Env): Promise<Response> {
     const settingsNow = await getSettings(env.KV);
     const sources = await getSources(env.KV);
     const proxy = (env.FETCH_PROXY ?? '').trim() || (settingsNow.fetchProxy ?? '').trim() || null;
-    const { nodes, failed } = await collectNodes(sources, proxy, env.KV);
+    const { nodes, failed } = await collectNodes(sources, proxy, env.KV, settingsNow.manualNodes ?? []);
     const disabled = new Set(settingsNow.disabledNodes ?? []);
     const items = nodes.map((n) => {
       const key = nodeKey(n);
@@ -186,7 +186,7 @@ async function route(request: Request, env: Env): Promise<Response> {
     const settingsNow = await getSettings(env.KV);
     const sources = await getSources(env.KV);
     const proxy = (env.FETCH_PROXY ?? '').trim() || (settingsNow.fetchProxy ?? '').trim() || null;
-    const { nodes, failed } = await collectNodes(sources, proxy, env.KV);
+    const { nodes, failed } = await collectNodes(sources, proxy, env.KV, settingsNow.manualNodes ?? []);
     const disabled = new Set(settingsNow.disabledNodes ?? []);
     const items = nodes.map((n) => {
       const key = nodeKey(n);

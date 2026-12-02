@@ -120,7 +120,10 @@ td.r{text-align:right;white-space:nowrap}
 #view-subs .panels{flex:none;min-height:300px}
 .view.hide{display:none}
 .panel.full{grid-column:1/-1}
-.table-wrap{max-height:360px;overflow:auto}
+.table-wrap{max-height:520px;overflow:auto}
+#overview .body{display:flex;gap:28px;padding:14px 16px;flex-wrap:wrap}
+.stat b{display:block;font-size:20px;font-weight:600;letter-spacing:.2px}
+.stat span{display:block;margin-top:3px;font-size:12px;color:var(--text-3)}
 .body.tight{padding:0}
 .search{background:var(--bg-2,#191a1d);border:1px solid var(--border);border-radius:7px;color:var(--text);
   padding:6px 10px;font-size:12.5px;outline:none;min-width:180px}
@@ -157,7 +160,11 @@ td.r{text-align:right;white-space:nowrap}
     <nav>
       <button data-view="subs" class="on">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1.5 1.5"/><path d="M14 11a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l1.5-1.5"/></svg>
-        订阅
+        仪表盘
+      </button>
+      <button data-view="sources">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h10"/><circle cx="19" cy="18" r="2"/></svg>
+        源
       </button>
       <button data-view="nodes">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="6" cy="6" r="2.5"/><circle cx="18" cy="6" r="2.5"/><circle cx="12" cy="18" r="2.5"/><path d="M8.5 6h7M7 8.4l3.4 7.4M17 8.4l-3.4 7.4"/></svg>
@@ -177,12 +184,20 @@ td.r{text-align:right;white-space:nowrap}
   <main>
     <section id="view-subs" class="view">
       <header class="page">
-        <h1>订阅</h1>
+        <h1>仪表盘</h1>
         <span class="pill" id="state"><span class="dot"></span>未开启</span>
         <label class="switch" title="开启后外部可访问"><input type="checkbox" id="enabled" aria-label="订阅开关"/><span class="track"></span></label>
-        <span class="sp"></span>
-        <button class="btn primary" id="save">保存订阅源</button>
       </header>
+
+      <div class="card" id="overview">
+        <div class="card-head"><span class="card-title">概览</span><span class="sp"></span><span class="meta" id="ov-updated"></span></div>
+        <div class="body bar">
+          <div class="stat"><b id="ov-nodes">0</b><span>可用节点</span></div>
+          <div class="stat"><b id="ov-sources">0</b><span>订阅源</span></div>
+          <div class="stat"><b id="ov-failed">0</b><span>失败源</span></div>
+          <div class="stat"><b id="ov-state">—</b><span>订阅状态</span></div>
+        </div>
+      </div>
 
       <div class="card urls" id="urls">
         <div class="row"><span class="k">Clash</span><span class="v" id="link-clash"></span><button class="btn link" data-copy="clash">复制</button></div>
@@ -196,6 +211,20 @@ td.r{text-align:right;white-space:nowrap}
         <div class="body"><table><thead><tr><th>源</th><th>流量</th><th>到期</th><th>节点</th><th>更新</th></tr></thead><tbody id="src-status"></tbody></table></div>
       </div>
 
+
+      <section class="card panel full">
+          <div class="card-head"><span class="card-title">最近请求</span></div>
+          <div class="body"><pre id="log-body" class="empty">—</pre></div>
+        </section>
+    </section>
+
+    <section id="view-sources" class="view hide">
+      <header class="page">
+        <h1>源</h1>
+        <span class="meta">每行一个订阅链接，也支持直接粘贴节点</span>
+        <span class="sp"></span>
+        <button class="btn primary" id="save">保存源</button>
+      </header>
       <div class="panels">
         <section class="card panel">
           <div class="card-head">
@@ -216,11 +245,6 @@ td.r{text-align:right;white-space:nowrap}
           <div class="body"><pre id="output" class="empty">—</pre></div>
         </section>
       </div>
-
-      <section class="card panel full">
-          <div class="card-head"><span class="card-title">最近请求</span></div>
-          <div class="body"><pre id="log-body" class="empty">—</pre></div>
-        </section>
     </section>
 
     <section id="view-nodes" class="view hide">
@@ -234,6 +258,12 @@ td.r{text-align:right;white-space:nowrap}
         <button class="btn" id="node-enable-all">全部启用</button>
         <button class="btn" id="node-disable-all">全部禁用</button>
       </header>
+      <div class="card">
+        <div class="card-head"><span class="card-title">手动节点</span><span class="meta">每行一个节点链接，优先级高于来源</span><span class="sp"></span>
+          <button class="btn" id="save-manual">保存手动节点</button>
+        </div>
+        <div class="body tight"><textarea id="manual-nodes" placeholder="ss://…&#10;vmess://…"></textarea></div>
+      </div>
       <div class="card">
         <div class="card-head"><span class="card-title">节点列表</span><span class="meta" id="node-meta"></span></div>
         <div class="table-wrap"><table>
@@ -397,12 +427,13 @@ const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '
 let state = { configs: [], nodes: [], settings: { enabled: false, token: '', disabledNodes: [] }, editingId: null };
 
 function show(view) {
-  ['subs', 'nodes', 'configs', 'config-edit', 'settings'].forEach((v) => $('view-' + v).classList.toggle('hide', v !== view));
+  ['subs', 'sources', 'nodes', 'configs', 'config-edit', 'settings'].forEach((v) => $('view-' + v).classList.toggle('hide', v !== view));
   document.querySelectorAll('aside nav button').forEach((b) => {
     b.classList.toggle('on', b.dataset.view === view || (view === 'config-edit' && b.dataset.view === 'configs'));
   });
   if (view === 'configs') loadConfigs();
-  if (view === 'subs') loadSubs();
+  if (view === 'subs') { loadSubs(); loadOverview(); }
+  if (view === 'sources') loadSubs();
   if (view === 'nodes') loadNodes();
   if (view === 'settings') loadSettings();
 }
@@ -460,6 +491,17 @@ function fmtBytes(n) {
   let v = n;
   while (v >= 1024 && i < units.length - 1) { v /= 1024; i += 1; }
   return v.toFixed(v >= 100 ? 0 : 1) + ' ' + units[i];
+}
+
+async function loadOverview() {
+  const [status, nodes] = await Promise.all([api('/api/status'), api('/api/nodes')]);
+  if (!status || !nodes) return;
+  document.getElementById('ov-nodes').textContent = String(nodes.enabled ?? 0);
+  document.getElementById('ov-sources').textContent = String(status.sources ?? 0);
+  document.getElementById('ov-failed').textContent = String((status.sourceStatus || []).filter((x) => !x.ok).length);
+  document.getElementById('ov-state').textContent = status.enabled ? '已开启' : '已关闭';
+  const latest = (status.sourceStatus || []).map((x) => x.updatedAt).sort().pop();
+  document.getElementById('ov-updated').textContent = latest ? '更新于 ' + new Date(latest).toLocaleString() : '';
 }
 
 async function loadStatus() {
@@ -717,6 +759,8 @@ async function loadNodes() {
   const data = await api('/api/nodes');
   if (!data) return;
   state.nodes = data.items || [];
+  const manual = document.getElementById('manual-nodes');
+  if (manual && !manual.dataset.touched) manual.value = (state.settings.manualNodes || []).join(NL);
   const types = Array.from(new Set(state.nodes.map((n) => n.type))).sort();
   const origins = Array.from(new Set(state.nodes.map((n) => n.origin).filter(Boolean))).sort();
   const osel = document.getElementById('node-origin');
@@ -764,6 +808,16 @@ function renderNodes() {
   }));
 }
 
+document.getElementById('save-manual').addEventListener('click', async () => {
+  const list = document.getElementById('manual-nodes').value.split(NL).map((x) => x.trim()).filter(Boolean);
+  const data = await api('/api/settings', { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ manualNodes: list }) });
+  if (!data) return;
+  state.settings = data.item;
+  toast('已保存 ' + list.length + ' 条手动节点');
+  loadNodes();
+  loadOverview();
+});
+
 document.getElementById('node-search').addEventListener('input', renderNodes);
 document.getElementById('node-type').addEventListener('change', renderNodes);
 document.getElementById('node-origin').addEventListener('change', renderNodes);
@@ -780,6 +834,7 @@ document.getElementById('node-disable-all').addEventListener('click', async () =
 
 loadSubs();
 loadStatus();
+loadOverview();
 loadNodes();
 </script>
 </body></html>`;

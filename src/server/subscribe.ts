@@ -194,12 +194,19 @@ export async function collectNodes(
   sources: string[],
   proxy?: string | null,
   kv?: KV,
+  manual: string[] = [],
 ): Promise<{ nodes: ProxyNode[]; failed: string[]; detail: unknown[]; userinfo?: string | null; links: string[]; dropped: number }> {
   const nodes: ProxyNode[] = [];
   const links: string[] = [];
   const failed: string[] = [];
   const detail: unknown[] = [];
   let userinfo: string | null = null;
+
+  for (const link of manual) {
+    const parsedManual = parseText(link);
+    if (parsedManual.length > 0) nodes.push(...parsedManual.map((n) => ({ ...n, origin: 'manual' })));
+    else if (link.trim()) links.push(link.trim());
+  }
 
   const remote: string[] = [];
   for (const src of sources) {
@@ -405,7 +412,7 @@ export async function serveSubscription(
   sources: string[],
 ): Promise<Response> {
   const proxy = (env.FETCH_PROXY ?? '').trim() || (settings.fetchProxy ?? '').trim() || null;
-  const { nodes, links, userinfo, dropped } = await collectNodes(sources, proxy, env.KV);
+  const { nodes, links, userinfo, dropped } = await collectNodes(sources, proxy, env.KV, settings.manualNodes ?? []);
   const usable = filterDisabled(nodes, settings.disabledNodes);
   if (usable.length === 0) {
     await recordRequest({

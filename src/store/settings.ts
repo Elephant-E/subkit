@@ -16,6 +16,7 @@ export type Settings = {
   fetchProxy?: string;
   updateInterval?: number;
   disabledNodes?: string[];
+  manualNodes?: string[];
 };
 
 const SETTINGS_KEY = 'settings';
@@ -112,6 +113,9 @@ async function mergeWrite(kv: KV, input: Partial<Settings>): Promise<Settings | 
     defaultVersion: ['1.11', '1.12', '1.13', '1.14', '1.15'].includes(String(input.defaultVersion))
       ? String(input.defaultVersion)
       : cur.defaultVersion ?? '1.15',
+    manualNodes: Array.isArray(input.manualNodes)
+      ? (input.manualNodes as unknown[]).filter((x): x is string => typeof x === 'string' && x.length > 0 && x.length < 2000).slice(0, 500)
+      : cur.manualNodes ?? [],
     disabledNodes: Array.isArray(input.disabledNodes)
       ? (input.disabledNodes as unknown[]).filter((x): x is string => typeof x === 'string' && x.length > 0 && x.length < 300).slice(0, 5000)
       : cur.disabledNodes ?? [],

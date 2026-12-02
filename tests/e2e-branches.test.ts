@@ -175,3 +175,19 @@ test('节点管理：列表、来源与禁用后不输出', async () => {
     globalThis.fetch = original;
   }
 });
+
+test('手动节点：无需源也能出订阅，来源标为 manual', async () => {
+  await handleRequest(req('/api/settings', { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ manualNodes: ['ss://YWVzLTI1Ni1nY206cGFzczE@7.7.7.7:8388#Manual'] }) }), env);
+  await handleRequest(req('/api/sources', { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ sources: [] }) }), env);
+
+  const nodes = await (await handleRequest(req('/api/nodes'), env)).json();
+  assert.equal(nodes.total, 1);
+  assert.equal(nodes.items[0].origin, 'manual');
+
+  const item = (await (await handleRequest(req('/api/settings'), env)).json()).item;
+  const res = await handleRequest(new Request(`http://localhost/${item.token}?surge`), env);
+  assert.equal(res.status, 200);
+  assert.ok((await res.text()).includes('Manual'));
+
+  await handleRequest(req('/api/settings', { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ manualNodes: [] }) }), env);
+});
