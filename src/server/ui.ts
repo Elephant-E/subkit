@@ -67,7 +67,8 @@ header.page .sp{flex:1}
 .meta{color:var(--text-3);font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 
 .urls{flex:none}
-.urls .row{display:flex;align-items:center;gap:14px;padding:11px 16px;border-bottom:1px solid var(--border)}
+.urls .row{display:flex;align-items:center;gap:14px;padding:11px 16px;border-bottom:1px solid var(--border);cursor:pointer;transition:background .12s}
+.urls .row:hover{background:var(--hover)}
 .urls .row:last-child{border-bottom:0}
 .urls .k{width:104px;flex:none;font-size:12.5px;color:var(--text-2);white-space:nowrap}
 .urls .v{flex:1;min-width:0;font-family:ui-monospace,"SF Mono",monospace;font-size:12px;color:var(--text-2);
@@ -77,7 +78,9 @@ header.page .sp{flex:1}
 .panels{flex:1;display:grid;grid-template-columns:1fr 1.05fr;gap:14px;min-height:0}
 .panel .body,.card>.body{flex:0 0 auto;min-height:0;padding:14px 16px}
 #output{min-height:200px;max-height:440px}
-#manual-nodes{height:120px;min-height:120px}
+#manual-nodes{width:calc(100% - 24px);margin:12px;height:150px;min-height:150px;font-size:12px;line-height:1.7;padding:10px 12px;
+  background:var(--code);border:1px solid var(--border);border-radius:10px;white-space:pre-wrap;word-break:break-all;resize:vertical}
+#manual-nodes::placeholder{color:var(--text-3)}
 #edit-content{height:360px;min-height:220px}
 .card>.body.tight{padding:0}
 textarea{width:100%;height:100%;min-height:120px;resize:none;background:var(--code);
@@ -295,12 +298,6 @@ label.check{display:inline-flex;align-items:center;gap:8px;font-size:13px;color:
         </table></div>
       </div>
 
-      <div class="card">
-        <div class="card-head"><span class="card-title">预览</span><span class="meta" id="stats"></span><span class="sp"></span>
-          <button class="btn link" id="preview">生成</button>
-        </div>
-        <div class="body"><pre id="output" class="empty">点右上角「生成」预览当前源与模板的输出</pre></div>
-      </div>
     </section>
 
     <section id="view-nodes" class="view hide">
@@ -545,13 +542,26 @@ function renderLinks() {
       (url || '（开启后生成）') + '</span><button class="btn link" aria-label="复制 ' + esc(t[1]) + ' 订阅链接" data-copy="' + t[0] + '" data-url="' + esc(url) + '">复制</button></div>';
   });
   host.innerHTML = rows.join('');
-  host.querySelectorAll('[data-copy]').forEach((b) => b.addEventListener('click', async () => {
-    if (!b.dataset.url) { toast('订阅未开启', true); return; }
-    await navigator.clipboard.writeText(b.dataset.url);
-    const t = b.textContent;
-    b.textContent = '已复制';
-    setTimeout(() => { b.textContent = t; }, 1000);
-  }));
+  const copyUrl = async (url, btn) => {
+    if (!url) { toast('订阅未开启', true); return; }
+    await navigator.clipboard.writeText(url);
+    if (btn) {
+      const t = btn.textContent;
+      btn.textContent = '已复制';
+      setTimeout(() => { btn.textContent = t; }, 1000);
+    } else {
+      toast('已复制到剪贴板');
+    }
+  };
+  host.querySelectorAll('.row').forEach((row) => {
+    const btn = row.querySelector('[data-copy]');
+    row.setAttribute('title', '点击复制');
+    row.addEventListener('click', (e) => {
+      if (e.target === btn) return;
+      copyUrl(btn.dataset.url, null);
+    });
+  });
+  host.querySelectorAll('[data-copy]').forEach((b) => b.addEventListener('click', () => copyUrl(b.dataset.url, b)));
   $('state').className = 'pill' + (s.enabled ? ' on' : '');
   $('state').innerHTML = '<span class="dot"></span>' + (s.enabled ? '已开启' : '未开启');
   $('enabled').checked = s.enabled;
@@ -727,26 +737,6 @@ $('enabled').addEventListener('change', async () => {
   state.settings = data.item;
   renderLinks();
   toast(state.settings.enabled ? '已开启订阅' : '已关闭订阅');
-});
-
-$('preview').addEventListener('click', async () => {
-  const sources = (state.sources || []).join(NL).trim();
-  if (!sources) { $('stats').textContent = ''; setOut('订阅源为空', true); return; }
-  $('stats').textContent = '...';
-  const res = await fetch('/api/build', {
-    method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ sources }),
-  });
-  const data = await res.json();
-  if (!data.ok) {
-    $('stats').textContent = '';
-    const extra = data.failedSources && data.failedSources.length ? '（' + data.failedSources.length + ' 个源拉取失败）' : '';
-    $('stats').textContent = '预览失败';
-    setOut((data.message || '失败') + extra, true);
-    return;
-  }
-  const chips = Object.entries(data.byType || {}).map(([k, v]) => k + ' ' + v).join(' · ');
-  $('stats').textContent = data.core + (data.version ? ' ' + data.version : '') + ' · ' + data.nodeCount + ' 节点' + (chips ? ' · ' + chips : '');
-  setOut(data.output || '', false);
 });
 
 $('pick').addEventListener('click', () => $('file').click());
