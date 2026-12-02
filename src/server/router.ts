@@ -1,11 +1,12 @@
 import { newId, type KV } from '../store/kv.ts';
-import { readUserinfo, recentRequests } from './status.ts';
+import { listSourceStatus, recentRequests } from './status.ts';
 import { renderUi } from './ui.ts';
 import type { Env } from './env.ts';
 import { handleBuild } from './routes/build.ts';
 import { handleConfigs } from './routes/configs.ts';
 import { getSettings, putSettings, getSources, putSources } from '../store/settings.ts';
-import { assertPublicTarget, maskPage, serveSubscription } from './subscribe.ts';
+import { assertPublicTarget, collectNodes, maskPage, serveSubscription } from './subscribe.ts';
+import { nodeKey } from '../render/node-key.ts';
 import { build } from '../pipeline.ts';
 import { json, methodNotAllowed, textError } from './http.ts';
 import { ConfigNotFoundError } from '../store/configs.ts';
@@ -135,28 +136,90 @@ async function route(request: Request, env: Env): Promise<Response> {
 
   if (path === '/api/health') return json({ ok: true });
 
+  if (path === '/api/nodes') {
+    if (request.method !== 'GET') return methodNotAllowed('GET');
+    const settingsNow = await getSettings(env.KV);
+    const sources = await getSources(env.KV);
+    const proxy = (env.FETCH_PROXY ?? '').trim() || (settingsNow.fetchProxy ?? '').trim() || null;
+    const { nodes, failed } = await collectNodes(sources, proxy, env.KV);
+    const disabled = new Set(settingsNow.disabledNodes ?? []);
+    const items = nodes.map((n) => {
+      const key = nodeKey(n);
+      return {
+        key,
+        tag: String(n.tag ?? ''),
+        type: String(n.type ?? ''),
+        server: String(n.server ?? ''),
+        port: Number(n.server_port ?? 0),
+        origin: String((n as { origin?: string }).origin ?? ''),
+        transport: String((n.transport as { type?: string } | undefined)?.type ?? ''),
+        tls: Boolean(n.tls?.enabled),
+        disabled: disabled.has(key),
+      };
+    });
+    return json({
+      ok: true,
+      total: items.length,
+      enabled: items.filter((i) => !i.disabled).length,
+      failed,
+      items,
+    });
+  }
+
   if (path === '/api/status') {
     if (request.method !== 'GET') return methodNotAllowed('GET');
-    const [userinfo, sources] = await Promise.all([readUserinfo(env.KV), getSources(env.KV)]);
+    const [sourceStatus, sources] = await Promise.all([listSourceStatus(env.KV), getSources(env.KV)]);
     const settingsNow = await getSettings(env.KV);
     return json({
       ok: true,
-      userinfo,
-      logs: recentRequests(40),
+      sourceStatus,
+      traffic: settingsNow.traffic ?? null,
+      logs: await recentRequests(env.KV, 40),
       sources: sources.length,
       enabled: settingsNow.enabled,
       updateInterval: settingsNow.updateInterval ?? 6,
     });
   }  if (path === '/api/health') return json({ ok: true });
 
+  if (path === '/api/nodes') {
+    if (request.method !== 'GET') return methodNotAllowed('GET');
+    const settingsNow = await getSettings(env.KV);
+    const sources = await getSources(env.KV);
+    const proxy = (env.FETCH_PROXY ?? '').trim() || (settingsNow.fetchProxy ?? '').trim() || null;
+    const { nodes, failed } = await collectNodes(sources, proxy, env.KV);
+    const disabled = new Set(settingsNow.disabledNodes ?? []);
+    const items = nodes.map((n) => {
+      const key = nodeKey(n);
+      return {
+        key,
+        tag: String(n.tag ?? ''),
+        type: String(n.type ?? ''),
+        server: String(n.server ?? ''),
+        port: Number(n.server_port ?? 0),
+        origin: String((n as { origin?: string }).origin ?? ''),
+        transport: String((n.transport as { type?: string } | undefined)?.type ?? ''),
+        tls: Boolean(n.tls?.enabled),
+        disabled: disabled.has(key),
+      };
+    });
+    return json({
+      ok: true,
+      total: items.length,
+      enabled: items.filter((i) => !i.disabled).length,
+      failed,
+      items,
+    });
+  }
+
   if (path === '/api/status') {
     if (request.method !== 'GET') return methodNotAllowed('GET');
-    const [userinfo, sources] = await Promise.all([readUserinfo(env.KV), getSources(env.KV)]);
+    const [sourceStatus, sources] = await Promise.all([listSourceStatus(env.KV), getSources(env.KV)]);
     const settingsNow = await getSettings(env.KV);
     return json({
       ok: true,
-      userinfo,
-      logs: recentRequests(40),
+      sourceStatus,
+      traffic: settingsNow.traffic ?? null,
+      logs: await recentRequests(env.KV, 40),
       sources: sources.length,
       enabled: settingsNow.enabled,
       updateInterval: settingsNow.updateInterval ?? 6,

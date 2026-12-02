@@ -11,9 +11,10 @@ import { DEFAULT_SINGBOX, DEFAULT_MIHOMO } from '../render/defaults.ts';
 import { toSurge, toQuanX, toLoon, toSurfboard, toQuantumult, supportedCount } from '../render/clients.ts';
 import { applyNaming } from '../render/naming.ts';
 import { toUris } from '../render/to-uri.ts';
+import { filterDisabled } from '../render/node-key.ts';
 import type { Env } from './env.ts';
 import type { KV } from '../store/kv.ts';
-import { recordRequest, saveUserinfo } from './status.ts';
+import { recordRequest, saveSourceStatus } from './status.ts';
 
 const EXT: Record<Target, string> = {
   singbox: 'json', mihomo: 'yaml', base64: 'txt',
@@ -206,7 +207,7 @@ export async function collectNodes(
       remote.push(src);
       continue;
     }
-    nodes.push(...parseText(src));
+    nodes.push(...parseText(src).map((n) => ({ ...n, origin: 'inline' })));
     links.push(...src.split(/\r?\n/).map((x) => x.trim()).filter(Boolean));
   }
 
@@ -257,6 +258,7 @@ export async function collectNodes(
     if (!r.ok) {
       failed.push(src);
       detail.push({ url: src, attempts: r.attempts, error: r.error });
+      await saveSourceStatus(kv, src, { nodes: 0, ok: false, error: r.error, userinfo: null });
       continue;
     }
     if (r.userinfo && !userinfo) userinfo = r.userinfo;
@@ -264,9 +266,17 @@ export async function collectNodes(
     if (parsed.length === 0) {
       failed.push(src);
       detail.push({ url: src, fmt: r.fmt, size: r.text.length, attempts: r.attempts });
+      await saveSourceStatus(kv, src, { nodes: 0, ok: false, error: r.error ?? 'no nodes', userinfo: r.userinfo });
       continue;
     }
-    nodes.push(...parsed);
+    await saveSourceStatus(kv, src, { nodes: parsed.length, ok: true, userinfo: r.userinfo });
+    let origin = src;
+    try {
+      origin = new URL(src).host;
+    } catch {
+      /* 保持原值 */
+    }
+    nodes.push(...parsed.map((n) => ({ ...n, origin })));
     if (r.fmt === 'uri-list' || r.fmt === 'base64') {
       links.push(...r.text.split(/\r?\n/).map((x) => x.trim()).filter((x) => x && URI_RE.test(x)));
     }
@@ -396,14 +406,25 @@ export async function serveSubscription(
 ): Promise<Response> {
   const proxy = (env.FETCH_PROXY ?? '').trim() || (settings.fetchProxy ?? '').trim() || null;
   const { nodes, links, userinfo, dropped } = await collectNodes(sources, proxy, env.KV);
-  if (nodes.length === 0) {
+  const usable = filterDisabled(nodes, settings.disabledNodes);
+  if (usable.length === 0) {
+    recordRequest({
+      at: new Date().toISOString(),
+      format: 'failed',
+      token: url.searchParams.get('token') ? 'query' : 'path',
+      nodes: 0,
+      skipped: 0,
+      ip: '',
+      ua: (request.headers.get('user-agent') ?? '').slice(0, 60),
+      ms: 0,
+    }, env.KV);
     void notify(env, '#订阅失败\n没有解析到节点');
     return textError(422, 'no nodes');
   }
 
   const ua = request.headers.get('user-agent') ?? '';
   const target = targetFromQuery(url) ?? targetFromUA(ua) ?? 'singbox';
-  const named = applyNaming(nodes, settings.naming ?? {});
+  const named = applyNaming(usable, settings.naming ?? {});
   const group = settings.groupName || 'PROXY';
 
   const headers: Record<string, string> = {
@@ -413,9 +434,9 @@ export async function serveSubscription(
     'cache-control': 'no-store',
     'x-content-type-options': 'nosniff',
   };
-  const info = userinfoOf(settings) ?? userinfo;
+  // 外部只展示面板里手动配置的流量；各源真实用量在面板按源展示
+  const info = userinfoOf(settings);
   if (info) headers['subscription-userinfo'] = info;
-  if (info) await saveUserinfo(env.KV, info);
   if (dropped > 0) headers['x-subkit-truncated'] = String(dropped);
 
   headers['x-subkit-nodes'] = String(named.length);
@@ -435,7 +456,7 @@ export async function serveSubscription(
     headers['x-subkit-nodes'] = String(list.length);
     headers['x-subkit-skipped'] = String(Math.max(0, named.length - list.length));
     void notify(env, `#获取订阅\n格式 base64 · ${list.length} 节点`);
-    recordRequest({ ...logBase, at: new Date().toISOString(), nodes: list.length, skipped: Math.max(0, named.length - list.length), ms: Date.now() - started });
+    recordRequest({ ...logBase, at: new Date().toISOString(), nodes: list.length, skipped: Math.max(0, named.length - list.length), ms: Date.now() - started }, env.KV);
     return new Response(b64(list.join('\n')), { headers: { ...headers, 'content-type': 'text/plain; charset=utf-8' } });
   }
 
@@ -449,7 +470,7 @@ export async function serveSubscription(
     const ok = supportedCount(target, named);
     headers['x-subkit-nodes'] = String(ok);
     headers['x-subkit-skipped'] = String(named.length - ok);
-    recordRequest({ ...logBase, at: new Date().toISOString(), nodes: ok, skipped: named.length - ok, ms: Date.now() - started });
+    recordRequest({ ...logBase, at: new Date().toISOString(), nodes: ok, skipped: named.length - ok, ms: Date.now() - started }, env.KV);
     void notify(env, `#获取订阅\n格式 ${target} · ${ok}/${named.length} 节点`);
     return new Response(text, { headers: { ...headers, 'content-type': 'text/plain; charset=utf-8' } });
   }
@@ -458,7 +479,7 @@ export async function serveSubscription(
   const version = config?.version || settings.defaultVersion || '1.15';
   headers['x-subkit-version'] = version;
   const out = await build(buildInputFor(config, target, named, version));
-  recordRequest({ ...logBase, at: new Date().toISOString(), nodes: out.written, skipped: Math.max(0, named.length - out.written), ms: Date.now() - started });
+  recordRequest({ ...logBase, at: new Date().toISOString(), nodes: out.written, skipped: Math.max(0, named.length - out.written), ms: Date.now() - started }, env.KV);
   headers['x-subkit-nodes'] = String(out.written);
   headers['x-subkit-skipped'] = String(Math.max(0, named.length - out.written));
   const body = target === 'mihomo' ? (out.yaml ?? '') : (out.json ?? '');

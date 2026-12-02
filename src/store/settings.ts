@@ -15,6 +15,7 @@ export type Settings = {
   defaultVersion?: string;
   fetchProxy?: string;
   updateInterval?: number;
+  disabledNodes?: string[];
 };
 
 const SETTINGS_KEY = 'settings';
@@ -111,6 +112,9 @@ async function mergeWrite(kv: KV, input: Partial<Settings>): Promise<Settings | 
     defaultVersion: ['1.11', '1.12', '1.13', '1.14', '1.15'].includes(String(input.defaultVersion))
       ? String(input.defaultVersion)
       : cur.defaultVersion ?? '1.15',
+    disabledNodes: Array.isArray(input.disabledNodes)
+      ? (input.disabledNodes as unknown[]).filter((x): x is string => typeof x === 'string' && x.length > 0 && x.length < 300).slice(0, 5000)
+      : cur.disabledNodes ?? [],
     updateInterval: (() => {
       const n = Number(input.updateInterval);
       if (!Number.isFinite(n) || n <= 0) return cur.updateInterval ?? 6;

@@ -118,6 +118,8 @@ td.r{text-align:right;white-space:nowrap}
 .view{display:flex;flex-direction:column;flex:1;min-height:0;gap:14px}
 .view.hide{display:none}
 .panel.full{grid-column:1/-1}
+.search{background:var(--bg-2,#191a1d);border:1px solid var(--border);border-radius:7px;color:var(--text);
+  padding:6px 10px;font-size:12.5px;outline:none;min-width:180px}
 .bind{display:grid;grid-template-columns:1fr 1fr;gap:12px;padding:12px}
 .field{display:flex;flex-direction:column;gap:5px}
 .field>span{font-size:11.5px;color:var(--text-3)}
@@ -153,6 +155,10 @@ td.r{text-align:right;white-space:nowrap}
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1.5 1.5"/><path d="M14 11a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l1.5-1.5"/></svg>
         订阅
       </button>
+      <button data-view="nodes">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="6" cy="6" r="2.5"/><circle cx="18" cy="6" r="2.5"/><circle cx="12" cy="18" r="2.5"/><path d="M8.5 6h7M7 8.4l3.4 7.4M17 8.4l-3.4 7.4"/></svg>
+        节点
+      </button>
       <button data-view="configs">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 7h6M14 7h6M4 17h10M18 17h2"/><circle cx="12" cy="7" r="2"/><circle cx="16" cy="17" r="2"/></svg>
         配置
@@ -181,9 +187,9 @@ td.r{text-align:right;white-space:nowrap}
             <div class="row"><span class="k">访客</span><span class="v" id="link-guest"></span><button class="btn link" data-copy="guest">复制</button></div>
       </div>
 
-      <div class="card urls hide" id="status-card">
-        <div class="row"><span class="k">流量</span><span class="v" id="st-traffic">—</span></div>
-        <div class="row"><span class="k">到期</span><span class="v" id="st-expire">—</span></div>
+      <div class="card hide" id="status-card">
+        <div class="card-head"><span class="card-title">各订阅源状态</span><span class="meta">按源统计，来自源站的 Subscription-Userinfo</span></div>
+        <div class="body"><table><thead><tr><th>源</th><th>流量</th><th>到期</th><th>节点</th><th>更新</th></tr></thead><tbody id="src-status"></tbody></table></div>
       </div>
 
       <div class="panels">
@@ -209,6 +215,24 @@ td.r{text-align:right;white-space:nowrap}
           <div class="card-head"><span class="card-title">最近请求</span></div>
           <div class="body"><pre id="log-body" class="empty">—</pre></div>
         </section>
+      </div>
+    </section>
+
+    <section id="view-nodes" class="view hide">
+      <header class="page">
+        <h1>节点</h1>
+        <span class="pill" id="node-count">0 / 0</span>
+        <span class="sp"></span>
+        <input type="search" id="node-search" placeholder="搜索名称/服务器/类型" class="search"/>
+        <select id="node-type"><option value="">全部协议</option></select>
+        <button class="btn" id="node-enable-all">全部启用</button>
+        <button class="btn" id="node-disable-all">全部禁用</button>
+      </header>
+      <div class="card fill">
+        <div class="fill"><table>
+          <thead><tr><th>名称</th><th>协议</th><th>服务器</th><th>端口</th><th>传输</th><th>来源</th><th class="r">启用</th></tr></thead>
+          <tbody id="node-body"><tr><td colspan="7" class="empty">加载中…</td></tr></tbody>
+        </table></div>
       </div>
     </section>
 
@@ -363,16 +387,16 @@ async function api(path, init) {
   }
 }
 const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-let state = { configs: [], settings: { enabled: false, token: '' }, editingId: null };
+let state = { configs: [], nodes: [], settings: { enabled: false, token: '', disabledNodes: [] }, editingId: null };
 
 function show(view) {
-  ['subs', 'configs', 'config-edit', 'settings'].forEach((v) => $('view-' + v).classList.toggle('hide', v !== view));
+  ['subs', 'nodes', 'configs', 'config-edit', 'settings'].forEach((v) => $('view-' + v).classList.toggle('hide', v !== view));
   document.querySelectorAll('aside nav button').forEach((b) => {
     b.classList.toggle('on', b.dataset.view === view || (view === 'config-edit' && b.dataset.view === 'configs'));
   });
   if (view === 'configs') loadConfigs();
   if (view === 'subs') loadSubs();
-loadStatus();
+  if (view === 'nodes') loadNodes();
   if (view === 'settings') loadSettings();
 }
 document.querySelectorAll('aside nav button').forEach((b) => b.addEventListener('click', () => show(b.dataset.view)));
@@ -435,19 +459,26 @@ async function loadStatus() {
   const data = await api('/api/status');
   if (!data) return;
   const card = document.getElementById('status-card');
-  const info = data.userinfo || {};
-  const used = (info.upload || 0) + (info.download || 0);
-  if (info.total || used) {
+  const tbody = document.getElementById('src-status');
+  const rows = (data.sourceStatus || []).map((s) => {
+    const used = (s.upload || 0) + (s.download || 0);
+    const traffic = s.total ? fmtBytes(used) + ' / ' + fmtBytes(s.total) : used ? fmtBytes(used) : '—';
+    const expire = s.expire ? new Date(s.expire * 1000).toLocaleDateString() : '—';
+    const when = s.updatedAt ? new Date(s.updatedAt).toLocaleString() : '—';
+    return '<tr><td>' + esc(s.host) + (s.ok ? '' : ' <span class="tag">失败</span>') +
+      '</td><td class="mono">' + esc(traffic) + '</td><td class="mono">' + esc(expire) +
+      '</td><td class="mono">' + esc(String(s.nodes)) + '</td><td class="mono">' + esc(when) + '</td></tr>';
+  });
+  if (rows.length > 0) {
     card.classList.remove('hide');
-    document.getElementById('st-traffic').textContent = fmtBytes(used) + ' / ' + (info.total ? fmtBytes(info.total) : '不限');
-    document.getElementById('st-expire').textContent = info.expire ? new Date(info.expire * 1000).toLocaleDateString() : '—';
+    tbody.innerHTML = rows.join('');
   } else {
     card.classList.add('hide');
   }
   const body = document.getElementById('log-body');
-  const rows = (data.logs || []).map((l) =>
+  const logLines = (data.logs || []).map((l) =>
     new Date(l.at).toLocaleTimeString() + '  ' + l.format + '  ' + l.nodes + '/' + l.skipped + '  ' + l.ms + 'ms  ' + String(l.ua || '-').slice(0, 20));
-  body.textContent = rows.length ? rows.join(NL) : '暂无请求';
+  body.textContent = logLines.length ? logLines.join(NL) : '暂无请求';
 }
 
 async function loadSubs() {
@@ -664,6 +695,70 @@ $('edit-save').addEventListener('click', async () => {
   if (!data) return;
   toast('模板已保存');
   show('configs');
+});
+
+async function saveDisabled(list) {
+  const data = await api('/api/settings', {
+    method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ disabledNodes: list }),
+  });
+  if (!data) return null;
+  state.settings = data.item;
+  return data.item;
+}
+
+async function loadNodes() {
+  const data = await api('/api/nodes');
+  if (!data) return;
+  state.nodes = data.items || [];
+  const types = Array.from(new Set(state.nodes.map((n) => n.type))).sort();
+  const sel = document.getElementById('node-type');
+  const cur = sel.value;
+  sel.innerHTML = '<option value="">全部协议</option>' + types.map((t) => '<option value="' + esc(t) + '">' + esc(t) + '</option>').join('');
+  sel.value = cur;
+  renderNodes();
+}
+
+function renderNodes() {
+  const q = (document.getElementById('node-search').value || '').trim().toLowerCase();
+  const type = document.getElementById('node-type').value;
+  const list = (state.nodes || []).filter((n) =>
+    (!type || n.type === type) &&
+    (!q || n.tag.toLowerCase().includes(q) || n.server.toLowerCase().includes(q) || n.type.includes(q)));
+  document.getElementById('node-count').textContent = list.filter((n) => !n.disabled).length + ' / ' + (state.nodes || []).length;
+  const body = document.getElementById('node-body');
+  if (list.length === 0) {
+    body.innerHTML = '<tr><td colspan="7" class="empty">没有节点</td></tr>';
+    return;
+  }
+  body.innerHTML = list.map((n) =>
+    '<tr><td class="n">' + esc(n.tag) + '</td><td>' + esc(n.type) + '</td><td class="mono">' + esc(n.server) +
+    '</td><td class="mono">' + esc(String(n.port)) + '</td><td>' + esc(n.transport || '-') + '</td>' +
+    '<td class="mono">' + esc(n.origin || '-') + '</td>' +
+    '<td class="r"><label class="switch"><input type="checkbox" data-node="' + esc(n.key) + '"' + (n.disabled ? '' : ' checked') +
+    '/><span class="track"></span></label></td></tr>').join('');
+  body.querySelectorAll('[data-node]').forEach((el) => el.addEventListener('change', async () => {
+    const key = el.dataset.node;
+    const disabled = new Set((state.settings.disabledNodes || []));
+    if (el.checked) disabled.delete(key); else disabled.add(key);
+    const item = await saveDisabled(Array.from(disabled));
+    if (!item) { el.checked = !el.checked; return; }
+    const node = state.nodes.find((x) => x.key === key);
+    if (node) node.disabled = !el.checked;
+    renderNodes();
+  }));
+}
+
+document.getElementById('node-search').addEventListener('input', renderNodes);
+document.getElementById('node-type').addEventListener('change', renderNodes);
+document.getElementById('node-enable-all').addEventListener('click', async () => {
+  if (!confirm('启用全部节点？')) return;
+  const item = await saveDisabled([]);
+  if (item) { (state.nodes || []).forEach((n) => { n.disabled = false; }); renderNodes(); toast('已全部启用'); }
+});
+document.getElementById('node-disable-all').addEventListener('click', async () => {
+  if (!confirm('禁用全部节点？订阅将没有可用节点')) return;
+  const item = await saveDisabled((state.nodes || []).map((n) => n.key));
+  if (item) { (state.nodes || []).forEach((n) => { n.disabled = true; }); renderNodes(); toast('已全部禁用'); }
 });
 
 loadSubs();

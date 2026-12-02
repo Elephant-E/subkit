@@ -142,3 +142,36 @@ test('一键轮换订阅密钥：旧链接立即失效', async () => {
   assert.ok(guest.item.guestToken && guest.item.guestToken !== before.guestToken);
   assert.equal((await handleRequest(req('/api/token', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ kind: 'nope' }) }), env)).status, 400);
 });
+
+test('节点管理：列表、来源与禁用后不输出', async () => {
+  const original = globalThis.fetch;
+  globalThis.fetch = (async () =>
+    new Response('ss://YWVzLTI1Ni1nY206cGFzczE@10.1.1.1:8388#N1\nss://YWVzLTI1Ni1nY206cGFzczI@10.1.1.2:8388#N2', {
+      status: 200,
+      headers: { 'subscription-userinfo': 'upload=0; download=0; total=1000; expire=1800000000' },
+    })) as typeof fetch;
+  try {
+    await handleRequest(req('/api/sources', { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ sources: ['https://nodes.test/sub'] }) }), env);
+    const nodes = await (await handleRequest(req('/api/nodes'), env)).json();
+    assert.equal(nodes.total, 2);
+    assert.equal(nodes.enabled, 2);
+    assert.ok(nodes.items.every((n: { origin: string }) => n.origin === 'nodes.test'));
+
+    const key = nodes.items[0].key;
+    await handleRequest(req('/api/settings', { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ disabledNodes: [key] }) }), env);
+
+    const after = await (await handleRequest(req('/api/nodes'), env)).json();
+    assert.equal(after.enabled, 1);
+    assert.equal(after.items.filter((n: { disabled: boolean }) => n.disabled).length, 1);
+
+    const item = (await (await handleRequest(req('/api/settings'), env)).json()).item;
+    const res = await handleRequest(new Request(`http://localhost/${item.token}?clash`), env);
+    assert.equal(res.status, 200);
+    assert.equal(res.headers.get('x-subkit-nodes'), '1');
+
+    const status = await (await handleRequest(req('/api/status'), env)).json();
+    assert.ok(status.sourceStatus.some((s: { host: string }) => s.host.includes('nodes.test')));
+  } finally {
+    globalThis.fetch = original;
+  }
+});
