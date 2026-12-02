@@ -28,7 +28,7 @@ const links = [
 
 const nodes: ProxyNode[] = [];
 for (const link of links) nodes.push(...parseLine(link));
-const named = applyNaming(nodes, { emoji: true, prefix: false, mask: null });
+const named = applyNaming(nodes, { emoji: true, prefix: false });
 const groups = { main: named };
 
 mkdirSync('out/scenario', { recursive: true });

@@ -82,7 +82,7 @@ test('命名：emoji、前缀、大写代码、去控制字符', () => {
     { tag: 'HK-02', type: 'ss' },
     { tag: 'bad\u0000name', type: 'ss' },
   ] as never[];
-  const out = applyNaming(nodes, { emoji: true, prefix: false, mask: { regex: '\\d+', replace: 'X' } } as never);
+  const out = applyNaming(nodes, { emoji: true, prefix: false } as never);
   assert.ok(out[0].tag.includes('🇭🇰'));
   assert.ok(out[1].tag.includes('HK'));
   assert.ok(!out[2].tag.includes('\u0000'));

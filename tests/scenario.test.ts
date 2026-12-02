@@ -29,7 +29,7 @@ const LINKS = [
 function buildAll(): ProxyNode[] {
   const nodes: ProxyNode[] = [];
   for (const link of LINKS) nodes.push(...parseLine(link));
-  return applyNaming(nodes, { emoji: true, prefix: false, mask: null });
+  return applyNaming(nodes, { emoji: true, prefix: false });
 }
 
 test('真实机场形态：全部链接都能解析且名称已解码', () => {
