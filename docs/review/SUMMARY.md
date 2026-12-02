@@ -303,3 +303,13 @@
 - 首次初始化入口改为 `/setup`（仅当「路径未设」或「口令未设」时可用，初始化后 404）
 - 旧版本写进 KV 的 `adminPath: "admin"` 在读取时视为未配置（迁移），避免残留 `/admin`
 - 实测线上：`/admin` 404、`/setup` 200、`/` 404、`/api/settings` 401
+
+### 取消网页初始化：管理凭据只能后台注入
+
+- 删除 `/setup`、`POST /api/setup`、`setupPage()`、`SETUP_KEY`
+- 管理入口完全由环境变量决定：`ADMIN_PATH`（路径）+ `ADMIN_TOKEN`（口令，secret）
+- 两者未配置时：管理页与 `/api/*` 全部 404/401，任何人都无法抢先初始化或修改
+- 设置库里的 `adminPath` / `adminTokenHash` 字段一并移除（不再由网页写入）
+- 回归 72/72；本地实测 `/admin` 404、无 env 时 `/panel` 404、配 env 后 `/panel` 401→token→200
+- `/api/*` 改为 fail-closed：未配置 `ADMIN_TOKEN` 时一律 401（之前是放开的）
+- 实测无 env：`/admin` 404、`/panel` 404、`/api/settings` 401、`/api/configs` 401

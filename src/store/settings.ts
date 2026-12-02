@@ -4,8 +4,6 @@ import { newId, withLock } from './kv.ts';
 export type Settings = {
   enabled: boolean;
   token: string;
-  adminTokenHash?: string;
-  adminPath?: string;
   version?: number;
   guestToken?: string;
   singboxConfigId?: string;
@@ -26,10 +24,7 @@ export async function getSettings(kv: KV): Promise<Settings> {
   const raw = await kv.get(SETTINGS_KEY);
   if (!raw) return { ...DEFAULT_SETTINGS };
   try {
-    const parsed = { ...DEFAULT_SETTINGS, ...(JSON.parse(raw) as Settings) };
-    // 旧版本把 adminPath 默认写成了 'admin'，这里视为「未配置」，管理入口必须自定义
-    if ((parsed.adminPath ?? '').trim().toLowerCase() === 'admin') parsed.adminPath = '';
-    return parsed;
+    return { ...DEFAULT_SETTINGS, ...(JSON.parse(raw) as Settings) };
   } catch {
     // 坏数据先备份，避免后续写入把原 token 永久覆盖
     try {
@@ -93,13 +88,6 @@ async function mergeWrite(kv: KV, input: Partial<Settings>): Promise<Settings | 
   const next: Settings = {
     enabled: typeof input.enabled === 'boolean' ? input.enabled : cur.enabled,
     token: str(input.token) ?? cur.token,
-    adminTokenHash: input.adminTokenHash !== undefined ? str(input.adminTokenHash, 128) : cur.adminTokenHash,
-    adminPath: (() => {
-      const raw = str(input.adminPath, 32);
-      if (raw === undefined) return cur.adminPath ?? '';
-      const cleaned = raw.replace(/[^A-Za-z0-9_-]/g, '').replace(/^admin$/i, '');
-      return cleaned.length >= 2 ? cleaned : cur.adminPath ?? '';
-    })(),
     guestToken: str(input.guestToken) ?? cur.guestToken,
     singboxConfigId: input.singboxConfigId !== undefined ? str(input.singboxConfigId) : cur.singboxConfigId,
     mihomoConfigId: input.mihomoConfigId !== undefined ? str(input.mihomoConfigId) : cur.mihomoConfigId,

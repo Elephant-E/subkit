@@ -51,21 +51,17 @@ async function createConfig(name = 'c1', content = SB_TEMPLATE, core = 'singbox'
   return (await res.json()).item;
 }
 
-test('根路径默认 404，/admin 不存在', async () => {
-  const root = await handleRequest(req('/'), env);
-  assert.equal(root.status, 404);
+test('根路径默认 404，管理入口只能由环境变量指定', async () => {
+  assert.equal((await handleRequest(req('/'), env)).status, 404);
   assert.equal((await handleRequest(req('/admin'), env)).status, 404);
-  assert.equal((await handleRequest(req('/setup'), env)).status, 404, '没有 key 不允许初始化');
-  assert.equal((await handleRequest(req(`/setup?key=${ADMIN}`), env)).status, 200);
+  assert.equal((await handleRequest(req('/setup'), env)).status, 404);
+  const withPath = { KV: kv, ADMIN_TOKEN: 'tok', ADMIN_PATH: 'panel' };
+  assert.equal((await handleRequest(req('/panel'), withPath)).status, 401);
+  assert.equal((await handleRequest(req('/admin'), withPath)).status, 404);
 });
 
-test('ADMIN_TOKEN + 自定义路径后需要密码', async () => {
-  const guarded = { KV: kv, ADMIN_TOKEN: 'adm1n' };
-  const cookieHeader = { 'content-type': 'application/json', cookie: `subkit_admin=${await sha256Hex('adm1n')}` };
-  await handleRequest(
-    new Request('http://localhost/api/settings', { method: 'PUT', headers: cookieHeader, body: JSON.stringify({ adminPath: 'panel' }) }),
-    guarded,
-  );
+test('ADMIN_TOKEN + ADMIN_PATH 后需要密码', async () => {
+  const guarded = { KV: kv, ADMIN_TOKEN: 'adm1n', ADMIN_PATH: 'panel' };
   assert.equal((await handleRequest(req('/panel'), guarded)).status, 401);
   assert.equal((await handleRequest(req('/api/settings'), guarded)).status, 401);
 
@@ -401,37 +397,22 @@ test('mihomo 模板入库前校验 YAML 结构', async () => {
   assert.equal(ok.status, 200);
 });
 
-test('首次访问必须先设置口令，之后走自定义路径', async () => {
-  const kv = new MemoryKV();
-  const open = { KV: kv, SETUP_KEY: 'boot-key' };
+test('没有配置时管理页与 API 都不存在，配置后才有入口', async () => {
+  const kv2 = new MemoryKV();
+  const bare = { KV: kv2 };
   const plain = (path: string, init?: RequestInit) => new Request(`http://localhost${path}`, init);
 
-  assert.equal((await handleRequest(plain('/setup'), open)).status, 404);
-  const first = await handleRequest(plain('/setup?key=boot-key'), open);
-  assert.equal(first.status, 200);
-  assert.ok((await first.text()).includes('访问口令'));
+  assert.equal((await handleRequest(plain('/admin'), bare)).status, 404);
+  assert.equal((await handleRequest(plain('/panel'), bare)).status, 404);
+  assert.equal((await handleRequest(plain('/api/setup', { method: 'POST' }), bare)).status, 401);
+  assert.equal((await handleRequest(plain('/api/settings'), bare)).status, 401);
 
-  assert.equal(
-    (await handleRequest(plain('/api/setup', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ token: 'abc', key: 'boot-key' }) }), open)).status,
-    400,
-  );
-
-  const setup = await handleRequest(
-    plain('/api/setup', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ token: 'mypass', path: 'my-panel', key: 'boot-key' }) }),
-    open,
-  );
-  assert.equal(setup.status, 200);
-  const data = await setup.json();
-  assert.equal(data.path, '/my-panel');
-  const cookie = (setup.headers.get('set-cookie') || '').split(';')[0];
-  assert.ok(!cookie.includes('mypass'));
-
-  assert.equal((await handleRequest(plain('/my-panel'), open)).status, 401);
-  assert.equal((await handleRequest(plain('/my-panel', { headers: { cookie } }), open)).status, 200);
-  assert.equal((await handleRequest(plain('/admin'), open)).status, 404);
-  assert.equal((await handleRequest(plain('/api/configs'), open)).status, 401);
+  const configured = { KV: kv2, ADMIN_TOKEN: 'mypass', ADMIN_PATH: 'my-panel' };
+  assert.equal((await handleRequest(plain('/my-panel'), configured)).status, 401);
+  assert.equal((await handleRequest(plain('/api/configs'), configured)).status, 401);
+  const cookie = `subkit_admin=${await sha256Hex('mypass')}`;
+  assert.equal((await handleRequest(plain('/my-panel', { headers: { cookie } }), configured)).status, 200);
 });
-
 
 test('端到端契约：根路径伪装、畸形 cookie、API 方法', async () => {
   await handleRequest(

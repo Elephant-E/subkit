@@ -11,12 +11,12 @@ import {
 } from '../store/configs.ts';
 import { renderUi } from './ui.ts';
 import { getSettings, putSettings, getSources, putSources } from '../store/settings.ts';
-import { ADMIN_COOKIE, adminOk, adminTokenOf, authEnabled, loginPage, setupAllowed, setupPage, setupKey, sha256Hex } from './auth.ts';
+import { ADMIN_COOKIE, adminOk, adminTokenOf, authEnabled, loginPage } from './auth.ts';
 import { assertPublicTarget, b64, buildInputFor, collectNodes, maskPage, serveSubscription } from './subscribe.ts';
 import { build } from '../pipeline.ts';
 import { json, methodNotAllowed, textError } from './http.ts';
 
-export type Env = { KV: KV; ASSETS?: unknown; FETCH_PROXY?: string; SUB_UPDATE_INTERVAL?: string; SUB_NAME?: string; ADMIN_TOKEN?: string; TG_TOKEN?: string; TG_ID?: string; TRUST_PROXY?: string; SETUP_KEY?: string };
+export type Env = { KV: KV; ASSETS?: unknown; FETCH_PROXY?: string; SUB_UPDATE_INTERVAL?: string; SUB_NAME?: string; ADMIN_TOKEN?: string; TG_TOKEN?: string; TG_ID?: string; TRUST_PROXY?: string; ADMIN_PATH?: string };
 
 function splitSources(raw: string): string[] {
   return raw.split(/[\n\r]+/).map((s) => s.trim()).filter(Boolean);
@@ -192,24 +192,15 @@ async function route(request: Request, env: Env): Promise<Response> {
   const url = new URL(request.url);
   let path = url.pathname;
 
-  const settingsForAdmin = await getSettings(env.KV);
-  const adminPath = (settingsForAdmin.adminPath || '').trim();
-  const hasAdminToken = Boolean((env.ADMIN_TOKEN ?? '').trim() || (settingsForAdmin.adminTokenHash ?? '').trim());
-  const needsSetup = !adminPath || !hasAdminToken;
+  const adminSeg = String(env.ADMIN_PATH ?? '').trim().replace(/[^A-Za-z0-9_-]/g, '');
+  const hasAdminToken = Boolean((env.ADMIN_TOKEN ?? '').trim());
 
-  if (path === '/setup' || path === '/setup/') {
-    if (request.method !== 'GET' && request.method !== 'HEAD') return methodNotAllowed('GET, HEAD');
-    const key = url.searchParams.get('key');
-    if (!needsSetup || !setupAllowed(env, key)) return textError(404, 'not found');
-    return setupPage('/api/setup', setupKey(env));
-  }
-
-  if (adminPath && (path === `/${adminPath}` || path === `/${adminPath}/`)) {
+  if (adminSeg && hasAdminToken && (path === `/${adminSeg}` || path === `/${adminSeg}/`)) {
     if (request.method !== 'GET' && request.method !== 'HEAD') {
       return methodNotAllowed('GET, HEAD');
     }
-    if (!hasAdminToken) return textError(404, 'not found');
-    if (!(await adminOk(request, env, url, settingsForAdmin, true))) return loginPage(`/${adminPath}`);
+    const settingsForAdmin = await getSettings(env.KV);
+    if (!(await adminOk(request, env, url, settingsForAdmin, true))) return loginPage(`/${adminSeg}`);
 
     const expected = await adminTokenOf(env, settingsForAdmin);
     if (url.searchParams.get('token')) {
@@ -238,37 +229,11 @@ async function route(request: Request, env: Env): Promise<Response> {
     return new Response(renderUi(nonce), { headers });
   }
 
-  if (path === '/api/setup') {
-    if (request.method !== 'POST') return methodNotAllowed('POST');
-    const current = await getSettings(env.KV);
-    const ready = Boolean((current.adminPath ?? '').trim()) && Boolean(await adminTokenOf(env, current));
-    if (ready) return json({ ok: false, message: '已初始化，请直接登录' }, 409);
-    const body = (await request.json().catch(() => null)) as { token?: unknown; path?: unknown; key?: unknown } | null;
-    if (!setupAllowed(env, typeof body?.key === 'string' ? body.key : null)) {
-      return json({ ok: false, message: 'not found' }, 404);
-    }
-    const token = typeof body?.token === 'string' ? body.token.trim() : '';
-    if (token.length < 4) return json({ ok: false, message: '口令至少 4 位' }, 400);
-    const rawPath = typeof body?.path === 'string' ? body.path.trim() : '';
-    const cleanedPath = rawPath.replace(/[^A-Za-z0-9_-]/g, '');
-    const finalPath = cleanedPath.length >= 2 ? cleanedPath : 'panel';
-    const hash = await sha256Hex(token);
-    await putSettings(env.KV, { adminTokenHash: hash, adminPath: finalPath });
-    return new Response(JSON.stringify({ ok: true, path: '/' + finalPath }), {
-      status: 200,
-      headers: {
-        'content-type': 'application/json; charset=utf-8',
-        'set-cookie': `${ADMIN_COOKIE}=${encodeURIComponent(hash)}; Path=/; HttpOnly; SameSite=Lax; Max-Age=604800${url.protocol === 'https:' ? '; Secure' : ''}`,
-        'cache-control': 'no-store',
-      },
-    });
-  }
-
   if (path === '/api/health') return json({ ok: true });  if (path === '/api/health') return json({ ok: true });
 
   if (path.startsWith('/api/')) {
     const st = await getSettings(env.KV);
-    if (authEnabled(env, st) && !(await adminOk(request, env, url, st))) {
+    if (!authEnabled(env, st) || !(await adminOk(request, env, url, st))) {
       return json({ ok: false, message: 'unauthorized' }, 401);
     }
   }

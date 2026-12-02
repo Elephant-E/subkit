@@ -270,7 +270,6 @@ td.r{text-align:right;white-space:nowrap}
             <label class="field"><span>访客密码（只读订阅）</span><input type="text" id="set-guest"/></label>
           </div>
           <label class="field"><span>分组名</span><input type="text" id="set-group" placeholder="PROXY"/></label>
-          <label class="field"><span>管理路径（改完需用新地址访问）</span><input type="text" id="set-admin-path" placeholder="admin"/></label>
         </div>
 
         <div class="card-head sec"><span class="card-title">节点命名</span></div>
@@ -469,7 +468,6 @@ async function loadSettings() {
   $('set-token').value = s.token || '';
   $('set-guest').value = s.guestToken || '';
   $('set-group').value = s.groupName || '';
-  $('set-admin-path').value = s.adminPath || 'admin';
   $('set-emoji').checked = !!(s.naming && s.naming.emoji);
   $('set-prefix').checked = !!(s.naming && s.naming.prefix);
   $('set-sort').checked = !!(s.naming && s.naming.sort);
@@ -487,7 +485,6 @@ $('save-settings').addEventListener('click', async () => {
     token: $('set-token').value.trim(),
     guestToken: $('set-guest').value.trim(),
     groupName: $('set-group').value.trim(),
-    adminPath: $('set-admin-path').value.trim(),
     naming: { emoji: $('set-emoji').checked, prefix: $('set-prefix').checked, sort: $('set-sort').checked },
     traffic: { total: num($('set-total').value), used: num($('set-used').value), expire: num($('set-expire').value) },
     mask: { mode: $('set-mask').value, target: $('set-mask-target').value.trim() },
