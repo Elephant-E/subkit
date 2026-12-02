@@ -236,3 +236,29 @@ test('模板绑定：按内核互斥，取消后回到内置模板', async () =>
   await bind('');
   assert.equal((await (await handleRequest(req('/api/settings'), env)).json()).item.singboxConfigId, '');
 });
+
+test('模板内容校验：JSON / YAML 报错带行列，订阅链接被拦', async () => {
+  const validate = (core: string, content: string) => handleRequest(req('/api/validate', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ core, content }) }), env);
+
+  const good = await (await validate('singbox', '{"outbounds":[{"type":"direct","tag":"d"}]}')).json();
+  assert.equal(good.ok, true);
+
+  const badJson = await (await validate('singbox', '{\n  "outbounds": [\n    {,}\n  ]\n}')).json();
+  assert.equal(badJson.ok, false);
+  assert.equal(badJson.error.line, 3);
+  assert.ok(badJson.error.column > 0);
+
+  const badYaml = await (await validate('mihomo', 'mixed-port: 7890\nproxy-groups:\n  - name: P\n   type: select\n')).json();
+  assert.equal(badYaml.ok, false);
+  assert.ok(badYaml.error.line >= 3);
+
+  const goodYaml = await (await validate('mihomo', 'mixed-port: 7890\nproxies: []\n')).json();
+  assert.equal(goodYaml.ok, true);
+
+  const link = await (await validate('singbox', 'ss://YWVzLTI1Ni1nY206cGFzczE@1.1.1.1:8388#A')).json();
+  assert.equal(link.ok, false);
+  assert.match(link.error.message, /节点/);
+
+  const arr = await (await validate('singbox', '[1,2]')).json();
+  assert.equal(arr.ok, false);
+});

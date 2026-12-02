@@ -669,3 +669,13 @@
 - 「默认版本」从设置页移到**模板页**的「内置模板」卡片（版本是模板属性），切换即时保存
 - 「客户端更新间隔」改名「订阅更新间隔（小时）· 写入 profile-update-interval，客户端按此周期自动拉取」
 - 「策略组名」标签补例子：`PROXY = select, 节点…`，并注明 sing-box / mihomo 用模板里的组名
+
+### 模板内容实时校验 + mihomo 说明
+
+- 新增 `POST /api/validate`（`src/store/config-validate.ts`）：sing-box 走 JSON、mihomo 走 YAML
+  - 错误带行列号（JSON 用 position 反算，YAML 用 `YAMLParseError.linePos`）
+  - 误把节点链接贴进模板会提示「请到节点页粘贴」
+  - 通过时给可选告警：缺 `outbounds` / 缺 `log` / 缺 `proxies` / `proxy-groups` 非数组
+- 模板弹窗内容框下方实时提示（500ms 防抖）：绿色「JSON 正常 / YAML 正常」、红色「第 3 行 第 6 列：…」
+- 选 mihomo 时提示「mihomo 不区分版本，内容按 Clash / mihomo YAML 解析」，版本字段自动隐藏
+- 实测：坏 JSON → 第 3 行第 6 列；坏 YAML → 第 4 行；合法 YAML → 「YAML 正常」

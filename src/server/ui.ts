@@ -143,6 +143,7 @@ th.r{text-align:left}
 .modal-card.wide{width:min(760px,94vw)}
 .modal-form{grid-template-columns:1fr 1fr;padding:0}
 .modal-form .full{grid-column:1/-1}
+.modal-form .parse-hint{margin:0}
 .modal-body .modal-form{padding:0}
 .modal-foot{display:flex;gap:8px;justify-content:flex-end;padding:12px 16px;border-top:1px solid var(--border)}
 .table-wrap{max-height:none;overflow:visible}
@@ -449,6 +450,7 @@ label.check{display:inline-flex;align-items:center;gap:8px;font-size:13px;color:
             <label class="field"><span>内核</span>
               <select id="edit-core"><option value="singbox">sing-box</option><option value="mihomo">mihomo</option></select>
             </label>
+            <div class="parse-hint full hide" id="core-note"></div>
             <label class="field" id="version-field"><span>版本</span>
               <select id="edit-version">
                 <option value="1.15">1.15</option><option value="1.14">1.14</option>
@@ -456,6 +458,7 @@ label.check{display:inline-flex;align-items:center;gap:8px;font-size:13px;color:
               </select>
             </label>
             <label class="field full"><span>内容</span><textarea id="edit-content" class="tall" placeholder="{ }"></textarea></label>
+            <div class="parse-hint full" id="edit-validate">填写后自动校验格式</div>
             <div class="full"><button class="btn" id="edit-import">导入文件</button>
             <input type="file" id="edit-file" class="hide" accept=".txt,.yaml,.yml,.json"/></div>
           </div>
@@ -1018,7 +1021,45 @@ function closeEditModal() {
 }
 
 function syncVersionField() {
-  $('version-field').classList.toggle('hide', $('edit-core').value === 'mihomo');
+  const isMihomo = $('edit-core').value === 'mihomo';
+  $('version-field').classList.toggle('hide', isMihomo);
+  const note = document.getElementById('core-note');
+  if (note) {
+    note.textContent = isMihomo ? 'mihomo 不区分版本，内容按 Clash / mihomo YAML 解析' : '';
+    note.classList.toggle('hide', !isMihomo);
+  }
+  validateContent();
+}
+
+let validateTimer = null;
+
+async function validateContent() {
+  const box = document.getElementById('edit-validate');
+  if (!box) return;
+  const content = $('edit-content').value;
+  if (!content.trim()) { box.className = 'parse-hint full'; box.textContent = '填写后自动校验格式'; return; }
+  let data = null;
+  try {
+    const res = await fetch('/api/validate', {
+      method: 'POST', headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ core: $('edit-core').value, content }),
+    });
+    data = await res.json();
+  } catch {
+    box.className = 'parse-hint full bad';
+    box.textContent = '校验请求失败';
+    return;
+  }
+  if (!data) { box.className = 'parse-hint full bad'; box.textContent = '校验请求失败'; return; }
+  if (!data.ok) {
+    const loc = data.error && data.error.line ? '第 ' + data.error.line + ' 行' + (data.error.column ? ' 第 ' + data.error.column + ' 列' : '') + '：' : '';
+    box.className = 'parse-hint full bad';
+    box.textContent = loc + ((data.error && data.error.message) || '格式有误');
+    return;
+  }
+  const warn = data.warnings && data.warnings.length ? '；' + data.warnings[0] : '';
+  box.className = 'parse-hint full ok';
+  box.textContent = ($('edit-core').value === 'mihomo' ? 'YAML 正常' : 'JSON 正常') + warn;
 }
 
 $('set-version').addEventListener('change', async () => {
@@ -1031,6 +1072,10 @@ $('set-version').addEventListener('change', async () => {
 
 $('new-config').addEventListener('click', () => openEditor(null));
 $('edit-core').addEventListener('change', syncVersionField);
+$('edit-content').addEventListener('input', () => {
+  clearTimeout(validateTimer);
+  validateTimer = setTimeout(validateContent, 500);
+});
 $('edit-cancel').addEventListener('click', () => {
   if (confirm('放弃未保存的修改？')) closeEditModal();
 });
