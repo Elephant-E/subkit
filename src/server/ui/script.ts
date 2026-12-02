@@ -481,7 +481,7 @@ async function loadConfigs() {
   const sorted = state.configs.slice().sort((a, b) => sortKey(a) - sortKey(b) || a.name.localeCompare(b.name));
 
   const head = '<tr><th>名称</th>' + (hasSingbox ? '<th class="col-version">版本</th>' : '') +
-    '<th>更新</th><th class="col-use">使用</th><th class="col-act"></th></tr>';
+    '<th class="col-updated">更新</th><th class="col-use">使用</th><th class="col-act"></th></tr>';
   const rows = [];
   let lastKind = null;
   for (const c of sorted) {
@@ -494,7 +494,7 @@ async function loadConfigs() {
     }
     rows.push('<tr><td class="n">' + esc(c.name) + '</td>' +
       (hasSingbox ? '<td class="mono col-version">' + esc(c.core === 'singbox' ? (c.version || '-') : '') + '</td>' : '') +
-      '<td class="mono">' + (c.updatedAt ? new Date(c.updatedAt).toLocaleString('zh-CN', { hour12: false }) : '-') + '</td>' +
+      '<td class="mono col-updated">' + (c.updatedAt ? new Date(c.updatedAt).toLocaleString('zh-CN', { hour12: false }) : '-') + '</td>' +
       useCell(c) +
       '<td class="r col-act"><button class="btn link" data-edit="' + esc(c.id) + '">编辑</button> ' +
       '<button class="btn link danger" data-del="' + esc(c.id) + '" data-name="' + esc(c.name) + '">删除</button></td></tr>');

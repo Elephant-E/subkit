@@ -159,13 +159,12 @@ th.r{text-align:left}
   #view-nodes th:nth-child(6),#view-nodes td:nth-child(6){display:none}
   #view-sources th:nth-child(3),#view-sources td:nth-child(3),
   #view-sources th:nth-child(5),#view-sources td:nth-child(5){display:none}
-  #view-configs th:nth-child(3),#view-configs td:nth-child(3),
-  #view-configs th:nth-child(4),#view-configs td:nth-child(4){display:none}
+  #view-configs .col-updated{display:none}
 }
 @media (max-width:760px){
   #view-sources th:nth-child(2),#view-sources td:nth-child(2),
   #view-sources th:nth-child(4),#view-sources td:nth-child(4){display:none}
-  #view-configs th:nth-child(2),#view-configs td:nth-child(2){display:none}
+  #view-configs .col-version{display:none}
 }
 @media (max-width:620px){
   main{padding:14px 12px 18px}
@@ -242,7 +241,6 @@ label.check{display:inline-flex;align-items:center;gap:8px;font-size:13px;color:
 .check{display:flex;align-items:center;gap:7px;color:var(--text-2);font-size:12.5px;cursor:pointer}
 .check input{width:14px;height:14px;accent-color:#7aa2ff}
 @media(max-width:520px){
-  th:nth-child(3),td:nth-child(3),th:nth-child(4),td:nth-child(4){display:none}
   .card-head .meta{display:none}
 }
 @media(max-width:860px){
