@@ -41,8 +41,18 @@ async function loadNodes(input: BuildInput, fetchOptions?: FetchOptions): Promis
   return parseText(r.text);
 }
 
+const META_KEYS = ['origin'];
+
+function stripMeta(list: ProxyNode[]): ProxyNode[] {
+  return list.map((node) => {
+    const copy = { ...node };
+    for (const key of META_KEYS) delete (copy as Record<string, unknown>)[key];
+    return copy;
+  });
+}
+
 export async function build(input: BuildInput, fetchOptions?: FetchOptions): Promise<BuildOutput> {
-  const nodes = await loadNodes(input, fetchOptions);
+  const nodes = stripMeta(await loadNodes(input, fetchOptions));
   const group = input.groupName ?? 'main';
   const groups = { [group]: nodes };
 
