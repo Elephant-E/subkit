@@ -39,10 +39,11 @@ export type SourceStatus = {
 
 const SRC_PREFIX = 'status:src:';
 
-function srcKey(url: string): string {
-  let hash = 0;
-  for (let i = 0; i < url.length; i += 1) hash = (hash * 31 + url.charCodeAt(i)) >>> 0;
-  return `${SRC_PREFIX}${hash.toString(36)}`;
+/** 源状态键：sha256 前 16 hex，避免 32 位哈希撞键。 */
+async function srcKey(url: string): Promise<string> {
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(url));
+  const hex = Array.from(new Uint8Array(digest)).slice(0, 8).map((b) => b.toString(16).padStart(2, '0')).join('');
+  return `${SRC_PREFIX}${hex}`;
 }
 
 export async function saveSourceStatus(
@@ -51,7 +52,7 @@ export async function saveSourceStatus(
   value: { nodes: number; ok: boolean; error?: string; userinfo?: string | null },
 ): Promise<void> {
   if (!kv) return;
-  const key = srcKey(url);
+  const key = await srcKey(url);
   let host = url;
   try {
     const u = new URL(url);
@@ -95,74 +96,3 @@ export async function listSourceStatus(kv: KV): Promise<SourceStatus[]> {
   }
 }
 
-export type RequestLog = {
-  at: string;
-  format: string;
-  token: string;
-  nodes: number;
-  skipped: number;
-  ip: string;
-  ua: string;
-  ms: number;
-};
-
-const MAX_LOGS = 200;
-const PERSIST_MAX = 60;
-const PERSIST_INTERVAL_MS = 5000;
-const LOGS_KEY = 'status:logs';
-const logs: RequestLog[] = [];
-let lastPersist = 0;
-
-export async function recordRequest(entry: RequestLog, kv?: KV): Promise<void> {
-  logs.unshift(entry);
-  if (logs.length > MAX_LOGS) logs.length = MAX_LOGS;
-  if (!kv) return;
-  if (Date.now() - lastPersist < PERSIST_INTERVAL_MS) return;
-  lastPersist = Date.now();
-  try {
-    await persist(kv, entry);
-  } catch {
-    /* 日志写入失败忽略 */
-  }
-}
-
-async function persist(kv: KV, entry: RequestLog): Promise<void> {
-  try {
-    const raw = await kv.get(LOGS_KEY);
-    let list: RequestLog[] = [];
-    if (raw) {
-      try {
-        const parsed = JSON.parse(raw) as RequestLog[];
-        if (Array.isArray(parsed)) list = parsed;
-      } catch {
-        list = [];
-      }
-    }
-    list.unshift(entry);
-    await kv.put(LOGS_KEY, JSON.stringify(list.slice(0, PERSIST_MAX)));
-  } catch {
-    /* 日志写入失败忽略 */
-  }
-}
-
-export async function recentRequests(kv?: KV, limit = 30): Promise<RequestLog[]> {
-  const capped = Math.max(1, Math.min(MAX_LOGS, limit));
-  if (!kv) return logs.slice(0, capped);
-  try {
-    const raw = await kv.get(LOGS_KEY);
-    const persisted = raw ? (JSON.parse(raw) as RequestLog[]) : [];
-    const merged = [...logs, ...persisted].sort((a, b) => String(b.at).localeCompare(String(a.at)));
-    const seen = new Set<string>();
-    const out: RequestLog[] = [];
-    for (const item of merged) {
-      const key = `${item.at}|${item.format}|${item.nodes}`;
-      if (seen.has(key)) continue;
-      seen.add(key);
-      out.push(item);
-      if (out.length >= capped) break;
-    }
-    return out;
-  } catch {
-    return logs.slice(0, capped);
-  }
-}

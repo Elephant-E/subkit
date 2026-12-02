@@ -1,128 +1,69 @@
 # subkit
 
-多协议、多内核的订阅与配置管理台。
+节点聚合 + 模板分发的订阅服务：把多个订阅源/手动节点聚合成一份，按客户端各自的模板输出订阅。
 
-管理页在**根路径**，用 `?token=` 登录；订阅用**路径里的 token**（与原项目一致）：
+平台只做三件事：**收节点、套模板、给链接**。分组、规则、策略都在模板里，平台不参与管理。
 
-```
-管理页   /?token=<ADMIN_TOKEN>     → 登录一次写 cookie，之后直接访问 /
-订阅     /<订阅密钥>?clash          → Clash YAML
-订阅     /<订阅密钥>?sb             → sing-box JSON
-订阅     /<订阅密钥>?surge|loon|quanx|surfboard|quantumult
-订阅     /<订阅密钥>                → 按 UA 自动选格式
-```
-
-`ADMIN_TOKEN` 只能由部署方在后台设置（Cloudflare secret），网页上没有任何初始化入口；没设置时管理页 404、`/api/*` 401。
+## 入口
 
 ```
-ADMIN_PATH = panel     # 入口 [域名]/panel
+管理页   https://<域名>/<ADMIN_PATH>          例：/panel
+订阅     https://<域名>/sub?token=<订阅密钥>   按 UA 自适应
 ```
 
-没配 `ADMIN_PATH` 时管理页不存在（404）。打开该路径会下发一个 `subkit_panel` cookie，`/api/*` 只认这个 cookie——所以光知道 `/api/settings` 打不开，必须先访问过管理页。
+`ADMIN_PATH` 由部署方设置（3–32 位字母数字/下划线/短横线）。**没配置或配置非法时，管理页不存在、`/api/*` 一律 503**，不会裸奔。
 
-```
-ADMIN_PATH  = panel          # 管理页路径：[域名]/panel
-```
+打开管理页会下发 `subkit_panel` cookie（值为 `sha256(ADMIN_PATH + ':subkit-panel')` 的前 32 位，不可直接伪造），`/api/*` 只认这个 cookie。
 
-两者都没配时，管理页与 `/api/*` 不存在（404），任何人都无法打开或修改。
+## 订阅链接
 
-想加保护就在部署时设环境变量 `ADMIN_TOKEN`：设了之后 `/admin` 与 `/api/*` 都要口令（`/admin?token=…` 登录一次写 cookie，之后免密）。
+| 链接 | 输出 |
+|---|---|
+| `/sub?token=K` | **自适应**：按 UA 判断客户端；该客户端未绑模板时退回 base64 |
+| `/sub?token=K&sub` | **通用**：base64 节点链接列表（总是可用，不依赖模板） |
+| `/sub?token=K&clash` | Clash / mihomo YAML（需绑定 mihomo 模板） |
+| `/sub?token=K&sb` | sing-box JSON（需绑定 sing-box 模板） |
+| `/sub?token=K&surge` / `&loon` / `&quanx` / `&surfboard` / `&quantumult` | 对应客户端完整配置（需绑定同类模板） |
 
-## 能力
+未绑定模板时显式请求该格式返回 **409**，提示去「模板」页创建。
 
-- 解析 12 类协议：vmess、vless、trojan、shadowsocks、hysteria、hysteria2、tuic、anytls、socks、http(s)、wireguard
-- 双内核：sing-box（1.11 ~ 1.15，模板决定 DNS 写法）与 mihomo（YAML）
-- 配置管理：Web 内新建 / 编辑 / 删除 / 导入（文件或粘贴）；sing-box 版本用下拉选择（1.11 ~ 1.15）
-- 输入方式：单个文本框一次粘贴多条（订阅 URL / 节点链接 / YAML / JSON / base64），或从文件导入
-- 订阅链接：保存订阅后直接给出 Clash / sing-box / base64 三条地址
-- 存储：Cloudflare KV / Upstash / 本地文件 / 内存
+## 模板
 
-## 目录
+每个客户端一类模板，互不影响：`sing-box / mihomo / Surge / Loon / Quantumult X / Surfboard / Quantumult`。
 
-```
-src/parsers/     协议解析（输出统一 IR）
-src/render/      sing-box / mihomo 渲染、YAML 序列化、版本能力表
-src/fetch/       UA 探测与格式识别
-src/transform/   Clash → IR 反向转换
-src/store/       KV 抽象、配置与预设
-src/server/      路由分发（router）、鉴权（auth）、订阅生成（subscribe）、Web UI
-tests/           单元测试与对拍语料
-```
-
-## 本地开发
-
-```bash
-npm install
-npm run dev          # http://127.0.0.1:8787
-npm test             # 59 个用例
-npm run parity       # 与 Python 版解析器对拍（需原仓库在 ~/Code/sing-box-subscribe）
-npm run typecheck    # tsc --noEmit（需本地装 typescript）
-```
-
-本地默认文件存储，数据在 `.data/`。
-
-## 部署
-
-### Cloudflare Workers
-
-```bash
-npx wrangler kv namespace create SUBKIT_KV   # 把 id 填进 wrangler.toml
-npx wrangler secret put ADMIN_TOKEN          # 管理页密码（可选，不设则不校验）
-npm run deploy
-```
-
-### Docker
-
-```bash
-ADMIN_TOKEN=你的密码 docker compose up -d --build   # http://127.0.0.1:8787，数据在 ./data
-```
-
-镜像以非 root 运行、带 HEALTHCHECK、入站 body 上限 2MB，`SIGTERM` 优雅退出。
-
-### Vercel
-
-`vercel.json` 已把所有路径重写到 `api/index.ts`。要持久化，需配置 `UPSTASH_REDIS_REST_URL` / `UPSTASH_REDIS_REST_TOKEN`；未配置时用内存存储，实例重启即失效。
-
-## API
-
-| 方法 | 路径 | 说明 |
-|---|---|---|
-| GET | `/api/health` | 健康检查（免鉴权，仅返回 ok） |
-| GET/POST | `/api/configs` | 配置列表 / 新建 |
-| GET/PUT/DELETE | `/api/configs/:id` | 配置详情 / 更新 / 删除 |
-| POST | `/api/build` | `{configId, sources}` → 配置文本 |
-| GET/PUT | `/api/settings` | 开关、访问密码、绑定模板 |
-| GET/PUT | `/api/sources` | 节点 / 订阅源列表 |
-| GET | `/<token>?clash\|sb\|sub` | 订阅地址（60 次/分限流） |
-| GET | `/sub/:id` | 按预设生成订阅 |
-| GET | `/s/:code` | 短链订阅（按 UA 自动选 sing-box / mihomo / base64，可用 `?clash` `?sb` `?sub` 强制） |
+- sing-box / mihomo 用 `{all}`（节点 tag 列表）占位
+- 文本客户端用 `{nodes}`（节点行）、`{names}`（节点名）、`{group}`（分组名）、`{rules}`（默认规则行）、`{wg}`（WireGuard 段）
+- 只有 sing-box 有版本概念（1.11–1.15 影响 DNS 写法、anytls、wireguard endpoints）；其它类型无版本
+- 新建模板会自动填入该类型的骨架；内容支持实时校验（JSON/YAML 报行列号）与一键格式化
 
 ## 环境变量
 
-| 变量 | 作用 |
+| 变量 | 说明 |
 |---|---|
-| `ADMIN_TOKEN` | 管理页口令（secret，只能后台设置） |
-| `SUB_NAME` / `SUB_UPDATE_INTERVAL` | 订阅文件名与更新间隔 |
-| `FETCH_PROXY` | 拉取订阅的转发前缀 |
-| `TG_TOKEN` / `TG_ID` | Telegram 通知 |
+| `ADMIN_PATH` | 必填，管理页路径词 |
+| `SUB_NAME` | 可选，下载文件名与伪装页署名 |
+| `SUB_UPDATE_INTERVAL` | 可选，覆盖 `profile-update-interval`（小时） |
+| `FETCH_PROXY` | 可选，抓取订阅源的转发前缀 |
+| `TRUST_PROXY` | 可选，设为 `1` 才信任 `X-Real-IP` / `X-Forwarded-For` |
+| `ALLOW_PRIVATE_SOURCES` | 仅本地开发：设为 `1` 允许内网订阅源 |
+| `RATE_LIMIT_SUB` / `RATE_LIMIT_ADMIN` / `RATE_LIMIT_WINDOW` | 可选，限流配置（默认 60/10 次每分钟） |
 
-## 订阅端点行为
+存储支持 Cloudflare KV / Upstash / 本地文件 / 内存四种后端。
 
-- **格式协商**：Clash 系 UA → mihomo YAML；sing-box 系 UA → sing-box JSON；其他或 `?sub` → base64 链接列表
-- **强制格式**：`?clash` / `?mihomo` / `?singbox` / `?sb` / `?sub` / `?target=`
-- **响应头**：`Profile-Update-Interval`、`Profile-web-page-url`、`Content-Disposition`（文件名取 `SUB_NAME`），上游有流量信息时透传 `Subscription-Userinfo`
-- **去重**：按 `server:port` 去重
-- **访问保护**：订阅密钥即 `?token=` 或路径段，可在设置页更换/轮换
+## 安全约束
 
-## 去重规则
+- 订阅源只允许公网 `http(s)`，抓取时不跟随 3xx 跳转（防内网探测）
+- 伪装 `target`、redirect/proxy 目标同样过公网校验（含 IPv6 私网、DNS 解析）
+- 模板渲染先清洗节点字段中的控制字符，替换为单次扫描，结果上限 4MB
+- 页面 CSP 带 nonce，无内联脚本/样式；管理接口 `no-store` + `nosniff`
 
-按 `type|server|port` 去重，同机同端口不同协议都会保留。
+## 开发
 
-## 版本兼容
+```bash
+npm install
+ADMIN_PATH=panel ALLOW_PRIVATE_SOURCES=1 node src/dev-server.ts   # 本地起服务
+node --test tests/*.test.ts                                          # 测试
+npx tsc --noEmit                                                     # 类型检查
+```
 
-| sing-box | DNS 写法 | wireguard |
-|---|---|---|
-| 1.11 | legacy（`address`） | endpoints |
-| 1.12 ~ 1.15 | 新写法（`type`） | endpoints |
-
-`anytls` 需要 1.12+，渲染时按目标版本自动过滤。
+节点 26 直接运行 `.ts`（类型擦除），无构建步骤；运行时依赖只有 `yaml`。

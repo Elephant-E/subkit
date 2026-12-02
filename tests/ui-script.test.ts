@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert';
-import { renderUi } from '../src/server/ui.ts';
+import { renderUi } from '../src/server/ui/index.ts';
 
 function inlineScript(): string {
   const html = renderUi('test-nonce');

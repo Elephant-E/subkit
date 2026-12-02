@@ -9,8 +9,8 @@ export type Env = {
   TG_TOKEN?: string;
   TG_ID?: string;
   TRUST_PROXY?: string;
-  ADMIN_TOKEN?: string;
   ADMIN_PATH?: string;
+  ALLOW_PRIVATE_SOURCES?: string;
   RATE_LIMIT_SUB?: string;
   RATE_LIMIT_ADMIN?: string;
   RATE_LIMIT_WINDOW?: string;

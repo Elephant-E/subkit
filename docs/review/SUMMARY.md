@@ -707,3 +707,24 @@
 - 「订阅更新间隔（小时）· 写入 profile-update-interval，客户端按此周期自动拉取」→ **更新间隔（小时）**，解释移到卡片副标题「订阅地址、客户端拉取周期」
 - 「策略组名 · 文本客户端的策略组标签…」→ **策略组名（文本客户端）**，例子移到卡片副标题
 - 「抓取代理（形如 https://proxy/?url=…）」→ **代理地址**，示例留在输入框 placeholder
+
+## 全面重构（rf-arch + rf-sec 复核后）
+
+### 安全
+
+- **鉴权 fail-closed**：`ADMIN_PATH` 未配置/非法（非 3–32 位字母数字下划线短横线）时，管理页 404、`/api/*` 503；cookie 值改为 `sha256(路径词 + ':subkit-panel')` 前 32 位，原值不可伪造
+- **SSRF**：新增 `src/server/ssrf.ts`（IPv6 压缩形式、`::1`、`fc00::/7`、`fe80::/10`、`64:ff9b::`、`2002::`、DNS 解析失败一律拒绝）；订阅源、伪装目标、redirect/proxy 全部过闸；抓取 `redirect: 'manual'`，3xx 直接失败
+- **模板注入**：`renderClientTemplate` 改为单次扫描 + 函数替换（节点内容不再被当作替换串，`$'`/`$&` 无效），节点字段先剔除控制字符，输出上限 4MB
+- **限流**：`cf-connecting-ip` 默认信任、`X-Real-IP`/`XFF` 仅在 `TRUST_PROXY=1` 时使用；管理接口补上限流
+
+### 架构
+
+- 删除 `/api/build`、`/api/token`（无 UI 入口）、`DEFAULT_SINGBOX`/`DEFAULT_MIHOMO` 兜底、`settings.defaultVersion`、请求日志持久化、`ADMIN_TOKEN` 全链路
+- 模板绑定收敛为单一真相 `settings.bindings`（去掉 `singboxConfigId`/`mihomoConfigId` 双轨），删除模板会同步解绑
+- 新增 `src/shared/clients.ts`：客户端类型/名称/链接参数/输出目标的唯一来源，UI 注入使用，服务端标签共用
+- `settings.version` 仅内部 CAS 用，API 响应经 `publicSettings()` 剥离
+- `status:src:` 键改 sha256 前 16 hex（原 32 位哈希会撞键）；坏 settings 只备份一份
+- `src/server/ui.ts`（1299 行）拆为 `ui/index.ts`(234) + `ui/script.ts`(806) + `ui/styles.ts`(252)
+- README 按现状重写
+
+门禁：111/111 测试、tsc 0、parity 20/20；本地冒烟 9 个链接全 200，sing-box / mihomo 真内核校验通过

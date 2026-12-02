@@ -5,6 +5,10 @@ import { fetchSubscription } from '../fetch/subfetch.ts';
 import { parseText } from '../parsers/index.ts';
 import { detect } from '../fetch/detect.ts';
 import type { ProxyNode } from '../parsers/types.ts';
+import { assertPublicTarget, isPrivateHost } from './ssrf.ts';
+import { KIND_LABEL } from '../shared/clients.ts';
+
+export { assertPublicTarget, isPrivateHost };
 import { ConfigNotFoundError, getConfig, type ConfigEntry, type ConfigKind } from '../store/configs.ts';
 import type { Settings } from '../store/settings.ts';
 import { DEFAULT_SINGBOX, DEFAULT_MIHOMO } from '../render/defaults.ts';
@@ -14,7 +18,7 @@ import { toUris } from '../render/to-uri.ts';
 import { filterDisabled } from '../render/node-key.ts';
 import type { Env } from './env.ts';
 import type { KV } from '../store/kv.ts';
-import { recordRequest, saveSourceStatus } from './status.ts';
+import { saveSourceStatus } from './status.ts';
 
 const EXT: Record<Target, string> = {
   singbox: 'json', mihomo: 'yaml', base64: 'txt',
@@ -27,7 +31,6 @@ const FILE_BASE: Partial<Record<Target, string>> = {
   surfboard: 'surfboard', quantumult: 'quantumult',
 };
 
-const WILDCARD_DNS = /(nip\.io|xip\.io|sslip\.io|traefik\.me|localtest\.me)$/i;
 const URI_RE = /^[a-z][a-z0-9+.-]*:\/\//i;
 const MAX_SOURCES = 50;
 const FETCH_CONCURRENCY = 6;
@@ -35,112 +38,21 @@ const FETCH_CONCURRENCY = 6;
 const CLASH_UA = /clash|mihomo|stash|verge|flclash|clashx|clashmi/i;
 const SINGBOX_UA = /sing-?box|sfa|sfi|sfm|karing|hiddify/i;
 
-const DNS_JSON = 'https://cloudflare-dns.com/dns-query';
+export type Target = 'singbox' | 'mihomo' | 'base64' | 'surge' | 'quanx' | 'loon' | 'surfboard' | 'quantumult';
 
-const dnsCache = new Map<string, { private: boolean; ts: number }>();
-const DNS_TTL = 10 * 60 * 1000;
+const MASK_CSP =
+  "default-src 'none'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
 
-async function resolvesPrivate(hostname: string): Promise<boolean> {
-  if (/^\d{1,3}(\.\d{1,3}){3}$/.test(hostname) || hostname.includes(':')) return false;
-  const hit = dnsCache.get(hostname);
-  if (hit && Date.now() - hit.ts < DNS_TTL) return hit.private;
-  try {
-    const query = async (type: 'A' | 'AAAA') => {
-      const res = await fetch(`${DNS_JSON}?name=${encodeURIComponent(hostname)}&type=${type}`, {
-        headers: { accept: 'application/dns-json' },
-        signal: AbortSignal.timeout(3000),
-      });
-      if (!res.ok) return null;
-      const data = (await res.json()) as { Status?: number; Answer?: { data?: string }[] };
-      return { status: data.Status ?? 0, answers: data.Answer ?? [] };
-    };
-    const [a, aaaa] = await Promise.all([query('A'), query('AAAA')]);
-    if (!a && !aaaa) return false;
-    const priv = [a, aaaa].some((r) => (r?.answers ?? []).some((x) => typeof x.data === 'string' && isPrivateHost(x.data)));
-    if (!priv && a && a.status === 3 && (!aaaa || aaaa.status === 3)) {
-      dnsCache.set(hostname, { private: true, ts: Date.now() });
-      return true;
-    }
-    if (dnsCache.size > 500) {
-      const oldest = [...dnsCache.entries()].sort((a, b) => a[1].ts - b[1].ts).slice(0, 200);
-      for (const [k] of oldest) dnsCache.delete(k);
-    }
-    dnsCache.set(hostname, { private: priv, ts: Date.now() });
-    return priv;
-  } catch {
-    return false;
-  }
-}
-
-export async function assertPublicTarget(rawUrl: string): Promise<boolean> {
-  try {
-    const u = new URL(rawUrl);
-    if (!/^https?:$/.test(u.protocol)) return false;
-    if (isPrivateHost(u.hostname)) return false;
-    if (await resolvesPrivate(u.hostname)) return false;
-    return true;
-  } catch {
-    return false;
-  }
-}
-
-export function maskPage(env: Env, url: URL): string {
-  const name = env.SUB_NAME ?? 'subkit';
+/** 伪装页：非订阅路径返回一个 nginx 欢迎页。 */
+export function maskPage(env: Env, _url: URL): string {
+  const name = (env.SUB_NAME ?? 'subkit').replace(/[<>&"']/g, '');
   return `<!doctype html><html><head><meta charset="utf-8"/><title>Welcome to nginx!</title>
-<style>body{width:35em;margin:0 auto;font-family:Tahoma,Verdana,Arial,sans-serif}hr{color:#fff}</style></head>
-<body><h1>Welcome to nginx!</h1>
+<meta http-equiv="Content-Security-Policy" content="${MASK_CSP}"/></head>
+<body style="width:35em;margin:0 auto;font-family:Tahoma,Verdana,Arial,sans-serif">
+<h1>Welcome to nginx!</h1>
 <p>If you see this page, the nginx web server is successfully installed and working. Further configuration is required.</p>
 <p>For online documentation and support please refer to <a href="http://nginx.org/">nginx.org</a>.</p>
 <hr/><p><em>Thank you for using ${name}.</em></p></body></html>`;
-}
-
-export type Target = 'singbox' | 'mihomo' | 'base64' | 'surge' | 'quanx' | 'loon' | 'surfboard' | 'quantumult';
-
-export function isPrivateHost(host: string): boolean {
-  let h = host.toLowerCase().replace(/^\[|\]$/g, '').replace(/\.$/, '');
-  if (h === 'localhost') return true;
-  const mapped = /^::ffff:(?:(\d{1,3}(?:\.\d{1,3}){3})|([0-9a-f]{1,4}):([0-9a-f]{1,4}))$/.exec(h);
-  if (mapped) {
-    if (mapped[1]) {
-      h = mapped[1];
-    } else {
-      const hi = parseInt(mapped[2], 16);
-      const lo = parseInt(mapped[3], 16);
-      h = `${hi >> 8}.${hi & 255}.${lo >> 8}.${lo & 255}`;
-    }
-  }
-  const dec = /^(\d{8,10})$/.exec(h);
-  if (dec) {
-    const n = Number(dec[1]);
-    if (n <= 0xffffffff) {
-      h = `${(n >>> 24) & 255}.${(n >>> 16) & 255}.${(n >>> 8) & 255}.${n & 255}`;
-    }
-  }
-  if (h === 'localhost' || h.endsWith('.local') || h.endsWith('.internal')) return true;
-  if (WILDCARD_DNS.test(h)) return true;
-  if (h.includes(':')) {
-    if (h === '::1' || h === '::') return true;
-    if (h.startsWith('64:ff9b:')) return true;
-    if (h.startsWith('2002:')) return true;
-    if (/^f[cd][0-9a-f]{2}:/.test(h)) return true;
-    if (/^fe[89ab][0-9a-f]:/.test(h)) return true;
-    return false;
-  }
-  const m = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(h);
-  if (!m) return false;
-  const [a, b] = [Number(m[1]), Number(m[2])];
-  if (a === 10 || a === 127 || a === 0) return true;
-  if (a === 169 && b === 254) return true;
-  if (a === 172 && b >= 16 && b <= 31) return true;
-  if (a === 192 && b === 168) return true;
-  if (a === 100 && b >= 64 && b <= 127) return true;
-  if (a === 198 && (b === 18 || b === 19)) return true;
-  if (a === 192 && b === 0) return true;
-  if (a === 192 && b === 0 && Number(m[3]) === 2) return true;
-  if (a === 198 && b === 51 && Number(m[3]) === 100) return true;
-  if (a === 203 && b === 0 && Number(m[3]) === 113) return true;
-  if (a >= 240) return true;
-  return false;
 }
 
 export function dedupeNodes(nodes: ProxyNode[]): ProxyNode[] {
@@ -193,6 +105,16 @@ async function writeCache(kv: KV | undefined, url: string, value: { text: string
   }
 }
 
+/** 本地开发/测试可放行内网源（Workers 上不可达，默认关闭）。 */
+let allowPrivateFlag = false;
+export function setAllowPrivateSources(v: boolean): void {
+  allowPrivateFlag = v;
+}
+
+function allowPrivateSources(): boolean {
+  return allowPrivateFlag;
+}
+
 export async function collectNodes(
   sources: string[],
   proxy?: string | null,
@@ -213,7 +135,14 @@ export async function collectNodes(
   }
 
   const remote: string[] = [];
+  const allowPrivate = allowPrivateSources();
   for (const src of sources) {
+    if (!(await assertPublicTarget(src, { allowPrivate }))) {
+      failed.push(src);
+      detail.push({ source: src, error: 'blocked: 只允许公网 http(s) 订阅源' });
+      await saveSourceStatus(kv, src, { nodes: 0, ok: false, error: 'blocked: 非公网地址' });
+      continue;
+    }
     if (/^https?:\/\//i.test(src)) {
       remote.push(src);
       continue;
@@ -305,10 +234,7 @@ export async function collectNodes(
   };
 }
 
-const LABEL: Record<string, string> = {
-  singbox: 'sing-box', mihomo: 'mihomo', surge: 'Surge', loon: 'Loon',
-  quanx: 'Quantumult X', surfboard: 'Surfboard', quantumult: 'Quantumult', base64: '通用',
-};
+const LABEL: Record<string, string> = { ...KIND_LABEL, base64: '通用' };
 
 export function targetFromQuery(url: URL): Target | null {
   const t = (url.searchParams.get('target') ?? '').toLowerCase();
@@ -382,12 +308,10 @@ export async function notify(env: Env, text: string): Promise<void> {
 
 export async function pickConfigByCore(
   env: Env,
-  bound: { singboxConfigId?: string; mihomoConfigId?: string; bindings?: Record<string, string> },
+  bound: { bindings?: Record<string, string> },
   core: ConfigKind,
 ): Promise<ConfigEntry | null> {
-  const id =
-    bound.bindings?.[core] ??
-    (core === 'mihomo' ? bound.mihomoConfigId : core === 'singbox' ? bound.singboxConfigId : undefined);
+  const id = bound.bindings?.[core];
   if (!id) return null;
   const config = await getConfig(env.KV, id);
   if (!config) throw new ConfigNotFoundError('绑定的模板不存在');
@@ -427,16 +351,6 @@ export async function serveSubscription(
   const { nodes, links, dropped } = await collectNodes(sources, proxy, env.KV, settings.manualNodes ?? []);
   const usable = filterDisabled(nodes, settings.disabledNodes);
   if (usable.length === 0) {
-    await recordRequest({
-      at: new Date().toISOString(),
-      format: 'failed',
-      token: url.searchParams.get('token') ? 'query' : 'path',
-      nodes: 0,
-      skipped: 0,
-      ip: '',
-      ua: (request.headers.get('user-agent') ?? '').slice(0, 60),
-      ms: 0,
-    }, env.KV);
     void notify(env, '#订阅失败\n没有解析到节点');
     return textError(422, 'no nodes');
   }
@@ -467,13 +381,6 @@ export async function serveSubscription(
 
   headers['x-subkit-nodes'] = String(named.length);
 
-  const started = Date.now();
-  const logBase = {
-    format: String(target),
-    token: url.searchParams.get('token') ? 'query' : 'path',
-    ip: '',
-    ua: (request.headers.get('user-agent') ?? '').slice(0, 60),
-  };
 
   if (target === 'base64') {
     headers['x-subkit-skipped'] = '0';
@@ -482,7 +389,6 @@ export async function serveSubscription(
     headers['x-subkit-nodes'] = String(list.length);
     headers['x-subkit-skipped'] = String(Math.max(0, named.length - list.length));
     void notify(env, `#获取订阅\n格式 base64 · ${list.length} 节点`);
-    await recordRequest({ ...logBase, at: new Date().toISOString(), nodes: list.length, skipped: Math.max(0, named.length - list.length), ms: Date.now() - started }, env.KV);
     return new Response(b64(list.join('\n')), { headers: { ...headers, 'content-type': 'text/plain; charset=utf-8' } });
   }
 
@@ -502,7 +408,6 @@ export async function serveSubscription(
     const ok = blocks.count;
     headers['x-subkit-nodes'] = String(ok);
     headers['x-subkit-skipped'] = String(named.length - ok);
-    await recordRequest({ ...logBase, at: new Date().toISOString(), nodes: ok, skipped: named.length - ok, ms: Date.now() - started }, env.KV);
     void notify(env, `#获取订阅\n格式 ${target} · ${ok}/${named.length} 节点`);
     return new Response(text, { headers: { ...headers, 'content-type': 'text/plain; charset=utf-8' } });
   }
@@ -514,7 +419,6 @@ export async function serveSubscription(
   const version = config.version || '1.15';
   headers['x-subkit-version'] = version;
   const out = await build(buildInputFor(config, target, named, version));
-  await recordRequest({ ...logBase, at: new Date().toISOString(), nodes: out.written, skipped: Math.max(0, named.length - out.written), ms: Date.now() - started }, env.KV);
   headers['x-subkit-nodes'] = String(out.written);
   headers['x-subkit-skipped'] = String(Math.max(0, named.length - out.written));
   const body = target === 'mihomo' ? (out.yaml ?? '') : (out.json ?? '');

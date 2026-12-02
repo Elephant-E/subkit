@@ -2,7 +2,8 @@ import type { ProxyNode } from '../parsers/types.ts';
 
 type AnyObj = Record<string, any>;
 
-const n = (v: unknown) => (v === undefined || v === null ? '' : String(v));
+const CTRL = /[\u0000-\u001f\u007f]+/g;
+const n = (v: unknown) => (v === undefined || v === null ? '' : String(v).replace(CTRL, ' '));
 const safeName = (v: unknown) => n(v).replace(/[,;#\r\n]+/g, ' ').replace(/\s+/g, ' ').trim() || 'node';
 const g = (o: AnyObj | undefined, key: string) => (o ? o[key] : undefined);
 
@@ -425,13 +426,23 @@ export function clientBlocks(format: Format, nodes: ProxyNode[], group: string):
 }
 
 /** 用占位符渲染客户端模板：{nodes} {names} {group} {rules} {wg} */
+const TOKEN_RE = /\{(nodes|names|group|rules|wg)\}/g;
+export const MAX_RENDERED_BYTES = 4 * 1024 * 1024;
+
+/** 单次扫描替换占位符：用函数替换，节点内容不会被当作替换串解释，也不会二次展开。 */
 export function renderClientTemplate(template: string, blocks: ClientBlocks): string {
-  return template
-    .replace(/\{nodes\}/g, blocks.nodes)
-    .replace(/\{names\}/g, blocks.names)
-    .replace(/\{group\}/g, blocks.group)
-    .replace(/\{rules\}/g, blocks.rules)
-    .replace(/\{wg\}/g, blocks.wg);
+  const map: Record<string, string> = {
+    nodes: blocks.nodes,
+    names: blocks.names,
+    group: blocks.group,
+    rules: blocks.rules,
+    wg: blocks.wg,
+  };
+  const out = template.replace(TOKEN_RE, (_m, key: string) => map[key] ?? '');
+  if (out.length > MAX_RENDERED_BYTES) {
+    throw new Error('模板渲染结果超过 4MB，请精简模板或减少节点');
+  }
+  return out;
 }
 
 function build(nodes: ProxyNode[], group: string, fn: (n: ProxyNode) => string | null, format: Format): string {

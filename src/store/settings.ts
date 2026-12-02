@@ -5,14 +5,11 @@ export type Settings = {
   enabled: boolean;
   token: string;
   version?: number;
-  singboxConfigId?: string;
-  mihomoConfigId?: string;
   bindings?: Record<string, string>;
   groupName?: string;
   mask?: { mode: 'off' | 'nginx' | 'redirect' | 'proxy'; target?: string };
   naming?: { emoji?: boolean; prefix?: boolean; sort?: boolean };
   traffic?: { total?: number; used?: number; expire?: number };
-  defaultVersion?: string;
   fetchProxy?: string;
   updateInterval?: number;
   disabledNodes?: string[];
@@ -24,6 +21,12 @@ const SOURCES_KEY = 'sources';
 
 const DEFAULT_SETTINGS: Settings = { enabled: false, token: '' };
 
+/** 对外返回：去掉内部用于 CAS 的 version 字段。 */
+export function publicSettings(settings: Settings): Omit<Settings, 'version'> {
+  const { version: _version, ...rest } = settings;
+  return rest;
+}
+
 export async function getSettings(kv: KV): Promise<Settings> {
   const raw = await kv.get(SETTINGS_KEY);
   if (!raw) return { ...DEFAULT_SETTINGS };
@@ -32,7 +35,8 @@ export async function getSettings(kv: KV): Promise<Settings> {
   } catch {
     // 坏数据先备份，避免后续写入把原 token 永久覆盖
     try {
-      await kv.put(`${SETTINGS_KEY}:corrupt:${Date.now()}`, raw);
+      const backupKey = `${SETTINGS_KEY}:corrupt`;
+      if (!(await kv.get(backupKey))) await kv.put(backupKey, raw);
     } catch {
       /* 备份失败不阻断 */
     }
@@ -108,8 +112,6 @@ async function mergeWrite(kv: KV, input: Partial<Settings>): Promise<Settings | 
   const next: Settings = {
     enabled: typeof input.enabled === 'boolean' ? input.enabled : cur.enabled,
     token: str(input.token) ?? cur.token,
-    singboxConfigId: input.singboxConfigId !== undefined ? str(input.singboxConfigId) : cur.singboxConfigId,
-    mihomoConfigId: input.mihomoConfigId !== undefined ? str(input.mihomoConfigId) : cur.mihomoConfigId,
     bindings: mergeBindings(cur.bindings, input.bindings),
     groupName: plain(input.groupName, 60) ?? cur.groupName,
     mask: {
@@ -126,9 +128,6 @@ async function mergeWrite(kv: KV, input: Partial<Settings>): Promise<Settings | 
       used: num(trafficIn?.used) ?? cur.traffic?.used ?? 0,
       expire: num(trafficIn?.expire) ?? cur.traffic?.expire ?? 0,
     },
-    defaultVersion: ['1.11', '1.12', '1.13', '1.14', '1.15'].includes(String(input.defaultVersion))
-      ? String(input.defaultVersion)
-      : cur.defaultVersion ?? '1.15',
     manualNodes: Array.isArray(input.manualNodes)
       ? (input.manualNodes as unknown[]).filter((x): x is string => typeof x === 'string' && x.length > 0 && x.length < 2000).slice(0, 500)
       : cur.manualNodes ?? [],

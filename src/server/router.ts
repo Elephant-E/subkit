@@ -1,11 +1,10 @@
-import { newId } from '../store/kv.ts';
-import { listSourceStatus, recentRequests } from './status.ts';
-import { renderUi } from './ui.ts';
+// subkit router
+import { listSourceStatus } from './status.ts';
+import { renderUi } from './ui/index.ts';
 import type { Env } from './env.ts';
-import { handleBuild } from './routes/build.ts';
 import { handleConfigs } from './routes/configs.ts';
-import { getSettings, putSettings, getSources, putSources } from '../store/settings.ts';
-import { assertPublicTarget, collectNodes, maskPage, serveSubscription } from './subscribe.ts';
+import { getSettings, publicSettings, putSettings, getSources, putSources } from '../store/settings.ts';
+import { assertPublicTarget, collectNodes, maskPage, serveSubscription, setAllowPrivateSources } from './subscribe.ts';
 import { detect } from '../fetch/detect.ts';
 import { parseText } from '../parsers/index.ts';
 import { formatConfigText, validateConfigText } from '../store/config-validate.ts';
@@ -15,6 +14,7 @@ import { nodeKey } from '../render/node-key.ts';
 import { supportedCount } from '../render/clients.ts';
 import { json, methodNotAllowed, textError } from './http.ts';
 import { ConfigNotFoundError } from '../store/configs.ts';
+import { panelCookieValue, parseAdminPath, readCookie, timingSafeEqual } from './secure.ts';
 
 const hits = new Map<string, { n: number; ts: number }>();
 let trustProxy = false;
@@ -53,9 +53,10 @@ export function resetRateLimit(): void {
 }
 
 function clientIp(request: Request): string {
+  // CF 边缘注入的头无法被客户端伪造；X-Forwarded-For 只在显式开启 TRUST_PROXY 时使用
+  const cf = request.headers.get('cf-connecting-ip');
+  if (cf) return cf.trim();
   if (trustProxy) {
-    const cf = request.headers.get('cf-connecting-ip');
-    if (cf) return cf.trim();
     const real = request.headers.get('x-real-ip');
     if (real) return real.trim();
     const xff = (request.headers.get('x-forwarded-for') ?? '').split(',')[0].trim();
@@ -77,12 +78,13 @@ function clientKey(request: Request, family: string): string {
 
 async function route(request: Request, env: Env): Promise<Response> {
   trustProxy = String(env.TRUST_PROXY ?? '') === '1';
+  setAllowPrivateSources(String(env.ALLOW_PRIVATE_SOURCES ?? '') === '1');
   applyLimits(env);
   const url = new URL(request.url);
   let path = url.pathname;
 
-  const adminSeg = String(env.ADMIN_PATH ?? '').trim().replace(/[^A-Za-z0-9_-]/g, '');
-  const isAdmin = Boolean(adminSeg) && (path === '/' + adminSeg || path === '/' + adminSeg + '/');
+  const adminSeg = parseAdminPath(env.ADMIN_PATH);
+  const isAdmin = adminSeg !== '' && (path === '/' + adminSeg || path === '/' + adminSeg + '/');
 
   if (isAdmin) {
     if (request.method !== 'GET' && request.method !== 'HEAD') return methodNotAllowed('GET, HEAD');
@@ -92,7 +94,7 @@ async function route(request: Request, env: Env): Promise<Response> {
       'x-frame-options': 'DENY',
       'x-content-type-options': 'nosniff',
       'referrer-policy': 'no-referrer',
-      'set-cookie': `subkit_panel=${encodeURIComponent(adminSeg)}; Path=/; HttpOnly; SameSite=Lax; Max-Age=604800${url.protocol === 'https:' ? '; Secure' : ''}`,
+      'set-cookie': `subkit_panel=${await panelCookieValue(adminSeg)}; Path=/; HttpOnly; SameSite=Lax; Max-Age=604800${url.protocol === 'https:' ? '; Secure' : ''}`,
     };
     const nonce = crypto.randomUUID().replace(/-/g, '').slice(0, 16);
     headers['content-security-policy'] =
@@ -103,21 +105,16 @@ async function route(request: Request, env: Env): Promise<Response> {
 
   if (path === '/api/health') return json({ ok: true });
 
-  if (path.startsWith('/api/') && adminSeg) {
-    const cookie = request.headers.get('cookie') ?? '';
-    const ok = cookie.split(';').some((part) => {
-      const [k, ...rest] = part.trim().split('=');
-      if (k !== 'subkit_panel') return false;
-      try {
-        return decodeURIComponent(rest.join('=')) === adminSeg;
-      } catch {
-        return false;
-      }
-    });
-    if (!ok) return json({ ok: false, message: 'unauthorized' }, 401);
+  if (path.startsWith('/api/')) {
+    // 未配置或非法 ADMIN_PATH 时管理接口整体关闭（fail-closed）
+    if (!adminSeg) return json({ ok: false, message: 'ADMIN_PATH 未配置或不合法（需 3–32 位字母数字/下划线/短横线）' }, 503);
+    const expected = await panelCookieValue(adminSeg);
+    const got = readCookie(request.headers.get('cookie') ?? '', 'subkit_panel');
+    if (!timingSafeEqual(got, expected)) {
+      if (rateLimited(clientKey(request, 'admin'), limits.admin)) return tooMany();
+      return json({ ok: false, message: 'unauthorized' }, 401);
+    }
   }
-
-  if (path === '/api/health') return json({ ok: true });
 
   if (path === '/api/skeleton') {
     if (request.method !== 'GET') return methodNotAllowed('GET');
@@ -222,14 +219,9 @@ async function route(request: Request, env: Env): Promise<Response> {
       ok: true,
       sourceStatus,
       traffic: settingsNow.traffic ?? null,
-      logs: await recentRequests(env.KV, 40),
       sources: sources.length,
       enabled: settingsNow.enabled,
-      bound: {
-        ...Object.fromEntries(Object.entries(settingsNow.bindings ?? {}).filter(([, v]) => Boolean(v))),
-        ...(settingsNow.singboxConfigId ? { singbox: settingsNow.singboxConfigId } : {}),
-        ...(settingsNow.mihomoConfigId ? { mihomo: settingsNow.mihomoConfigId } : {}),
-      },
+      bound: Object.fromEntries(Object.entries(settingsNow.bindings ?? {}).filter(([, v]) => Boolean(v))),
       updateInterval: settingsNow.updateInterval ?? 6,
     });
   }
@@ -239,20 +231,8 @@ async function route(request: Request, env: Env): Promise<Response> {
     const id = path.startsWith('/api/configs/') ? path.split('/').pop() : undefined;
     return handleConfigs(request, env, id);
   }
-  if (path === '/api/build') {
-    if (request.method !== 'POST') return methodNotAllowed('POST');
-    return handleBuild(request, env);
-  }
-
-  if (path === '/api/token') {
-    if (request.method !== 'POST') return methodNotAllowed('POST');
-    const token = newId(12);
-    const item = await putSettings(env.KV, { token, enabled: true });
-    return json({ ok: true, token, item });
-  }
-
   if (path === '/api/settings') {
-    if (request.method === 'GET') return json({ ok: true, item: await getSettings(env.KV) });
+    if (request.method === 'GET') return json({ ok: true, item: publicSettings(await getSettings(env.KV)) });
     if (request.method !== 'PUT') {
       return methodNotAllowed('GET, PUT');
     }
@@ -269,7 +249,7 @@ async function route(request: Request, env: Env): Promise<Response> {
           return json({ ok: false, message: 'mask.target 不是合法 URL' }, 400);
         }
       }
-      return json({ ok: true, item: await putSettings(env.KV, body) });
+      return json({ ok: true, item: publicSettings(await putSettings(env.KV, body)) });
     }
   }
 

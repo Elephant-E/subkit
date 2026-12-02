@@ -82,7 +82,15 @@ export async function fetchSubscription(url: string, options: FetchOptions = {})
       let text: string | undefined;
       let userinfo: string | null = null;
       try {
-        resp = await fetch(targetOf(url, options.proxy), { headers: { 'User-Agent': ua }, signal: controller.signal });
+        resp = await fetch(targetOf(url, options.proxy), {
+          headers: { 'User-Agent': ua },
+          signal: controller.signal,
+          redirect: 'manual',
+        });
+        if (resp.status >= 300 && resp.status < 400) {
+          lastError = `redirect blocked (${resp.status})`;
+          break;
+        }
         if (resp.status === 200) {
           const len = Number(resp.headers.get('content-length') ?? 0);
           if (len && len > MAX_BODY) {
@@ -139,6 +147,7 @@ export async function fetchSubscription(url: string, options: FetchOptions = {})
             if (cookies) {
               try {
                 const retry = await fetch(targetOf(url, options.proxy), {
+                  redirect: 'manual',
                   headers: { 'User-Agent': ua, cookie: cookies },
                   signal: AbortSignal.timeout(Math.min(timeoutMs, 15000)),
                 });

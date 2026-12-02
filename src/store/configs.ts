@@ -2,12 +2,11 @@ import { parse as parseYaml } from 'yaml';
 import type { KV } from './kv.ts';
 import { newId, withLock } from './kv.ts';
 
-export const CONFIG_KINDS = ['singbox', 'mihomo', 'surge', 'loon', 'quanx', 'surfboard', 'quantumult'] as const;
-export type ConfigKind = (typeof CONFIG_KINDS)[number];
+import { CLIENT_KINDS, isClientKind, type ClientKind } from '../shared/clients.ts';
 
-export function isConfigKind(v: unknown): v is ConfigKind {
-  return typeof v === 'string' && (CONFIG_KINDS as readonly string[]).includes(v);
-}
+export const CONFIG_KINDS = CLIENT_KINDS;
+export type ConfigKind = ClientKind;
+export const isConfigKind = isClientKind;
 
 export type ConfigEntry = {
   id: string;
