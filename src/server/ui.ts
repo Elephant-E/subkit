@@ -122,6 +122,9 @@ td.r{text-align:right;white-space:nowrap}
 .panel.full{grid-column:1/-1}
 .table-wrap{max-height:520px;overflow:auto}
 #overview .body{display:flex;gap:28px;padding:14px 16px;flex-wrap:wrap}
+.st{display:inline-block;font-size:11px;padding:1px 7px;border-radius:999px;border:1px solid var(--border)}
+.st.ok{color:#7fd1a0;border-color:#2c4f3a}
+.st.bad{color:#ff9a90;border-color:#5a2a26}
 .stat b{display:block;font-size:20px;font-weight:600;letter-spacing:.2px}
 .stat span{display:block;margin-top:3px;font-size:12px;color:var(--text-3)}
 .body.tight{padding:0}
@@ -206,12 +209,6 @@ td.r{text-align:right;white-space:nowrap}
             <div class="row"><span class="k">访客</span><span class="v" id="link-guest"></span><button class="btn link" data-copy="guest">复制</button></div>
       </div>
 
-      <div class="card hide" id="status-card">
-        <div class="card-head"><span class="card-title">各订阅源状态</span><span class="meta">按源统计，来自源站的 Subscription-Userinfo</span></div>
-        <div class="body"><table><thead><tr><th>源</th><th>流量</th><th>到期</th><th>节点</th><th>更新</th></tr></thead><tbody id="src-status"></tbody></table></div>
-      </div>
-
-
       <section class="card panel full">
           <div class="card-head"><span class="card-title">最近请求</span></div>
           <div class="body"><pre id="log-body" class="empty">—</pre></div>
@@ -221,29 +218,29 @@ td.r{text-align:right;white-space:nowrap}
     <section id="view-sources" class="view hide">
       <header class="page">
         <h1>源</h1>
-        <span class="meta">每行一个订阅链接，也支持直接粘贴节点</span>
+        <span class="meta">每行一个订阅，状态来自源站的 Subscription-Userinfo</span>
         <span class="sp"></span>
-        <button class="btn primary" id="save">保存源</button>
+        <input type="url" id="new-source" class="search" placeholder="https://example.com/sub?token=…"/>
+        <button class="btn primary" id="add-source">添加</button>
+        <button class="btn" id="pick">导入文件</button>
+        <input type="file" id="file" class="hide" accept=".txt,.yaml,.yml,.json,.conf"/>
       </header>
-      <div class="panels">
-        <section class="card panel">
-          <div class="card-head">
-            <span class="card-title">节点</span>
-            <span class="meta" id="stats"></span>
-            <span class="sp"></span>
-            <button class="btn link" id="pick">导入</button>
-            <input type="file" id="file" class="hide" accept=".txt,.yaml,.yml,.json,.conf"/>
-          </div>
-          <div class="body"><textarea id="sources" placeholder="https://example.com/sub&#10;ss://...&#10;vmess://..."></textarea></div>
-        </section>
-        <section class="card panel">
-          <div class="card-head">
-            <span class="card-title">预览</span>
-            <span class="sp"></span>
-            <button class="btn link" id="preview">生成</button>
-          </div>
-          <div class="body"><pre id="output" class="empty">—</pre></div>
-        </section>
+
+      <div class="card">
+        <div class="card-head"><span class="card-title">订阅源</span><span class="meta" id="src-count"></span><span class="sp"></span>
+          <button class="btn link" id="refresh-src">刷新状态</button>
+        </div>
+        <div class="table-wrap"><table>
+          <thead><tr><th>源</th><th>流量</th><th>到期</th><th>节点</th><th>更新</th><th>状态</th><th class="r">操作</th></tr></thead>
+          <tbody id="source-body"><tr><td colspan="7" class="empty">还没有源</td></tr></tbody>
+        </table></div>
+      </div>
+
+      <div class="card">
+        <div class="card-head"><span class="card-title">预览</span><span class="meta" id="stats"></span><span class="sp"></span>
+          <button class="btn link" id="preview">生成</button>
+        </div>
+        <div class="body"><pre id="output" class="empty">—</pre></div>
       </div>
     </section>
 
@@ -433,7 +430,7 @@ function show(view) {
   });
   if (view === 'configs') loadConfigs();
   if (view === 'subs') { loadSubs(); loadOverview(); }
-  if (view === 'sources') loadSubs();
+  if (view === 'sources') { loadSubs(); loadSources(); }
   if (view === 'nodes') loadNodes();
   if (view === 'settings') loadSettings();
 }
@@ -507,43 +504,77 @@ async function loadOverview() {
 async function loadStatus() {
   const data = await api('/api/status');
   if (!data) return;
-  const card = document.getElementById('status-card');
-  const tbody = document.getElementById('src-status');
-  const rows = (data.sourceStatus || []).map((s) => {
-    const used = (s.upload || 0) + (s.download || 0);
-    const traffic = s.total ? fmtBytes(used) + ' / ' + fmtBytes(s.total) : used ? fmtBytes(used) : '—';
-    const expire = s.expire ? new Date(s.expire * 1000).toLocaleDateString() : '—';
-    const when = s.updatedAt ? new Date(s.updatedAt).toLocaleString() : '—';
-    return '<tr><td>' + esc(s.host) + (s.ok ? '' : ' <span class="tag">失败</span>') +
-      '</td><td class="mono">' + esc(traffic) + '</td><td class="mono">' + esc(expire) +
-      '</td><td class="mono">' + esc(String(s.nodes)) + '</td><td class="mono">' + esc(when) + '</td></tr>';
-  });
-  if (rows.length > 0) {
-    card.classList.remove('hide');
-    tbody.innerHTML = rows.join('');
-  } else {
-    card.classList.add('hide');
-  }
   const body = document.getElementById('log-body');
   const logLines = (data.logs || []).map((l) =>
     new Date(l.at).toLocaleTimeString() + '  ' + l.format + '  ' + l.nodes + '/' + l.skipped + '  ' + l.ms + 'ms  ' + String(l.ua || '-').slice(0, 20));
-  body.textContent = logLines.length ? logLines.join(NL) : '暂无请求';
+  if (body) body.textContent = logLines.length ? logLines.join(NL) : '暂无请求';
 }
 
 async function loadSubs() {
   const [sRes, srcRes] = await Promise.all([fetch('/api/settings'), fetch('/api/sources')]);
   state.settings = (await sRes.json()).item;
-  $('sources').value = ((await srcRes.json()).items || []).join(NL);
+  state.sources = ((await srcRes.json()).items || []);
   renderLinks();
 }
 
-$('save').addEventListener('click', async () => {
-  const sources = $('sources').value.split(NL).map((x) => x.trim()).filter(Boolean);
-  const data = await api('/api/sources', {
-    method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ sources }),
-  });
+async function loadSources() {
+  const [srcRes, stRes] = await Promise.all([fetch('/api/sources'), fetch('/api/status')]);
+  const items = ((await srcRes.json()).items || []);
+  const st = await stRes.json();
+  state.sources = items;
+  const byHost = {};
+  ((st.sourceStatus) || []).forEach((x) => { byHost[x.host] = x; });
+  const tbody = document.getElementById('source-body');
+  document.getElementById('src-count').textContent = items.length + ' 个';
+  if (items.length === 0) {
+    tbody.innerHTML = '<tr><td colspan="7" class="empty">还没有源，点右上角「添加」</td></tr>';
+    return;
+  }
+  tbody.innerHTML = items.map((url, i) => {
+    let host = url;
+    try { const u = new URL(url); host = u.host + u.pathname; } catch { /* 原样 */ }
+    const st2 = byHost[host] || {};
+    const used = (st2.upload || 0) + (st2.download || 0);
+    const traffic = st2.total ? fmtBytes(used) + ' / ' + fmtBytes(st2.total) : used ? fmtBytes(used) : '—';
+    const expire = st2.expire ? new Date(st2.expire * 1000).toLocaleDateString() : '—';
+    const when = st2.updatedAt ? new Date(st2.updatedAt).toLocaleString() : '—';
+    const badge = st2.host ? (st2.ok ? '<span class="st ok">正常</span>' : '<span class="st bad">失败</span>') : '<span class="st">未拉取</span>';
+    return '<tr><td class="mono" title="' + esc(url) + '">' + esc(host) + '</td><td class="mono">' + esc(traffic) +
+      '</td><td class="mono">' + esc(expire) + '</td><td class="mono">' + esc(String(st2.nodes ?? '—')) +
+      '</td><td class="mono">' + esc(when) + '</td><td>' + badge +
+      '</td><td class="r"><button class="btn link danger" data-del-src="' + i + '">删除</button></td></tr>';
+  }).join('');
+  tbody.querySelectorAll('[data-del-src]').forEach((b) => b.addEventListener('click', async () => {
+    const idx = Number(b.dataset.delSrc);
+    const next = state.sources.slice();
+    const removed = next.splice(idx, 1)[0];
+    if (!confirm('删除该源？' + String.fromCharCode(10) + removed)) return;
+    const data = await api('/api/sources', { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ sources: next }) });
+    if (!data) return;
+    toast('已删除');
+    loadSources();
+    loadOverview();
+  }));
+}
+
+$('add-source').addEventListener('click', async () => {
+  const input = document.getElementById('new-source');
+  const url = input.value.trim();
+  if (!url) return;
+  const next = [...(state.sources || []), url];
+  const data = await api('/api/sources', { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ sources: next }) });
   if (!data) return;
-  toast('已保存 ' + sources.length + ' 条订阅源');
+  input.value = '';
+  toast('已添加');
+  loadSources();
+  loadOverview();
+  loadNodes();
+});
+
+$('refresh-src').addEventListener('click', async () => {
+  toast('正在刷新…');
+  loadSources();
+  loadOverview();
 });
 
 $('enabled').addEventListener('change', async () => {
@@ -558,7 +589,7 @@ $('enabled').addEventListener('change', async () => {
 });
 
 $('preview').addEventListener('click', async () => {
-  const sources = $('sources').value.trim();
+  const sources = (state.sources || []).join(NL).trim();
   if (!sources) { $('stats').textContent = ''; setOut('订阅源为空', true); return; }
   $('stats').textContent = '...';
   const res = await fetch('/api/build', {
@@ -581,7 +612,14 @@ $('pick').addEventListener('click', () => $('file').click());
 $('file').addEventListener('change', async (e) => {
   const f = e.target.files && e.target.files[0];
   if (!f) return;
-  $('sources').value = [$('sources').value, await f.text()].filter(Boolean).join(NL);
+  const text = await f.text();
+  const urls = text.split(new RegExp('[' + String.fromCharCode(10, 13) + ']+')).map((x) => x.trim())
+    .filter((x) => x.indexOf('http://') === 0 || x.indexOf('https://') === 0);
+  if (urls.length === 0) { toast('文件里没有订阅链接', true); return; }
+  const data = await api('/api/sources', { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ sources: [...(state.sources || []), ...urls] }) });
+  if (!data) return;
+  toast('已导入 ' + urls.length + ' 条');
+  loadSources();
 });
 
 async function loadSettings() {
@@ -833,6 +871,7 @@ document.getElementById('node-disable-all').addEventListener('click', async () =
 });
 
 loadSubs();
+loadSources();
 loadStatus();
 loadOverview();
 loadNodes();
