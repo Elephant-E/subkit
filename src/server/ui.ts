@@ -349,33 +349,6 @@ label.check{display:inline-flex;align-items:center;gap:8px;font-size:13px;color:
       </div>
     </section>
 
-    <div class="modal hide" id="edit-modal" role="dialog" aria-modal="true" aria-labelledby="edit-title">
-      <div class="modal-card wide">
-        <div class="modal-head"><span id="edit-title">新建模板</span></div>
-        <div class="modal-body">
-          <div class="form modal-form">
-            <label class="field"><span>名称</span><input type="text" id="edit-name"/></label>
-            <label class="field"><span>内核</span>
-              <select id="edit-core"><option value="singbox">sing-box</option><option value="mihomo">mihomo</option></select>
-            </label>
-            <label class="field" id="version-field"><span>版本</span>
-              <select id="edit-version">
-                <option value="1.15">1.15</option><option value="1.14">1.14</option>
-                <option value="1.13">1.13</option><option value="1.12">1.12</option><option value="1.11">1.11</option>
-              </select>
-            </label>
-            <label class="field full"><span>内容</span><textarea id="edit-content" class="tall" placeholder="{ }"></textarea></label>
-            <div class="full"><button class="btn" id="edit-import">导入文件</button>
-            <input type="file" id="edit-file" class="hide" accept=".txt,.yaml,.yml,.json"/></div>
-          </div>
-        </div>
-        <div class="modal-foot">
-          <button class="btn" id="edit-cancel">取消</button>
-          <button class="btn primary" id="edit-save">保存</button>
-        </div>
-      </div>
-    </div>
-
     <section id="view-settings" class="view hide">
       <header class="page"><h1>设置</h1><span class="sp"></span>
         <span class="meta" id="set-msg"></span>
@@ -442,6 +415,33 @@ label.check{display:inline-flex;align-items:center;gap:8px;font-size:13px;color:
       </div>
     </section>
   </main>
+
+    <div class="modal hide" id="edit-modal" role="dialog" aria-modal="true" aria-labelledby="edit-title">
+      <div class="modal-card wide">
+        <div class="modal-head"><span id="edit-title">新建模板</span></div>
+        <div class="modal-body">
+          <div class="form modal-form">
+            <label class="field"><span>名称</span><input type="text" id="edit-name"/></label>
+            <label class="field"><span>内核</span>
+              <select id="edit-core"><option value="singbox">sing-box</option><option value="mihomo">mihomo</option></select>
+            </label>
+            <label class="field" id="version-field"><span>版本</span>
+              <select id="edit-version">
+                <option value="1.15">1.15</option><option value="1.14">1.14</option>
+                <option value="1.13">1.13</option><option value="1.12">1.12</option><option value="1.11">1.11</option>
+              </select>
+            </label>
+            <label class="field full"><span>内容</span><textarea id="edit-content" class="tall" placeholder="{ }"></textarea></label>
+            <div class="full"><button class="btn" id="edit-import">导入文件</button>
+            <input type="file" id="edit-file" class="hide" accept=".txt,.yaml,.yml,.json"/></div>
+          </div>
+        </div>
+        <div class="modal-foot">
+          <button class="btn" id="edit-cancel">取消</button>
+          <button class="btn primary" id="edit-save">保存</button>
+        </div>
+      </div>
+    </div>
 
   <div class="modal hide" id="add-modal" role="dialog" aria-modal="true" aria-labelledby="add-title">
     <div class="modal-card">
@@ -702,8 +702,14 @@ $('add-cancel').addEventListener('click', closeAddModal);
 document.getElementById('add-modal').addEventListener('click', (e) => {
   if (e.target && e.target.id === 'add-modal') closeAddModal();
 });
+document.getElementById('edit-modal').addEventListener('click', (e) => {
+  if (e.target && e.target.id === 'edit-modal') closeEditModal();
+});
 document.addEventListener('keydown', (e) => {
-  if (e.key === 'Escape') closeAddModal();
+  if (e.key !== 'Escape') return;
+  closeAddModal();
+  const em = document.getElementById('edit-modal');
+  if (em && !em.classList.contains('hide')) closeEditModal();
 });
 
 $('add-confirm').addEventListener('click', async () => {

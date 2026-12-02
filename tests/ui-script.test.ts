@@ -22,3 +22,15 @@ test('页面不含内联样式与内联事件', () => {
   assert.ok(html.includes('id="view-nodes"'));
   assert.ok(html.includes('id="overview"'));
 });
+
+test('弹窗必须位于 main 之外（否则 inert 会把自己锁死）', () => {
+  const html = renderUi('n');
+  const mainStart = html.indexOf('<main>');
+  const mainEnd = html.indexOf('</main>');
+  assert.ok(mainStart > 0 && mainEnd > mainStart);
+  for (const id of ['edit-modal', 'add-modal']) {
+    const pos = html.indexOf(`id="${id}"`);
+    assert.ok(pos > 0, `${id} 不存在`);
+    assert.ok(pos > mainEnd, `${id} 不能放在 main 内部（inert 会导致无法点击/关闭）`);
+  }
+});
