@@ -474,7 +474,7 @@ export async function serveSubscription(
       target === 'quanx' ? toQuanX(named, group) :
       target === 'loon' ? toLoon(named, group) :
       target === 'surfboard' ? toSurfboard(named, group) : toQuantumult(named, group);
-    if (!text) return new Response('unsupported nodes for ' + target, { status: 422 });
+    if (!text) return textError(422, 'unsupported nodes for ' + target);
     const ok = supportedCount(target, named);
     headers['x-subkit-nodes'] = String(ok);
     headers['x-subkit-skipped'] = String(named.length - ok);

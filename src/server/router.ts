@@ -12,7 +12,7 @@ import { build } from '../pipeline.ts';
 import { json, methodNotAllowed, textError } from './http.ts';
 import { ConfigNotFoundError } from '../store/configs.ts';
 import { timingSafeEqual } from './auth.ts';
-import { ADMIN_COOKIE, adminCookie, adminHash, adminOk, sha256Hex } from './auth.ts';
+import { adminCookie, adminHash, adminOk, sha256Hex } from './auth.ts';
 
 
 
@@ -278,25 +278,25 @@ async function route(request: Request, env: Env): Promise<Response> {
   const mode = maskSettings.mask?.mode ?? 'off';
   const target = maskSettings.mask?.target ?? '';
   if (mode === 'redirect' && target) {
-    if (!(await assertPublicTarget(target))) return new Response('bad target', { status: 502 });
+    if (!(await assertPublicTarget(target))) return textError(502, 'bad target');
     return Response.redirect(new URL(target).toString(), 302);
   }
   if (mode === 'proxy' && target) {
-    if (!(await assertPublicTarget(target))) return new Response('bad target', { status: 502 });
+    if (!(await assertPublicTarget(target))) return textError(502, 'bad target');
     if (/\.\.|%2e%2e/i.test(path) || path.startsWith('//') || /:\/\//.test(path)) {
-      return new Response('bad path', { status: 400 });
+      return textError(400, 'bad path');
     }
     try {
       const targetUrl = new URL(target.replace(/\/$/, '') + '/');
       const reqUrl = new URL(path.replace(/^\/+/, '') + url.search, targetUrl);
-      if (reqUrl.origin !== targetUrl.origin) return new Response('bad path', { status: 400 });
+      if (reqUrl.origin !== targetUrl.origin) return textError(400, 'bad path');
       const upstream = await fetch(reqUrl.toString(), {
         method: request.method === 'HEAD' ? 'HEAD' : 'GET',
         redirect: 'manual',
         signal: AbortSignal.timeout(5000),
       });
       const buf = await upstream.arrayBuffer();
-      if (buf.byteLength > 2 * 1024 * 1024) return new Response('too large', { status: 502 });
+      if (buf.byteLength > 2 * 1024 * 1024) return textError(502, 'too large');
       const extra: Record<string, string> = {};
       const loc = upstream.headers.get('location');
       if (loc) extra.location = loc;
@@ -311,7 +311,7 @@ async function route(request: Request, env: Env): Promise<Response> {
         },
       });
     } catch {
-      return new Response('bad gateway', { status: 502 });
+      return textError(502, 'bad gateway');
     }
   }
   if (mode === 'nginx') {
