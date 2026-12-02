@@ -106,13 +106,12 @@ select{cursor:pointer;appearance:none;-webkit-appearance:none;padding-right:26px
   background-position:calc(100% - 14px) 52%,calc(100% - 9px) 52%;background-size:4px 4px,4px 4px;background-repeat:no-repeat}
 
 table{width:100%;border-collapse:collapse}
-th{text-align:left;font-size:12px;font-weight:500;color:var(--text-3);padding:9px 12px;white-space:nowrap;border-bottom:1px solid var(--border);position:sticky;top:0;background:var(--card);z-index:1}
+th{text-align:left;font-size:12px;font-weight:500;color:var(--text-3);padding:8px 12px;white-space:nowrap;border-bottom:1px solid var(--border);position:sticky;top:0;background:var(--card);z-index:1}
 td{padding:8px 12px;border-bottom:1px solid var(--border);color:var(--text-2);vertical-align:middle;font-size:12.5px;max-width:280px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 tbody tr:last-child td{border-bottom:0}
 tbody tr:hover td{background:var(--hover)}
 td.n{color:var(--text);font-weight:500}
 td.r{text-align:left;white-space:nowrap}
-.sp-col{width:100%;border-bottom:0}
 th.r{text-align:left}
 .mono{font-family:ui-monospace,"SF Mono",monospace;font-size:12px}
 .tag{display:inline-block;margin-left:6px;font-size:11px;padding:0 7px;border-radius:999px;
@@ -304,7 +303,7 @@ label.check{display:inline-flex;align-items:center;gap:8px;font-size:13px;color:
           <button class="btn link" id="refresh-src">刷新状态</button>
         </div>
         <div class="table-wrap"><table>
-          <thead><tr><th>源</th><th>流量</th><th>到期</th><th>节点</th><th>更新</th><th>状态</th><th class="r">操作</th><th class="sp-col"></th></tr></thead>
+          <thead><tr><th>源</th><th>流量</th><th>到期</th><th>节点</th><th>更新</th><th>状态</th><th class="r">操作</th></tr></thead>
           <tbody id="source-body"><tr><td colspan="7" class="empty">还没有源</td></tr></tbody>
         </table></div>
       </div>
@@ -333,7 +332,7 @@ label.check{display:inline-flex;align-items:center;gap:8px;font-size:13px;color:
       <div class="card">
         <div class="card-head"><span class="card-title">节点列表</span><span class="meta" id="node-meta"></span></div>
         <div class="table-wrap"><table>
-          <thead><tr><th>名称</th><th>协议</th><th>服务器</th><th>端口</th><th>传输</th><th>来源</th><th class="r">启用</th><th class="sp-col"></th></tr></thead>
+          <thead><tr><th>名称</th><th>协议</th><th>服务器</th><th>端口</th><th>传输</th><th>来源</th><th class="r">启用</th></tr></thead>
           <tbody id="node-body"><tr><td colspan="7" class="empty">加载中…</td></tr></tbody>
         </table></div>
       </div>
@@ -645,7 +644,7 @@ async function loadSources() {
     return '<tr><td class="mono" title="' + esc(url) + '">' + esc(host) + '</td><td class="mono">' + esc(traffic) +
       '</td><td class="mono">' + esc(expire) + '</td><td class="mono">' + esc(String(st2.nodes ?? '—')) +
       '</td><td class="mono">' + esc(when) + '</td><td>' + badge +
-      '</td><td class="r"><button class="btn link danger" data-del-src="' + i + '">删除</button></td><td class="sp-col"></td></tr>';
+      '</td><td class="r"><button class="btn link danger" data-del-src="' + i + '">删除</button></td></tr>';
   }).join('');
   tbody.querySelectorAll('[data-del-src]').forEach((b) => b.addEventListener('click', async () => {
     const idx = Number(b.dataset.delSrc);
@@ -847,14 +846,14 @@ async function loadConfigs() {
   const countEl = document.getElementById('config-count');
   if (countEl) countEl.textContent = state.configs.length + ' 个';
   if (!state.configs.length) { list.innerHTML = '<div class="empty">还没有模板，点右上角「新建」</div>'; return; }
-  list.innerHTML = '<table><thead><tr><th>名称</th><th>内核</th><th>版本</th><th>更新</th><th class="r">使用</th><th class="r"></th><th class="sp-col"></th></tr></thead><tbody>' +
+  list.innerHTML = '<table><thead><tr><th>名称</th><th>内核</th><th>版本</th><th>更新</th><th class="r">使用</th><th class="r"></th></tr></thead><tbody>' +
     state.configs.map((c) =>
       '<tr><td class="n">' + esc(c.name) +
       (c.id === state.settings.singboxConfigId || c.id === state.settings.mihomoConfigId ? '<span class="tag">使用中</span>' : '') +
       '</td><td>' + esc(c.core) + '</td><td>' + esc(c.version || '-') + '</td>' +
       '<td class="mono">' + (c.updatedAt ? new Date(c.updatedAt).toLocaleString('zh-CN', { hour12: false }) : '-') + '</td>' +
       useCell(c) +
-      '<td class="r"><button class="btn link" data-edit="' + esc(c.id) + '">编辑</button> <button class="btn link danger" data-del="' + esc(c.id) + '" data-name="' + esc(c.name) + '">删除</button></td><td class="sp-col"></td></tr>'
+      '<td class="r"><button class="btn link" data-edit="' + esc(c.id) + '">编辑</button> <button class="btn link danger" data-del="' + esc(c.id) + '" data-name="' + esc(c.name) + '">删除</button></td></tr>'
     ).join('') + '</tbody></table>';
   list.querySelectorAll('[data-bind]').forEach((el) => el.addEventListener('change', async () => {
     const ok = await bindConfig(el.dataset.bind, el.dataset.core, el.checked);
