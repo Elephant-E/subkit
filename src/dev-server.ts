@@ -4,10 +4,7 @@ import { FileKV } from './store/file-kv.ts';
 
 const port = Number(process.env.PORT ?? 8787);
 const kv = new FileKV(process.env.DATA_DIR ?? './.data');
-const adminToken = process.env.ADMIN_TOKEN;
-if (!adminToken) {
-  console.log(`管理页: http://127.0.0.1:${port}/admin （首次访问时设置口令）`);
-}
+console.log(`管理页: http://127.0.0.1:${port}/${process.env.ADMIN_PATH ?? 'admin'}`);
 
 const server = createServer(async (req, res) => {
   const url = new URL(req.url ?? '/', `http://${req.headers.host ?? 'localhost'}`);
@@ -43,7 +40,6 @@ const server = createServer(async (req, res) => {
       FETCH_PROXY: process.env.FETCH_PROXY,
       SUB_UPDATE_INTERVAL: process.env.SUB_UPDATE_INTERVAL,
       SUB_NAME: process.env.SUB_NAME,
-      ADMIN_TOKEN: adminToken,
       TRUST_PROXY: process.env.TRUST_PROXY,
     ADMIN_PATH: process.env.ADMIN_PATH,
       ADMIN_PATH: process.env.ADMIN_PATH,

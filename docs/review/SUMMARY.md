@@ -313,3 +313,12 @@
 - 回归 72/72；本地实测 `/admin` 404、无 env 时 `/panel` 404、配 env 后 `/panel` 401→token→200
 - `/api/*` 改为 fail-closed：未配置 `ADMIN_TOKEN` 时一律 401（之前是放开的）
 - 实测无 env：`/admin` 404、`/panel` 404、`/api/settings` 401、`/api/configs` 401
+
+### 最终形态：只要路径，不要口令
+
+- 删除 `src/server/auth.ts`（cookie 解析、口令哈希、登录页全部移除）与 `ADMIN_TOKEN`
+- 管理页入口 = `/${ADMIN_PATH}`；未配置则 404
+- 打开管理页会下发 `subkit_panel=<路径>` cookie（HttpOnly），`/api/*` 只认这个 cookie
+  - 因此只知道 `/api/settings` 打不到，必须先访问管理页
+- 实测：`/admin` 404、`/panel` 200、`/api/settings` 无 cookie 401 / 带 cookie 200、`/` 404
+- 测试 70/70、对拍 20/20

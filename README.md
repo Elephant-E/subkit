@@ -2,11 +2,16 @@
 
 多协议、多内核的订阅与配置管理台。
 
-管理页不提供网页初始化：**只能由部署方通过环境变量指定**管理路径与口令。
+管理页**只由环境变量 `ADMIN_PATH` 决定路径，不再需要口令**：
+
+```
+ADMIN_PATH = panel     # 入口 [域名]/panel
+```
+
+没配 `ADMIN_PATH` 时管理页不存在（404）。打开该路径会下发一个 `subkit_panel` cookie，`/api/*` 只认这个 cookie——所以光知道 `/api/settings` 打不开，必须先访问过管理页。
 
 ```
 ADMIN_PATH  = panel          # 管理页路径：[域名]/panel
-ADMIN_TOKEN = <你的口令>      # 管理页 / API 的访问口令（secret）
 ```
 
 两者都没配时，管理页与 `/api/*` 不存在（404），任何人都无法打开或修改。
@@ -86,8 +91,7 @@ ADMIN_TOKEN=你的密码 docker compose up -d --build   # http://127.0.0.1:8787�
 
 | 变量 | 作用 |
 |---|---|
-| `ADMIN_TOKEN` | 管理页与 `/api/*` 的口令（secret，只能后台设置） |
-| `ADMIN_PATH` | 管理页路径，例如设为 `panel` 则入口是 `/panel` |
+| `ADMIN_PATH` | 管理页路径（等同于密码），未设则管理页 404 |
 | `SUB_NAME` / `SUB_UPDATE_INTERVAL` | 订阅文件名与更新间隔 |
 | `FETCH_PROXY` | 拉取订阅的转发前缀 |
 | `TG_TOKEN` / `TG_ID` | Telegram 通知 |

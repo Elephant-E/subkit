@@ -44,7 +44,6 @@ export default async function handler(req: any, res: any): Promise<void> {
 
   const response = await handleRequest(request, {
     KV: store(),
-    ADMIN_TOKEN: process.env.ADMIN_TOKEN,
     FETCH_PROXY: process.env.FETCH_PROXY,
     SUB_UPDATE_INTERVAL: process.env.SUB_UPDATE_INTERVAL,
     SUB_NAME: process.env.SUB_NAME,

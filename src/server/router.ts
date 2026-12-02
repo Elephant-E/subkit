@@ -11,12 +11,11 @@ import {
 } from '../store/configs.ts';
 import { renderUi } from './ui.ts';
 import { getSettings, putSettings, getSources, putSources } from '../store/settings.ts';
-import { ADMIN_COOKIE, adminOk, adminTokenOf, authEnabled, loginPage } from './auth.ts';
 import { assertPublicTarget, b64, buildInputFor, collectNodes, maskPage, serveSubscription } from './subscribe.ts';
 import { build } from '../pipeline.ts';
 import { json, methodNotAllowed, textError } from './http.ts';
 
-export type Env = { KV: KV; ASSETS?: unknown; FETCH_PROXY?: string; SUB_UPDATE_INTERVAL?: string; SUB_NAME?: string; ADMIN_TOKEN?: string; TG_TOKEN?: string; TG_ID?: string; TRUST_PROXY?: string; ADMIN_PATH?: string };
+export type Env = { KV: KV; ASSETS?: unknown; FETCH_PROXY?: string; SUB_UPDATE_INTERVAL?: string; SUB_NAME?: string; TG_TOKEN?: string; TG_ID?: string; TRUST_PROXY?: string; ADMIN_PATH?: string };
 
 function splitSources(raw: string): string[] {
   return raw.split(/[\n\r]+/).map((s) => s.trim()).filter(Boolean);
@@ -193,27 +192,10 @@ async function route(request: Request, env: Env): Promise<Response> {
   let path = url.pathname;
 
   const adminSeg = String(env.ADMIN_PATH ?? '').trim().replace(/[^A-Za-z0-9_-]/g, '');
-  const hasAdminToken = Boolean((env.ADMIN_TOKEN ?? '').trim());
 
-  if (adminSeg && hasAdminToken && (path === `/${adminSeg}` || path === `/${adminSeg}/`)) {
+  if (adminSeg && (path === `/${adminSeg}` || path === `/${adminSeg}/`)) {
     if (request.method !== 'GET' && request.method !== 'HEAD') {
       return methodNotAllowed('GET, HEAD');
-    }
-    const settingsForAdmin = await getSettings(env.KV);
-    if (!(await adminOk(request, env, url, settingsForAdmin, true))) return loginPage(`/${adminSeg}`);
-
-    const expected = await adminTokenOf(env, settingsForAdmin);
-    if (url.searchParams.get('token')) {
-      const clean = new URL(url.toString());
-      clean.searchParams.delete('token');
-      return new Response(null, {
-        status: 302,
-        headers: {
-          location: clean.pathname + (clean.search || ''),
-          'set-cookie': `${ADMIN_COOKIE}=${encodeURIComponent(expected)}; Path=/; HttpOnly; SameSite=Lax; Max-Age=604800${url.protocol === 'https:' ? '; Secure' : ''}`,
-          'cache-control': 'no-store',
-        },
-      });
     }
     const headers: Record<string, string> = {
       'content-type': 'text/html; charset=utf-8',
@@ -226,16 +208,24 @@ async function route(request: Request, env: Env): Promise<Response> {
     headers['content-security-policy'] =
       `default-src 'none'; script-src 'nonce-${nonce}'; style-src 'nonce-${nonce}'; ` +
       "connect-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'self'; frame-ancestors 'none'";
+    headers['set-cookie'] = `subkit_panel=${encodeURIComponent(adminSeg)}; Path=/; HttpOnly; SameSite=Lax; Max-Age=604800${url.protocol === 'https:' ? '; Secure' : ''}`;
     return new Response(renderUi(nonce), { headers });
   }
 
-  if (path === '/api/health') return json({ ok: true });  if (path === '/api/health') return json({ ok: true });
+  if (path === '/api/health') return json({ ok: true });
 
-  if (path.startsWith('/api/')) {
-    const st = await getSettings(env.KV);
-    if (!authEnabled(env, st) || !(await adminOk(request, env, url, st))) {
-      return json({ ok: false, message: 'unauthorized' }, 401);
-    }
+  if (path.startsWith('/api/') && adminSeg) {
+    const cookie = request.headers.get('cookie') ?? '';
+    const ok = cookie.split(';').some((part) => {
+      const [k, ...rest] = part.trim().split('=');
+      if (k !== 'subkit_panel') return false;
+      try {
+        return decodeURIComponent(rest.join('=')) === adminSeg;
+      } catch {
+        return false;
+      }
+    });
+    if (!ok) return json({ ok: false, message: 'unauthorized' }, 401);
   }
 
   if (path === '/api/configs' || path.startsWith('/api/configs/')) {
