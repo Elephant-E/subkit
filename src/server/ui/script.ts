@@ -206,15 +206,7 @@ async function loadOverview() {
   const clients = nodes.clients || {};
   const total = nodes.enabled || 1;
   const bound = status.bound || {};
-  const matrix = [
-    ['sing-box', clients.singbox || 0, 'singbox'],
-    ['Mihomo', clients.mihomo || 0, 'mihomo'],
-    ['Surge', clients.surge || 0, 'surge'],
-    ['Loon', clients.loon || 0, 'loon'],
-    ['Quantumult X', clients.quanx || 0, 'quanx'],
-    ['Surfboard', clients.surfboard || 0, 'surfboard'],
-    ['Quantumult', clients.quantumult || 0, 'quantumult'],
-  ];
+  const matrix = CLIENTS.map((meta) => [meta.label, clients[meta.kind] || 0, meta.kind]);
   document.getElementById('client-total').textContent = '共 ' + (nodes.enabled || 0) + ' 个启用节点';
   if ((nodes.enabled || 0) === 0) {
     document.getElementById('client-matrix').innerHTML = '<div class="empty">还没有节点，先去「源」页添加订阅</div>';
@@ -478,18 +470,33 @@ async function loadConfigs() {
   if (countEl) countEl.textContent = state.configs.length + ' 个';
   if (!state.configs.length) { list.innerHTML = '<div class="empty">还没有模板，点右上角「新建」</div>'; return; }
   const hasSingbox = state.configs.some((c) => c.core === 'singbox');
-  const head = '<table><thead><tr><th>名称</th><th>类型</th>' + (hasSingbox ? '<th>版本</th>' : '') +
-    '<th>更新</th><th class="r">使用</th><th class="r"></th></tr></thead><tbody>';
-  list.innerHTML = head +
-    state.configs.map((c) =>
-      '<tr><td class="n">' + esc(c.name) +
-      (isBound(c) ? '<span class="tag">使用中</span>' : '') +
-      '</td><td>' + esc(KIND_LABEL[c.core] || c.core) + '</td>' +
-      (hasSingbox ? '<td>' + esc(c.core === 'singbox' ? (c.version || '-') : '-') + '</td>' : '') +
+  const order = CLIENTS.map((m) => m.kind);
+  const sortKey = (c) => {
+    const i = order.indexOf(c.core);
+    return i < 0 ? order.length : i;
+  };
+  const sorted = state.configs.slice().sort((a, b) => sortKey(a) - sortKey(b) || a.name.localeCompare(b.name));
+
+  const head = '<tr><th>名称</th>' + (hasSingbox ? '<th class="col-version">版本</th>' : '') +
+    '<th>更新</th><th class="col-use">使用</th><th class="col-act"></th></tr>';
+  const rows = [];
+  let lastKind = null;
+  for (const c of sorted) {
+    if (c.core !== lastKind) {
+      lastKind = c.core;
+      const bound = (state.settings.bindings || {})[c.core] ? '<span class="tag">使用中</span>' : '';
+      rows.push('<tr class="tpl-section"><td colspan="' + (hasSingbox ? 5 : 4) + '">' +
+        '<span class="tpl-section-name">' + esc(KIND_LABEL[c.core] || c.core) + '</span>' +
+        '<span class="tpl-section-count">' + state.configs.filter((x) => x.core === c.core).length + ' 个</span>' + bound + '</td></tr>');
+    }
+    rows.push('<tr><td class="n">' + esc(c.name) + '</td>' +
+      (hasSingbox ? '<td class="mono col-version">' + esc(c.core === 'singbox' ? (c.version || '-') : '') + '</td>' : '') +
       '<td class="mono">' + (c.updatedAt ? new Date(c.updatedAt).toLocaleString('zh-CN', { hour12: false }) : '-') + '</td>' +
       useCell(c) +
-      '<td class="r"><button class="btn link" data-edit="' + esc(c.id) + '">编辑</button> <button class="btn link danger" data-del="' + esc(c.id) + '" data-name="' + esc(c.name) + '">删除</button></td></tr>'
-    ).join('') + '</tbody></table>';
+      '<td class="r col-act"><button class="btn link" data-edit="' + esc(c.id) + '">编辑</button> ' +
+      '<button class="btn link danger" data-del="' + esc(c.id) + '" data-name="' + esc(c.name) + '">删除</button></td></tr>');
+  }
+  list.innerHTML = '<table class="tpl-table"><thead>' + head + '</thead><tbody>' + rows.join('') + '</tbody></table>';
   list.querySelectorAll('[data-bind]').forEach((el) => el.addEventListener('change', async () => {
     const ok = await bindConfig(el.dataset.bind, el.dataset.core, el.checked);
     if (!ok) { el.checked = !el.checked; return; }
@@ -501,6 +508,7 @@ async function loadConfigs() {
     const id = b.dataset.del;
     const boundKind = Object.entries(state.settings.bindings || {}).find(([, v]) => v === id)?.[0] || '';
     const bound = boundKind !== '';
+    const label = b.dataset.name || '该模板';
     const ask = bound ? '「' + label + '」正在使用中，删除后订阅会失效，继续？' : '删除「' + label + '」？';
     if (!confirm(ask)) return;
     const ok = await api('/api/configs/' + id, { method: 'DELETE' });

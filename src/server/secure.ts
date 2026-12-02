@@ -14,8 +14,8 @@ export async function sha256Hex(text: string): Promise<string> {
   return Array.from(new Uint8Array(digest)).map((b) => b.toString(16).padStart(2, '0')).join('');
 }
 
-export async function panelCookieValue(adminPath: string): Promise<string> {
-  return (await sha256Hex(`${adminPath}:subkit-panel`)).slice(0, 32);
+export async function panelCookieValue(adminPath: string, salt = ''): Promise<string> {
+  return (await sha256Hex(`${salt}:${adminPath}:subkit-panel`)).slice(0, 32);
 }
 
 export function timingSafeEqual(a: string, b: string): boolean {

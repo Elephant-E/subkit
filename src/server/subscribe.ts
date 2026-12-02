@@ -11,7 +11,6 @@ import { KIND_LABEL } from '../shared/clients.ts';
 export { assertPublicTarget, isPrivateHost };
 import { ConfigNotFoundError, getConfig, type ConfigEntry, type ConfigKind } from '../store/configs.ts';
 import type { Settings } from '../store/settings.ts';
-import { DEFAULT_SINGBOX, DEFAULT_MIHOMO } from '../render/defaults.ts';
 import { clientBlocks, renderClientTemplate, toSurge, toQuanX, toLoon, toSurfboard, toQuantumult } from '../render/clients.ts';
 import { applyNaming } from '../render/naming.ts';
 import { toUris } from '../render/to-uri.ts';
@@ -318,25 +317,15 @@ export async function pickConfigByCore(
   return config.core === core ? config : null;
 }
 
-export function buildInputFor(config: ConfigEntry | null, kind: ConfigKind, nodes: ProxyNode[], version?: string) {
+/** 只接受已绑定的模板：没有模板就不会走到这里（上层 409）。 */
+export function buildInputFor(config: ConfigEntry, kind: ConfigKind, nodes: ProxyNode[], version?: string) {
   const core: 'singbox' | 'mihomo' = kind === 'mihomo' ? 'mihomo' : 'singbox';
-  const tpl = config ? config.content : null;
   return {
     core,
-    version: config?.version || version || '1.15',
+    version: config.version || version || '1.15',
     nodes,
-    singboxTemplate:
-      core === 'singbox'
-        ? tpl
-          ? (JSON.parse(tpl) as Record<string, unknown>)
-          : DEFAULT_SINGBOX
-        : undefined,
-    mihomoTemplate:
-      core === 'mihomo'
-        ? tpl
-          ? (parseYaml(tpl) as never)
-          : (DEFAULT_MIHOMO as never)
-        : undefined,
+    singboxTemplate: core === 'singbox' ? (JSON.parse(config.content) as Record<string, unknown>) : undefined,
+    mihomoTemplate: core === 'mihomo' ? (parseYaml(config.content) as never) : undefined,
   };
 }
 
@@ -404,7 +393,13 @@ export async function serveSubscription(
       return textError(409, `未绑定 ${LABEL[target] ?? target} 模板：请到「模板」页新建该类型的模板并开启绑定`);
     }
     const blocks = clientBlocks(target, named, group);
-    const text = renderClientTemplate(tplConfig.content, blocks);
+    let text: string;
+    try {
+      text = renderClientTemplate(tplConfig.content, blocks);
+    } catch (err) {
+      if ((err as { code?: string }).code === 'TOO_LARGE') return textError(413, (err as Error).message);
+      throw err;
+    }
     const ok = blocks.count;
     headers['x-subkit-nodes'] = String(ok);
     headers['x-subkit-skipped'] = String(named.length - ok);

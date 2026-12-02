@@ -10,6 +10,7 @@ export type Env = {
   TG_ID?: string;
   TRUST_PROXY?: string;
   ADMIN_PATH?: string;
+  PANEL_SALT?: string;
   ALLOW_PRIVATE_SOURCES?: string;
   RATE_LIMIT_SUB?: string;
   RATE_LIMIT_ADMIN?: string;

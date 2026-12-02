@@ -728,3 +728,12 @@
 - README 按现状重写
 
 门禁：111/111 测试、tsc 0、parity 20/20；本地冒烟 9 个链接全 200，sing-box / mihomo 真内核校验通过
+
+### 第 1 轮复核修复（r17-code 的 4 条 P1 + 边界）
+
+- **P1** 自托管默认关闭 SSRF 网关 → `dev-server` 不再把 `ALLOW_PRIVATE_SOURCES` 默认设为 1
+- **P1** 文本客户端 `headers.Host` / `alpn` / `obfs-host` 未过清洗 → 全部套 `n()`；实测 `host=evil%0A[Rule]%0AFINAL,DIRECT` 输出被压成一行，不再生成新规则行
+- **P1** 面板 cookie 无盐可被仓库读者推算 → 新增 `PANEL_SALT`（secret），cookie = sha256(salt:path:subkit-panel)[:32]
+- **P1** 仪表盘客户端矩阵硬编码第二份名称表 → 改用注入的 `CLIENTS`
+- **P2** `DELETE /api/configs` 服务端同步解绑（不再留「模板不存在」404）；`buildInputFor` 只接受已绑定模板（删掉 `DEFAULT_*` 死兜底）；4MB 上限改按 UTF-8 字节并返回 413；`docker-compose.yml` 去掉 `ADMIN_TOKEN`、改必填 `ADMIN_PATH`
+- 模板列表改为**单表按类型分组**：类型名作分组行（大写小字），列宽统一（名称/版本/更新/使用/操作），sing-box 有版本列

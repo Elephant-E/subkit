@@ -12,6 +12,7 @@ import {
   type ConfigEntry,
 } from '../../store/configs.ts';
 import { json, methodNotAllowed } from '../http.ts';
+import { getSettings, putSettings } from '../../store/settings.ts';
 import type { Env } from '../env.ts';
 
 export async function handleConfigs(request: Request, env: Env, id?: string): Promise<Response> {
@@ -23,7 +24,13 @@ export async function handleConfigs(request: Request, env: Env, id?: string): Pr
   if (request.method === 'DELETE' && id) {
     if (!(await getConfig(env.KV, id))) return json({ ok: false, message: '不存在' }, 404);
     await deleteConfig(env.KV, id);
-    return json({ ok: true });
+    // 同步解绑，避免订阅变成「模板不存在」的 404
+    const settings = await getSettings(env.KV);
+    const bound = Object.entries(settings.bindings ?? {}).filter(([, v]) => v === id).map(([k]) => k);
+    if (bound.length > 0) {
+      await putSettings(env.KV, { bindings: Object.fromEntries(bound.map((k) => [k, ''])) });
+    }
+    return json({ ok: true, unbound: bound });
   }
   if ((request.method === 'POST' && !id) || (request.method === 'PUT' && id)) {
     const body = await request.json().catch(() => null) as Partial<ConfigEntry> | null;

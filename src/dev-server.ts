@@ -43,7 +43,8 @@ const server = createServer(async (req, res) => {
       SUB_NAME: process.env.SUB_NAME,
       TRUST_PROXY: process.env.TRUST_PROXY,
       ADMIN_PATH: process.env.ADMIN_PATH,
-      ALLOW_PRIVATE_SOURCES: process.env.ALLOW_PRIVATE_SOURCES ?? '1',
+      PANEL_SALT: process.env.PANEL_SALT,
+      ALLOW_PRIVATE_SOURCES: process.env.ALLOW_PRIVATE_SOURCES,
     });
     res.writeHead(response.status, Object.fromEntries(response.headers.entries()));
     const buf = Buffer.from(await response.arrayBuffer());

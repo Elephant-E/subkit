@@ -29,7 +29,7 @@ function surgeProxy(node: ProxyNode): string | null {
       if (node.plugin === 'obfs-local') {
         const opts = String(node.plugin_opts ?? '');
         const mode = /obfs=([^;]+)/.exec(opts)?.[1];
-        const host = /obfs-host=([^;]+)/.exec(opts)?.[1];
+        const host = n(/obfs-host=([^;]+)/.exec(opts)?.[1]);
         if (mode) line += `, obfs=${mode}`;
         if (host) line += `, obfs-host=${host}`;
       }
@@ -39,7 +39,7 @@ function surgeProxy(node: ProxyNode): string | null {
       const parts = [`${tag} = vmess, ${server}, ${port}, username=${n(node.uuid)}`];
       if (t?.type === 'ws') {
         parts.push('ws=true', `ws-path=${n(t.path) || '/'}`);
-        const host = g(t as AnyObj, 'headers')?.Host;
+        const host = n(g(t as AnyObj, 'headers')?.Host);
         if (host) parts.push(`ws-headers=Host:${host}`);
       }
       if (s?.enabled) {
@@ -55,7 +55,7 @@ function surgeProxy(node: ProxyNode): string | null {
       if (s?.insecure) parts.push('skip-cert-verify=true');
       if (t?.type === 'ws') {
         parts.push('ws=true', `ws-path=${n(t.path) || '/'}`);
-        const host = g(t as AnyObj, 'headers')?.Host;
+        const host = n(g(t as AnyObj, 'headers')?.Host);
         if (host) parts.push(`ws-headers=Host:${host}`);
       }
       return parts.join(', ');
@@ -92,7 +92,7 @@ function surgeProxy(node: ProxyNode): string | null {
       if (node.flow) parts.push(`flow=${n(node.flow)}`);
       if (t?.type === 'ws') {
         parts.push('ws=true', `ws-path=${n(t.path) || '/'}`);
-        const host = g(t as AnyObj, 'headers')?.Host;
+        const host = n(g(t as AnyObj, 'headers')?.Host);
         if (host) parts.push(`ws-headers=Host:${host}`);
       }
       if (t?.type === 'grpc') {
@@ -105,7 +105,7 @@ function surgeProxy(node: ProxyNode): string | null {
     }
     case 'tuic': {
       const parts = [`${tag} = tuic-v5, ${server}, ${port}, uuid=${n(node.uuid)}, password=${n(node.password)}`];
-      const alpn = s?.alpn ?? (node as AnyObj).alpn;
+      const alpn = n(s?.alpn ?? (node as AnyObj).alpn);
       if (alpn) parts.push(`alpn=${[].concat(alpn as never).join(',')}`);
       if (s?.server_name) parts.push(`sni=${n(s.server_name)}`);
       if (s?.insecure) parts.push('skip-cert-verify=true');
@@ -138,8 +138,8 @@ function quanxProxy(node: ProxyNode): string | null {
       const parts = [`vmess=${host}`, `method=${method}`, `password=${n(node.uuid)}`, 'udp-relay=true'];
       if (t?.type === 'ws') {
         parts.push(s?.enabled ? 'obfs=wss' : 'obfs=ws', `obfs-uri=${n(t.path) || '/'}`);
-        const h = g(t as AnyObj, 'headers')?.Host;
-        if (h) parts.push(`obfs-host=${h}`);
+        const h = n(g(t as AnyObj, 'headers')?.Host);
+        if (h) parts.push(`obfs-host=${n(h)}`);
       } else if (s?.enabled) {
         parts.push('obfs=over-tls', `obfs-host=${n(s.server_name)}`);
       }
@@ -164,8 +164,8 @@ function quanxProxy(node: ProxyNode): string | null {
       const parts = [`vless=${host}`, 'method=none', `password=${n(node.uuid)}`];
       if (t?.type === 'ws') {
         parts.push(`obfs=${s?.enabled ? 'wss' : 'ws'}`, `obfs-uri=${n(t.path) || '/'}`);
-        const h = g(t as AnyObj, 'headers')?.Host;
-        if (h) parts.push(`obfs-host=${h}`);
+        const h = n(g(t as AnyObj, 'headers')?.Host);
+        if (h) parts.push(`obfs-host=${n(h)}`);
       } else if (s?.enabled) {
         parts.push('obfs=over-tls', `obfs-host=${n(s.server_name)}`);
       }
@@ -199,7 +199,7 @@ function loonProxy(node: ProxyNode): string | null {
       if (node.plugin === 'obfs-local') {
         const opts = String(node.plugin_opts ?? '');
         const mode = /obfs=([^;]+)/.exec(opts)?.[1];
-        const host = /obfs-host=([^;]+)/.exec(opts)?.[1];
+        const host = n(/obfs-host=([^;]+)/.exec(opts)?.[1]);
         if (mode) parts.push(`obfs-name=${mode}`);
         if (host) parts.push(`obfs-host=${host}`);
       }
@@ -209,8 +209,8 @@ function loonProxy(node: ProxyNode): string | null {
       const parts = [`${tag} = vmess,${server},${port},aes-128-gcm,"${n(node.uuid)}"`];
       if (t?.type === 'ws') {
         parts.push('transport=ws', `path=${n(t.path) || '/'}`);
-        const h = g(t as AnyObj, 'headers')?.Host;
-        if (h) parts.push(`host=${h}`);
+        const h = n(g(t as AnyObj, 'headers')?.Host);
+        if (h) parts.push(`host=${n(h)}`);
       }
       if (t?.type !== 'ws' && t?.type !== 'grpc') parts.push('transport=tcp');
       parts.push('alterId=0');
@@ -224,8 +224,8 @@ function loonProxy(node: ProxyNode): string | null {
       const parts = [`${tag} = VLESS,${server},${port},"${n(node.uuid)}"`];
       if (t?.type === 'ws') {
         parts.push('transport=ws', `path=${n(t.path) || '/'}`);
-        const h = g(t as AnyObj, 'headers')?.Host;
-        if (h) parts.push(`host=${h}`);
+        const h = n(g(t as AnyObj, 'headers')?.Host);
+        if (h) parts.push(`host=${n(h)}`);
       } else {
         parts.push('transport=tcp');
       }
@@ -264,8 +264,8 @@ function loonProxy(node: ProxyNode): string | null {
       if (s?.server_name) parts.push(`sni=${n(s.server_name)}`);
       if (t?.type === 'ws') {
         parts.push('transport=ws', `path=${n(t.path) || '/'}`);
-        const h = g(t as AnyObj, 'headers')?.Host;
-        if (h) parts.push(`host=${h}`);
+        const h = n(g(t as AnyObj, 'headers')?.Host);
+        if (h) parts.push(`host=${n(h)}`);
       }
       return parts.join(',');
     }
@@ -318,8 +318,8 @@ function quantumultProxy(node: ProxyNode): string | null {
       if (s?.enabled) parts.push(`over-tls=true, tls-host=${n(s.server_name)}`);
       if (t?.type === 'ws') {
         parts.push('obfs=ws', `obfs-path=${n(t.path) || '/'}`);
-        const h = g(t as AnyObj, 'headers')?.Host;
-        if (h) parts.push(`obfs-header=Host:${h}`);
+        const h = n(g(t as AnyObj, 'headers')?.Host);
+        if (h) parts.push(`obfs-header=Host:${n(h)}`);
       }
       return parts.join(', ');
     }
@@ -427,7 +427,7 @@ export function clientBlocks(format: Format, nodes: ProxyNode[], group: string):
 
 /** 用占位符渲染客户端模板：{nodes} {names} {group} {rules} {wg} */
 const TOKEN_RE = /\{(nodes|names|group|rules|wg)\}/g;
-export const MAX_RENDERED_BYTES = 4 * 1024 * 1024;
+export const MAX_RENDERED_BYTES = 4 * 1024 * 1024; // 4MB（按 UTF-8 字节计）
 
 /** 单次扫描替换占位符：用函数替换，节点内容不会被当作替换串解释，也不会二次展开。 */
 export function renderClientTemplate(template: string, blocks: ClientBlocks): string {
@@ -439,8 +439,11 @@ export function renderClientTemplate(template: string, blocks: ClientBlocks): st
     wg: blocks.wg,
   };
   const out = template.replace(TOKEN_RE, (_m, key: string) => map[key] ?? '');
-  if (out.length > MAX_RENDERED_BYTES) {
-    throw new Error('模板渲染结果超过 4MB，请精简模板或减少节点');
+  const bytes = new TextEncoder().encode(out).length;
+  if (bytes > MAX_RENDERED_BYTES) {
+    const err = new Error('模板渲染结果超过 4MB，请精简模板或减少节点');
+    (err as Error & { code?: string }).code = 'TOO_LARGE';
+    throw err;
   }
   return out;
 }
