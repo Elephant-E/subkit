@@ -125,3 +125,20 @@ test('订阅缓存：重复请求不再回源，源挂掉时用旧缓存', async
     globalThis.fetch = original;
   }
 });
+
+test('一键轮换订阅密钥：旧链接立即失效', async () => {
+  const before = (await (await handleRequest(req('/api/settings'), env)).json()).item;
+  assert.ok(before.token);
+  const rotated = await (await handleRequest(req('/api/token', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ kind: 'main' }) }), env)).json();
+  assert.equal(rotated.ok, true);
+  assert.notEqual(rotated.token, before.token);
+  assert.equal(rotated.item.token, rotated.token);
+
+  await handleRequest(req('/api/sources', { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ sources: ['ss://YWVzLTI1Ni1nY206cGFzczE@1.2.3.4:8388#A'] }) }), env);
+  assert.equal((await handleRequest(new Request(`http://localhost/${before.token}?sb`), env)).status, 404);
+  assert.equal((await handleRequest(new Request(`http://localhost/${rotated.token}?sb`), env)).status, 200);
+
+  const guest = await (await handleRequest(req('/api/token', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ kind: 'guest' }) }), env)).json();
+  assert.ok(guest.item.guestToken && guest.item.guestToken !== before.guestToken);
+  assert.equal((await handleRequest(req('/api/token', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ kind: 'nope' }) }), env)).status, 400);
+});

@@ -257,8 +257,12 @@ td.r{text-align:right;white-space:nowrap}
         <div class="card-head"><span class="card-title">访问</span></div>
         <div class="form">
           <div class="grid2">
-            <label class="field"><span>主密码（可编辑节点）</span><input type="text" id="set-token"/></label>
-            <label class="field"><span>访客密码（只读订阅）</span><input type="text" id="set-guest"/></label>
+            <label class="field"><span>主密码（可编辑节点）</span>
+              <div class="bar"><input type="text" id="set-token"/><button class="btn" data-rotate="main">轮换</button></div>
+            </label>
+            <label class="field"><span>访客密码（只读订阅）</span>
+              <div class="bar"><input type="text" id="set-guest"/><button class="btn" data-rotate="guest">轮换</button></div>
+            </label>
           </div>
           <label class="field"><span>分组名</span><input type="text" id="set-group" placeholder="PROXY"/></label>
         </div>
@@ -480,6 +484,19 @@ async function loadSettings() {
   $('set-fetch-proxy').value = s.fetchProxy || '';
   $('set-update-interval').value = s.updateInterval || 6;
 }
+
+document.querySelectorAll('[data-rotate]').forEach((btn) => btn.addEventListener('click', async () => {
+  const kind = btn.dataset.rotate;
+  const label = kind === 'guest' ? '访客密码' : '主密码';
+  if (!confirm('轮换' + label + '后旧链接立即失效，继续？')) return;
+  const data = await api('/api/token', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ kind }) });
+  if (!data) return;
+  state.settings = data.item;
+  $('set-token').value = data.item.token || '';
+  $('set-guest').value = data.item.guestToken || '';
+  renderLinks();
+  toast(label + '已轮换');
+}));
 
 $('save-settings').addEventListener('click', async () => {
   const num = (v) => { const n = Number(String(v).trim()); return Number.isFinite(n) && n > 0 ? n : 0; };

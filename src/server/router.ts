@@ -1,4 +1,4 @@
-import type { KV } from '../store/kv.ts';
+import { newId, type KV } from '../store/kv.ts';
 import { renderUi } from './ui.ts';
 import type { Env } from './env.ts';
 import { handleBuild } from './routes/build.ts';
@@ -146,6 +146,17 @@ async function route(request: Request, env: Env): Promise<Response> {
   if (path === '/api/build') {
     if (request.method !== 'POST') return methodNotAllowed('POST');
     return handleBuild(request, env);
+  }
+
+  if (path === '/api/token') {
+    if (request.method !== 'POST') return methodNotAllowed('POST');
+    const body = (await request.json().catch(() => null)) as { kind?: unknown } | null;
+    const kind = body?.kind === 'guest' ? 'guest' : body?.kind === 'main' ? 'main' : '';
+    if (!kind) return json({ ok: false, message: 'kind 只能是 main 或 guest' }, 400);
+    const current = await getSettings(env.KV);
+    const token = newId(kind === 'guest' ? 10 : 12);
+    const item = await putSettings(env.KV, kind === 'guest' ? { guestToken: token } : { token, enabled: true });
+    return json({ ok: true, kind, token, item });
   }
 
   if (path === '/api/settings') {

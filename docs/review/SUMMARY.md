@@ -458,3 +458,10 @@
 
 - 新增 `settings.updateInterval`（小时，1–168，默认 6），写入 `profile-update-interval` 响应头；`SUB_UPDATE_INTERVAL` 环境变量仍优先
 - 设置页新增「客户端更新间隔（小时）」输入框；实测设为 3 → 响应头 `profile-update-interval: 3`
+
+### 一键轮换订阅密钥
+
+- 新增 `POST /api/token`（`{kind:"main"|"guest"}`），返回新密钥并写回设置；非法 kind → 400
+- 设置页「主密码 / 访客密码」旁各加一个「轮换」按钮，带确认
+- 实测：轮换后旧链接 404、新链接 200；访客密钥独立轮换
+- 测试 105/105
