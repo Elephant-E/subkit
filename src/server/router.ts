@@ -1,17 +1,10 @@
 import type { KV } from '../store/kv.ts';
-import {
-  ConfigNotFoundError,
-  deleteConfig,
-  getConfig,
-  listConfigs,
-  saveConfig,
-  validateConfig,
-  validateYamlConfig,
-  type ConfigEntry,
-} from '../store/configs.ts';
 import { renderUi } from './ui.ts';
+import type { Env } from './env.ts';
+import { handleBuild } from './routes/build.ts';
+import { handleConfigs } from './routes/configs.ts';
 import { getSettings, putSettings, getSources, putSources } from '../store/settings.ts';
-import { assertPublicTarget, b64, buildInputFor, collectNodes, maskPage, serveSubscription } from './subscribe.ts';
+import { assertPublicTarget, maskPage, serveSubscription } from './subscribe.ts';
 import { build } from '../pipeline.ts';
 import { json, methodNotAllowed, textError } from './http.ts';
 import { timingSafeEqual } from './auth.ts';
@@ -19,122 +12,12 @@ import { ADMIN_COOKIE, adminCookie, adminHash, adminOk, sha256Hex } from './auth
 
 export type Env = { KV: KV; ASSETS?: unknown; FETCH_PROXY?: string; SUB_UPDATE_INTERVAL?: string; SUB_NAME?: string; TG_TOKEN?: string; TG_ID?: string; TRUST_PROXY?: string; }
 
-function splitSources(raw: string): string[] {
-  return raw.split(/[\n\r]+/).map((s) => s.trim()).filter(Boolean);
-}
 
 
 const URI_RE = /^[a-z][a-z0-9+.-]*:\/\//i;
 
 
-async function handleConfigs(request: Request, env: Env, id?: string): Promise<Response> {
-  if (request.method === 'GET' && !id) return json({ ok: true, items: await listConfigs(env.KV) });
-  if (request.method === 'GET' && id) {
-    const item = await getConfig(env.KV, id);
-    return item ? json({ ok: true, item }) : json({ ok: false, message: '不存在' }, 404);
-  }
-  if (request.method === 'DELETE' && id) {
-    await deleteConfig(env.KV, id);
-    return json({ ok: true });
-  }
-  if ((request.method === 'POST' && !id) || (request.method === 'PUT' && id)) {
-    const body = await request.json().catch(() => null) as Partial<ConfigEntry> | null;
-    if (!body) return json({ ok: false, message: 'body 必须是 JSON' }, 400);
-    if (!body.name) return json({ ok: false, message: 'name 必填' }, 400);
-    if (typeof body.content !== 'string') return json({ ok: false, message: 'content 必须是字符串' }, 400);
-    if (body.core !== undefined && body.core !== 'singbox' && body.core !== 'mihomo') {
-      return json({ ok: false, message: 'core 只能是 singbox 或 mihomo' }, 400);
-    }
-    const check = body.core === 'mihomo' ? validateYamlConfig(body.content) : validateConfig(body.content);
-    if (!check.ok) return json({ ok: false, message: check.message }, 400);
-    const core = body.core === 'mihomo' ? 'mihomo' : 'singbox';
-    const allowed = ['1.11', '1.12', '1.13', '1.14', '1.15'];
-    const version = core === 'singbox' ? (allowed.includes(String(body.version)) ? String(body.version) : '1.15') : undefined;
-    try {
-      const item = await saveConfig(env.KV, {
-        id,
-        name: body.name,
-        core,
-        version,
-        content: body.content,
-      });
-      return json({ ok: true, item });
-    } catch (err) {
-      if (err instanceof ConfigNotFoundError) return json({ ok: false, message: '配置不存在' }, 404);
-      return json({ ok: false, message: (err as Error).message }, 409);
-    }
-  }
-  return methodNotAllowed('GET, POST, PUT, DELETE');
-}
 
-async function handleBuild(request: Request, env: Env): Promise<Response> {
-  const body = (await request.json().catch(() => null)) as {
-    core?: 'singbox' | 'mihomo';
-    configId?: string;
-    content?: string;
-    sources?: string;
-  } | null;
-  if (!body) return json({ ok: false, message: 'body 必须是 JSON' }, 400);
-  if (body.core !== undefined && body.core !== 'singbox' && body.core !== 'mihomo') {
-    return json({ ok: false, message: 'core 只能是 singbox 或 mihomo' }, 400);
-  }
-  if (body.content !== undefined && typeof body.content !== 'string') {
-    return json({ ok: false, message: 'content 必须是字符串' }, 400);
-  }
-  if (body.sources !== undefined && typeof body.sources !== 'string') {
-    return json({ ok: false, message: 'sources 必须是字符串' }, 400);
-  }
-
-  let config: ConfigEntry | null = null;
-  let effectiveId = body.configId ?? '';
-  if (!effectiveId && !body.content) {
-    const settings = await getSettings(env.KV);
-    effectiveId = (body.core === 'mihomo' ? settings.mihomoConfigId : settings.singboxConfigId) ?? '';
-  }
-  if (effectiveId) {
-    config = await getConfig(env.KV, effectiveId);
-    if (!config) return json({ ok: false, message: '配置不存在' }, 404);
-  } else if (body.content && body.content.trim()) {
-    const check = body.core === 'mihomo' ? validateYamlConfig(body.content) : validateConfig(body.content);
-    if (!check.ok) return json({ ok: false, message: check.message }, 400);
-    config = {
-      id: 'inline',
-      name: 'inline',
-      core: body.core === 'mihomo' ? 'mihomo' : 'singbox',
-      version: '1.15',
-      content: body.content,
-      createdAt: '',
-      updatedAt: '',
-    };
-  }
-
-  const { nodes, failed, detail } = await collectNodes(splitSources(body.sources ?? ''));
-  if (nodes.length === 0) {
-    return json({ ok: false, message: '没有解析到任何节点', failedSources: failed, failedDetail: detail }, 400);
-  }
-
-  const core = config ? config.core : body.core === 'mihomo' ? 'mihomo' : 'singbox';
-  let out;
-  try {
-    out = await build(buildInputFor(config, core, nodes));
-  } catch (err) {
-    return json({ ok: false, message: (err as Error).message, failedSources: failed }, 400);
-  }
-
-  const byType: Record<string, number> = {};
-  for (const n of out.nodes) byType[n.type] = (byType[n.type] ?? 0) + 1;
-
-  return json({
-    ok: true,
-    core: out.core,
-    version: out.version,
-    nodeCount: out.nodes.length,
-    byType,
-    preview: out.nodes.slice(0, 200).map((n) => ({ tag: n.tag, type: n.type, server: n.server })),
-    failedSources: failed,
-    output: core === 'mihomo' ? out.yaml : out.json,
-  });
-}
 
 
 

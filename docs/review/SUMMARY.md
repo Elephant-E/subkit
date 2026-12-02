@@ -330,3 +330,12 @@
 - `ADMIN_TOKEN` 只来自环境变量/secret，网页无初始化入口；未设置时 `/` 404、`/api/*` 401
 - 移除 `ADMIN_PATH`（不再需要单独路径）
 - 实测：`/?token=secret9` 302 → `/` 200 → `/api/settings` 200；`/189hay8ivhj8?clash` 200 yaml、`?sb` 200 json，mihomo/sing-box 校验通过
+
+## 第 12 批：彻底去兼容 + 再拆分
+
+- 删除 sing-box 渲染里「顶层 server/server_port → peers」的 legacy 分支（Clash 形态已由 `from-mihomo` 统一转成 peers）
+- 删除 settings 里 `adminPath` 的历史归一逻辑（字段已移除）
+- 目录再拆：`src/server/env.ts`（Env 类型）、`src/server/routes/configs.ts`、`src/server/routes/build.ts`
+  - `router.ts` 371 → 254 行，仅剩分发、根路径鉴权、订阅入口、mask、限流
+- 清理 7 处未使用 import
+- 回归：70/70、对拍 20/20、sing-box 1.14 check 通过、mihomo -t 通过

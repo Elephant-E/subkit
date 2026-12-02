@@ -1,0 +1,52 @@
+import {
+  ConfigNotFoundError,
+  deleteConfig,
+  getConfig,
+  listConfigs,
+  saveConfig,
+  validateConfig,
+  validateYamlConfig,
+  type ConfigEntry,
+} from '../../store/configs.ts';
+import { json, methodNotAllowed } from '../http.ts';
+import type { Env } from '../env.ts';
+
+export async function handleConfigs(request: Request, env: Env, id?: string): Promise<Response> {
+  if (request.method === 'GET' && !id) return json({ ok: true, items: await listConfigs(env.KV) });
+  if (request.method === 'GET' && id) {
+    const item = await getConfig(env.KV, id);
+    return item ? json({ ok: true, item }) : json({ ok: false, message: '不存在' }, 404);
+  }
+  if (request.method === 'DELETE' && id) {
+    await deleteConfig(env.KV, id);
+    return json({ ok: true });
+  }
+  if ((request.method === 'POST' && !id) || (request.method === 'PUT' && id)) {
+    const body = await request.json().catch(() => null) as Partial<ConfigEntry> | null;
+    if (!body) return json({ ok: false, message: 'body 必须是 JSON' }, 400);
+    if (!body.name) return json({ ok: false, message: 'name 必填' }, 400);
+    if (typeof body.content !== 'string') return json({ ok: false, message: 'content 必须是字符串' }, 400);
+    if (body.core !== undefined && body.core !== 'singbox' && body.core !== 'mihomo') {
+      return json({ ok: false, message: 'core 只能是 singbox 或 mihomo' }, 400);
+    }
+    const check = body.core === 'mihomo' ? validateYamlConfig(body.content) : validateConfig(body.content);
+    if (!check.ok) return json({ ok: false, message: check.message }, 400);
+    const core = body.core === 'mihomo' ? 'mihomo' : 'singbox';
+    const allowed = ['1.11', '1.12', '1.13', '1.14', '1.15'];
+    const version = core === 'singbox' ? (allowed.includes(String(body.version)) ? String(body.version) : '1.15') : undefined;
+    try {
+      const item = await saveConfig(env.KV, {
+        id,
+        name: body.name,
+        core,
+        version,
+        content: body.content,
+      });
+      return json({ ok: true, item });
+    } catch (err) {
+      if (err instanceof ConfigNotFoundError) return json({ ok: false, message: '配置不存在' }, 404);
+      return json({ ok: false, message: (err as Error).message }, 409);
+    }
+  }
+  return methodNotAllowed('GET, POST, PUT, DELETE');
+}

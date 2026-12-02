@@ -1,0 +1,13 @@
+import type { KV } from '../store/kv.ts';
+
+export type Env = {
+  KV: KV;
+  ASSETS?: unknown;
+  FETCH_PROXY?: string;
+  SUB_UPDATE_INTERVAL?: string;
+  SUB_NAME?: string;
+  TG_TOKEN?: string;
+  TG_ID?: string;
+  TRUST_PROXY?: string;
+  ADMIN_TOKEN?: string;
+};

@@ -286,8 +286,6 @@ export function buildSingbox(template: AnyObj, groups: GroupMap, options: BuildO
           ep.address = ep.local_address;
           delete ep.local_address;
         }
-        const legacyServer = ep.server;
-        const legacyPort = ep.server_port ?? 51820;
         delete ep.server;
         delete ep.server_port;
 
@@ -305,15 +303,6 @@ export function buildSingbox(template: AnyObj, groups: GroupMap, options: BuildO
           return np;
         });
 
-        if ((ep.peers as AnyObj[]).length === 0 && legacyServer) {
-          ep.peers = [
-            {
-              address: legacyServer,
-              port: legacyPort,
-              public_key: ep.public_key ?? '',
-            },
-          ];
-        }
         ep.peers = (ep.peers as AnyObj[]).map((peer) =>
           peer.allowed_ips ? peer : { ...peer, allowed_ips: ['0.0.0.0/0', '::/0'] },
         );
