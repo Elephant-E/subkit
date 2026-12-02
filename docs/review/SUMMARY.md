@@ -504,3 +504,11 @@
 - 顶部可新增源（输入框 + 添加）、导入文件（逐行追加）、刷新状态；预览仍在本页
 - 仪表盘不再显示源状态表，只保留概览统计 + 订阅链接 + 最近请求
 - 顺带加 `tests/ui-script.test.ts`：用 `new Function` 校验内联脚本语法（这次修掉 3 处模板转义把 `\n`、`\/` 变成真实字符导致的语法错误）
+
+### 订阅路径改为原项目格式：`/sub?token=…`
+
+- 订阅入口改为 `/sub?token=<密钥>`（可加 `&clash|sb|surge|loon|quanx|surfboard|quantumult|sub` 指定格式，不带则按 UA）
+- 移除 `/<token>` 路径形式（用户确认原项目用的是 `/sub?token=`）
+- 面板链接列表补齐 8 种客户端（Clash/Mihomo、sing-box、Surge、Loon、Quantumult X、Surfboard、Quantumult、Base64），去掉了「管理员/访客」区分，只保留一个订阅密钥
+- 「源」页改为点「添加」弹窗（多行粘贴，一次加多条）；「节点」页文案去掉「手动」并支持输入后 900ms 自动保存
+- 测试 109/109、tsc 0 error

@@ -46,7 +46,7 @@ test('设置默认值与并发写不丢字段', async () => {
   assert.equal(s.enabled, true);
   assert.equal(s.naming?.emoji, true);
   assert.equal(s.groupName, 'GP');
-  assert.ok(s.token && s.guestToken);
+  assert.ok(s.token);
 });
 
 test('设置字段校验：非法值被忽略', async () => {

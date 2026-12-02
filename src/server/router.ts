@@ -242,13 +242,9 @@ async function route(request: Request, env: Env): Promise<Response> {
 
   if (path === '/api/token') {
     if (request.method !== 'POST') return methodNotAllowed('POST');
-    const body = (await request.json().catch(() => null)) as { kind?: unknown } | null;
-    const kind = body?.kind === 'guest' ? 'guest' : body?.kind === 'main' ? 'main' : '';
-    if (!kind) return json({ ok: false, message: 'kind 只能是 main 或 guest' }, 400);
-    const current = await getSettings(env.KV);
-    const token = newId(kind === 'guest' ? 10 : 12);
-    const item = await putSettings(env.KV, kind === 'guest' ? { guestToken: token } : { token, enabled: true });
-    return json({ ok: true, kind, token, item });
+    const token = newId(12);
+    const item = await putSettings(env.KV, { token, enabled: true });
+    return json({ ok: true, token, item });
   }
 
   if (path === '/api/settings') {
@@ -287,19 +283,15 @@ async function route(request: Request, env: Env): Promise<Response> {
   }
 
   const settings = await getSettings(env.KV);
-  const seg = path.replace(/^\/+|\/+$/g, '');
-  const pathToken = seg && !seg.includes('/') && (seg === settings.token || (!!settings.guestToken && seg === settings.guestToken));
-  if (pathToken) {
+  const isSub = path === '/sub' || path === '/sub/';
+
+  if (isSub) {
     if (request.method !== 'GET' && request.method !== 'HEAD') {
       return methodNotAllowed('GET, HEAD');
     }
     if (!settings.enabled) return textError(403, 'subscription disabled');
     const qToken = url.searchParams.get('token') ?? '';
-    const allowed =
-      !settings.token ||
-      qToken === settings.token ||
-      (!!settings.guestToken && qToken === settings.guestToken) ||
-      pathToken;
+    const allowed = !settings.token || qToken === settings.token;
     if (!allowed) return textError(401, 'unauthorized');
     if (rateLimited(clientKey(request, 'sub'), limits.sub)) {
       return new Response('too many requests', {
@@ -310,12 +302,161 @@ async function route(request: Request, env: Env): Promise<Response> {
     return serveSubscription(env, request, url, settings, await getSources(env.KV));
   }
 
+  if (path === '/api/health')  if (path === '/api/health') return json({ ok: true });
+
+  if (path === '/api/nodes') {
+    if (request.method !== 'GET') return methodNotAllowed('GET');
+    const settingsNow = await getSettings(env.KV);
+    const sources = await getSources(env.KV);
+    const proxy = (env.FETCH_PROXY ?? '').trim() || (settingsNow.fetchProxy ?? '').trim() || null;
+    const { nodes, failed } = await collectNodes(sources, proxy, env.KV, settingsNow.manualNodes ?? []);
+    const disabled = new Set(settingsNow.disabledNodes ?? []);
+    const items = nodes.map((n) => {
+      const key = nodeKey(n);
+      return {
+        key,
+        tag: String(n.tag ?? ''),
+        type: String(n.type ?? ''),
+        server: String(n.server ?? ''),
+        port: Number(n.server_port ?? 0),
+        origin: String((n as { origin?: string }).origin ?? ''),
+        transport: String((n.transport as { type?: string } | undefined)?.type ?? ''),
+        tls: Boolean(n.tls?.enabled),
+        disabled: disabled.has(key),
+      };
+    });
+    return json({
+      ok: true,
+      total: items.length,
+      enabled: items.filter((i) => !i.disabled).length,
+      failed,
+      items,
+    });
+  }
+
+  if (path === '/api/status') {
+    if (request.method !== 'GET') return methodNotAllowed('GET');
+    const [sourceStatus, sources] = await Promise.all([listSourceStatus(env.KV), getSources(env.KV)]);
+    const settingsNow = await getSettings(env.KV);
+    return json({
+      ok: true,
+      sourceStatus,
+      traffic: settingsNow.traffic ?? null,
+      logs: await recentRequests(env.KV, 40),
+      sources: sources.length,
+      enabled: settingsNow.enabled,
+      updateInterval: settingsNow.updateInterval ?? 6,
+    });
+  }  if (path === '/api/health') return json({ ok: true });
+
+  if (path === '/api/nodes') {
+    if (request.method !== 'GET') return methodNotAllowed('GET');
+    const settingsNow = await getSettings(env.KV);
+    const sources = await getSources(env.KV);
+    const proxy = (env.FETCH_PROXY ?? '').trim() || (settingsNow.fetchProxy ?? '').trim() || null;
+    const { nodes, failed } = await collectNodes(sources, proxy, env.KV, settingsNow.manualNodes ?? []);
+    const disabled = new Set(settingsNow.disabledNodes ?? []);
+    const items = nodes.map((n) => {
+      const key = nodeKey(n);
+      return {
+        key,
+        tag: String(n.tag ?? ''),
+        type: String(n.type ?? ''),
+        server: String(n.server ?? ''),
+        port: Number(n.server_port ?? 0),
+        origin: String((n as { origin?: string }).origin ?? ''),
+        transport: String((n.transport as { type?: string } | undefined)?.type ?? ''),
+        tls: Boolean(n.tls?.enabled),
+        disabled: disabled.has(key),
+      };
+    });
+    return json({
+      ok: true,
+      total: items.length,
+      enabled: items.filter((i) => !i.disabled).length,
+      failed,
+      items,
+    });
+  }
+
+  if (path === '/api/status') {
+    if (request.method !== 'GET') return methodNotAllowed('GET');
+    const [sourceStatus, sources] = await Promise.all([listSourceStatus(env.KV), getSources(env.KV)]);
+    const settingsNow = await getSettings(env.KV);
+    return json({
+      ok: true,
+      sourceStatus,
+      traffic: settingsNow.traffic ?? null,
+      logs: await recentRequests(env.KV, 40),
+      sources: sources.length,
+      enabled: settingsNow.enabled,
+      updateInterval: settingsNow.updateInterval ?? 6,
+    });
+  }
+
+  if (path.startsWith('/api/') && !(await adminOk(request, env))) {
+    return json({ ok: false, message: 'unauthorized' }, 401);
+  }
+
+  if (path === '/api/configs' || path.startsWith('/api/configs/')) {
+    if (path === '/api/configs/') path = '/api/configs';
+    const id = path.startsWith('/api/configs/') ? path.split('/').pop() : undefined;
+    return handleConfigs(request, env, id);
+  }
+  if (path === '/api/build') {
+    if (request.method !== 'POST') return methodNotAllowed('POST');
+    return handleBuild(request, env);
+  }
+
+  if (path === '/api/token') {
+    if (request.method !== 'POST') return methodNotAllowed('POST');
+    const token = newId(12);
+    const item = await putSettings(env.KV, { token, enabled: true });
+    return json({ ok: true, token, item });
+  }
+
+  if (path === '/api/settings') {
+    if (request.method === 'GET') return json({ ok: true, item: await getSettings(env.KV) });
+    if (request.method !== 'PUT') {
+      return methodNotAllowed('GET, PUT');
+    }
+    if (request.method === 'PUT') {
+      const body = (await request.json().catch(() => null)) as Record<string, unknown> | null;
+      if (!body) return json({ ok: false, message: 'body 必须是 JSON' }, 400);
+      const mask = body.mask as { target?: unknown } | undefined;
+      if (mask && typeof mask.target === 'string' && mask.target.trim()) {
+        try {
+          if (!(await assertPublicTarget(mask.target))) {
+            return json({ ok: false, message: 'mask.target 只能是公网 http(s) 地址' }, 400);
+          }
+        } catch {
+          return json({ ok: false, message: 'mask.target 不是合法 URL' }, 400);
+        }
+      }
+      return json({ ok: true, item: await putSettings(env.KV, body) });
+    }
+  }
+
+  if (path === '/api/sources') {
+    if (request.method === 'GET') return json({ ok: true, items: await getSources(env.KV) });
+    if (request.method !== 'PUT') {
+      return methodNotAllowed('GET, PUT');
+    }
+    if (request.method === 'PUT') {
+      const body = (await request.json().catch(() => null)) as { sources?: unknown } | null;
+      if (!body || !Array.isArray(body.sources)) return json({ ok: false, message: 'sources 必须是数组' }, 400);
+      const sources = body.sources.filter((x): x is string => typeof x === 'string' && x.trim() !== '');
+      return json({ ok: true, items: await putSources(env.KV, sources) });
+    }
+  }
+
   if (path.startsWith('/api/')) {
     return json({ ok: false, message: 'not found' }, 404);
   }
 
-  const mode = settings.mask?.mode ?? 'off';
-  const target = settings.mask?.target ?? '';
+  const maskSettings = await getSettings(env.KV);
+  const mode = maskSettings.mask?.mode ?? 'off';
+  const target = maskSettings.mask?.target ?? '';
   if (mode === 'redirect' && target) {
     if (!(await assertPublicTarget(target))) return new Response('bad target', { status: 502 });
     return Response.redirect(new URL(target).toString(), 302);

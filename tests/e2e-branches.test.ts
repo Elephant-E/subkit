@@ -53,27 +53,27 @@ test('伪装三种模式', async () => {
   assert.equal((await handleRequest(new Request('http://localhost/x'), env)).status, 404);
 });
 
-test('订阅：无节点 422、关闭 403、错误 token 404、HEAD 可用', async () => {
+test('订阅：无节点 422、关闭 403、错误 token 401、HEAD 可用', async () => {
   const item = (await (await handleRequest(req('/api/settings'), env)).json()).item;
-  assert.equal((await handleRequest(new Request(`http://localhost/${item.token}?sb`), env)).status, 422);
+  assert.equal((await handleRequest(new Request(`http://localhost/sub?token=${item.token}&sb`), env)).status, 422);
 
   await setting({ enabled: false });
-  assert.equal((await handleRequest(new Request(`http://localhost/${item.token}?sb`), env)).status, 403);
+  assert.equal((await handleRequest(new Request(`http://localhost/sub?token=${item.token}&sb`), env)).status, 403);
   await setting({ enabled: true });
 
-  assert.equal((await handleRequest(new Request('http://localhost/wrong-token?sb'), env)).status, 404);
+  assert.equal((await handleRequest(new Request('http://localhost/sub?token=wrong&sb'), env)).status, 401);
 
   await handleRequest(req('/api/sources', { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ sources: ['ss://YWVzLTI1Ni1nY206cGFzczE@1.2.3.4:8388#A'] }) }), env);
-  const head = await handleRequest(new Request(`http://localhost/${item.token}?clash`, { method: 'HEAD' }), env);
+  const head = await handleRequest(new Request(`http://localhost/sub?token=${item.token}&clash`, { method: 'HEAD' }), env);
   assert.equal(head.status, 200);
-  assert.equal((await handleRequest(new Request(`http://localhost/${item.token}?clash`, { method: 'POST' }), env)).status, 405);
+  assert.equal((await handleRequest(new Request(`http://localhost/sub?token=${item.token}&clash`, { method: 'POST' }), env)).status, 405);
 });
 
 test('限流：订阅 60/分、登录 10/分', async () => {
   const item = (await (await handleRequest(req('/api/settings'), env)).json()).item;
   await handleRequest(req('/api/sources', { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ sources: ['ss://YWVzLTI1Ni1nY206cGFzczE@1.2.3.4:8388#A'] }) }), env);
   let last = 0;
-  for (let i = 0; i < 62; i += 1) last = (await handleRequest(new Request(`http://localhost/${item.token}?sb`), env)).status;
+  for (let i = 0; i < 62; i += 1) last = (await handleRequest(new Request(`http://localhost/sub?token=${item.token}&sb`), env)).status;
   assert.equal(last, 429);
 
   resetRateLimit();
@@ -116,9 +116,9 @@ test('订阅缓存：重复请求不再回源，源挂掉时用旧缓存', async
   try {
     const item = (await (await handleRequest(req('/api/settings'), env)).json()).item;
     await handleRequest(req('/api/sources', { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ sources: ['https://cache.test/sub'] }) }), env);
-    const first = await handleRequest(new Request(`http://localhost/${item.token}?sb`), env);
+    const first = await handleRequest(new Request(`http://localhost/sub?token=${item.token}&sb`), env);
     assert.equal(first.status, 200);
-    const second = await handleRequest(new Request(`http://localhost/${item.token}?sb`), env);
+    const second = await handleRequest(new Request(`http://localhost/sub?token=${item.token}&sb`), env);
     assert.equal(second.status, 200, '第二次应命中缓存');
     assert.equal(calls.filter((u) => u.includes('cache.test')).length, 1, '不应重复回源');
   } finally {
@@ -135,12 +135,12 @@ test('一键轮换订阅密钥：旧链接立即失效', async () => {
   assert.equal(rotated.item.token, rotated.token);
 
   await handleRequest(req('/api/sources', { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ sources: ['ss://YWVzLTI1Ni1nY206cGFzczE@1.2.3.4:8388#A'] }) }), env);
-  assert.equal((await handleRequest(new Request(`http://localhost/${before.token}?sb`), env)).status, 404);
-  assert.equal((await handleRequest(new Request(`http://localhost/${rotated.token}?sb`), env)).status, 200);
+  assert.equal((await handleRequest(new Request(`http://localhost/sub?token=${before.token}&sb`), env)).status, 401);
+  assert.equal((await handleRequest(new Request(`http://localhost/sub?token=${rotated.token}&sb`), env)).status, 200);
 
-  const guest = await (await handleRequest(req('/api/token', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ kind: 'guest' }) }), env)).json();
-  assert.ok(guest.item.guestToken && guest.item.guestToken !== before.guestToken);
-  assert.equal((await handleRequest(req('/api/token', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ kind: 'nope' }) }), env)).status, 400);
+  const again = await (await handleRequest(req('/api/token', { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' }), env)).json();
+  assert.ok(again.token && again.token !== rotated.token);
+  assert.equal(again.item.token, again.token);
 });
 
 test('节点管理：列表、来源与禁用后不输出', async () => {
@@ -165,7 +165,7 @@ test('节点管理：列表、来源与禁用后不输出', async () => {
     assert.equal(after.items.filter((n: { disabled: boolean }) => n.disabled).length, 1);
 
     const item = (await (await handleRequest(req('/api/settings'), env)).json()).item;
-    const res = await handleRequest(new Request(`http://localhost/${item.token}?clash`), env);
+    const res = await handleRequest(new Request(`http://localhost/sub?token=${item.token}&clash`), env);
     assert.equal(res.status, 200);
     assert.equal(res.headers.get('x-subkit-nodes'), '1');
 
@@ -185,7 +185,7 @@ test('手动节点：无需源也能出订阅，来源标为 manual', async () =
   assert.equal(nodes.items[0].origin, 'manual');
 
   const item = (await (await handleRequest(req('/api/settings'), env)).json()).item;
-  const res = await handleRequest(new Request(`http://localhost/${item.token}?surge`), env);
+  const res = await handleRequest(new Request(`http://localhost/sub?token=${item.token}&surge`), env);
   assert.equal(res.status, 200);
   assert.ok((await res.text()).includes('Manual'));
 

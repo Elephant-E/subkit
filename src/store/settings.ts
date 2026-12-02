@@ -5,7 +5,6 @@ export type Settings = {
   enabled: boolean;
   token: string;
   version?: number;
-  guestToken?: string;
   singboxConfigId?: string;
   mihomoConfigId?: string;
   groupName?: string;
@@ -92,7 +91,6 @@ async function mergeWrite(kv: KV, input: Partial<Settings>): Promise<Settings | 
   const next: Settings = {
     enabled: typeof input.enabled === 'boolean' ? input.enabled : cur.enabled,
     token: str(input.token) ?? cur.token,
-    guestToken: str(input.guestToken) ?? cur.guestToken,
     singboxConfigId: input.singboxConfigId !== undefined ? str(input.singboxConfigId) : cur.singboxConfigId,
     mihomoConfigId: input.mihomoConfigId !== undefined ? str(input.mihomoConfigId) : cur.mihomoConfigId,
     groupName: plain(input.groupName, 60) ?? cur.groupName,
@@ -132,7 +130,6 @@ async function mergeWrite(kv: KV, input: Partial<Settings>): Promise<Settings | 
     })(),
   };
   if (next.enabled && !next.token) next.token = newId(12);
-  if (next.enabled && !next.guestToken) next.guestToken = newId(10);
 
   next.version = (cur.version ?? 0) + 1;
   await kv.put(SETTINGS_KEY, JSON.stringify(next));

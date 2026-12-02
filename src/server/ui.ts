@@ -120,6 +120,13 @@ td.r{text-align:right;white-space:nowrap}
 #view-subs .panels{flex:none;min-height:300px}
 .view.hide{display:none}
 .panel.full{grid-column:1/-1}
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;z-index:60}
+.modal.hide{display:none}
+.modal-card{width:min(560px,92vw);background:var(--card,#141518);border:1px solid var(--border);border-radius:var(--r);overflow:hidden}
+.modal-head{padding:12px 16px;border-bottom:1px solid var(--border);font-size:13px;font-weight:600}
+.modal-body{padding:14px 16px}
+.modal-body textarea{width:100%;height:150px;resize:vertical}
+.modal-foot{display:flex;gap:8px;justify-content:flex-end;padding:12px 16px;border-top:1px solid var(--border)}
 .table-wrap{max-height:520px;overflow:auto}
 #overview .body{display:flex;gap:28px;padding:14px 16px;flex-wrap:wrap}
 .st{display:inline-block;font-size:11px;padding:1px 7px;border-radius:999px;border:1px solid var(--border)}
@@ -202,12 +209,7 @@ td.r{text-align:right;white-space:nowrap}
         </div>
       </div>
 
-      <div class="card urls" id="urls">
-        <div class="row"><span class="k">Clash</span><span class="v" id="link-clash"></span><button class="btn link" data-copy="clash">复制</button></div>
-        <div class="row"><span class="k">sing-box</span><span class="v" id="link-sb"></span><button class="btn link" data-copy="sb">复制</button></div>
-        <div class="row"><span class="k">通用</span><span class="v" id="link-sub"></span><button class="btn link" data-copy="sub">复制</button></div>
-            <div class="row"><span class="k">访客</span><span class="v" id="link-guest"></span><button class="btn link" data-copy="guest">复制</button></div>
-      </div>
+      <div class="card urls" id="urls"></div>
 
       <section class="card panel full">
           <div class="card-head"><span class="card-title">最近请求</span></div>
@@ -220,7 +222,6 @@ td.r{text-align:right;white-space:nowrap}
         <h1>源</h1>
         <span class="meta">每行一个订阅，状态来自源站的 Subscription-Userinfo</span>
         <span class="sp"></span>
-        <input type="url" id="new-source" class="search" placeholder="https://example.com/sub?token=…"/>
         <button class="btn primary" id="add-source">添加</button>
         <button class="btn" id="pick">导入文件</button>
         <input type="file" id="file" class="hide" accept=".txt,.yaml,.yml,.json,.conf"/>
@@ -256,8 +257,8 @@ td.r{text-align:right;white-space:nowrap}
         <button class="btn" id="node-disable-all">全部禁用</button>
       </header>
       <div class="card">
-        <div class="card-head"><span class="card-title">手动节点</span><span class="meta">每行一个节点链接，优先级高于来源</span><span class="sp"></span>
-          <button class="btn" id="save-manual">保存手动节点</button>
+        <div class="card-head"><span class="card-title">节点</span><span class="meta">每行一个节点链接，自动保存</span><span class="sp"></span>
+          <button class="btn" id="save-manual">保存</button>
         </div>
         <div class="body tight"><textarea id="manual-nodes" placeholder="ss://…&#10;vmess://…"></textarea></div>
       </div>
@@ -324,11 +325,8 @@ td.r{text-align:right;white-space:nowrap}
         <div class="card-head"><span class="card-title">访问</span></div>
         <div class="form">
           <div class="grid2">
-            <label class="field"><span>主密码（可编辑节点）</span>
+            <label class="field"><span>订阅密钥</span>
               <div class="bar"><input type="text" id="set-token"/><button class="btn" data-rotate="main">轮换</button></div>
-            </label>
-            <label class="field"><span>访客密码（只读订阅）</span>
-              <div class="bar"><input type="text" id="set-guest"/><button class="btn" data-rotate="guest">轮换</button></div>
             </label>
           </div>
           <label class="field"><span>分组名</span><input type="text" id="set-group" placeholder="PROXY"/></label>
@@ -386,6 +384,19 @@ td.r{text-align:right;white-space:nowrap}
       </div>
     </section>
   </main>
+
+  <div class="modal hide" id="add-modal" role="dialog" aria-modal="true" aria-labelledby="add-title">
+    <div class="modal-card">
+      <div class="modal-head" id="add-title">添加订阅源</div>
+      <div class="modal-body">
+        <textarea id="add-input" placeholder="每行一个订阅链接，例如：&#10;https://example.com/sub?token=xxx"></textarea>
+      </div>
+      <div class="modal-foot">
+        <button class="btn" id="add-cancel">取消</button>
+        <button class="btn primary" id="add-confirm">添加</button>
+      </div>
+    </div>
+  </div>
 </div>
 <script${n}>
 const $ = (id) => document.getElementById(id);
@@ -443,30 +454,40 @@ function setOut(text, isErr) {
   pre.textContent = text || '—';
 }
 
+const TARGETS = [
+  ['clash', 'Clash / Mihomo'],
+  ['sb', 'sing-box'],
+  ['surge', 'Surge'],
+  ['loon', 'Loon'],
+  ['quanx', 'Quantumult X'],
+  ['surfboard', 'Surfboard'],
+  ['quantumult', 'Quantumult'],
+  ['sub', '通用 / Base64'],
+];
+
 function renderLinks() {
   const s = state.settings;
-  const key = s.token || '';
-  const base = location.origin + '/' + (key ? encodeURIComponent(key) : 'sub') + '?';
-  $('link-clash').textContent = base + 'clash';
-  $('link-sb').textContent = base + 'sb';
-  $('link-sub').textContent = base + 'sub';
-  const guestEl = $('link-guest');
-  if (guestEl) {
-    const guestBase = s.guestToken ? location.origin + '/' + encodeURIComponent(s.guestToken) + '?' : '';
-    guestEl.textContent = guestBase ? guestBase + 'clash' : '（开启后生成）';
-  }
+  const seg = s.token || '';
+  const host = document.getElementById('urls');
+  const rows = TARGETS.map((t) => {
+    const url = seg ? location.origin + '/sub?token=' + encodeURIComponent(seg) + '&' + t[0] : '';
+    return '<div class="row"><span class="k">' + t[1] + '</span><span class="v" id="link-' + t[0] + '">' +
+      (url || '（开启后生成）') + '</span><button class="btn link" data-copy="' + t[0] + '">复制</button></div>';
+  });
+  host.innerHTML = rows.join('');
+  host.querySelectorAll('[data-copy]').forEach((b) => b.addEventListener('click', async () => {
+    const text = document.getElementById('link-' + b.dataset.copy).textContent;
+    if (!text || text.indexOf('http') !== 0) return;
+    await navigator.clipboard.writeText(text);
+    const t = b.textContent;
+    b.textContent = '已复制';
+    setTimeout(() => { b.textContent = t; }, 1200);
+  }));
   $('state').className = 'pill' + (s.enabled ? ' on' : '');
   $('state').innerHTML = '<span class="dot"></span>' + (s.enabled ? '已开启' : '未开启');
   $('enabled').checked = s.enabled;
-  document.querySelectorAll('#urls .row').forEach((el) => el.classList.toggle('off', !s.enabled));
+  host.querySelectorAll('.row').forEach((el) => el.classList.toggle('off', !s.enabled));
 }
-
-document.querySelectorAll('[data-copy]').forEach((b) => b.addEventListener('click', async () => {
-  await navigator.clipboard.writeText($('link-' + b.dataset.copy).textContent);
-  const t = b.textContent;
-  b.textContent = '已复制';
-  setTimeout(() => { b.textContent = t; }, 1200);
-}));
 
 function configOptions(selected, core) {
   const head = '<option value=""' + (!selected ? ' selected' : '') + '>默认</option>';
@@ -557,15 +578,37 @@ async function loadSources() {
   }));
 }
 
-$('add-source').addEventListener('click', async () => {
-  const input = document.getElementById('new-source');
-  const url = input.value.trim();
-  if (!url) return;
-  const next = [...(state.sources || []), url];
+function openAddModal() {
+  const modal = document.getElementById('add-modal');
+  modal.classList.remove('hide');
+  const input = document.getElementById('add-input');
+  input.value = '';
+  input.focus();
+}
+
+function closeAddModal() {
+  document.getElementById('add-modal').classList.add('hide');
+}
+
+$('add-source').addEventListener('click', openAddModal);
+$('add-cancel').addEventListener('click', closeAddModal);
+document.getElementById('add-modal').addEventListener('click', (e) => {
+  if (e.target && e.target.id === 'add-modal') closeAddModal();
+});
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') closeAddModal();
+});
+
+$('add-confirm').addEventListener('click', async () => {
+  const raw = document.getElementById('add-input').value || '';
+  const urls = raw.split(new RegExp('[' + String.fromCharCode(10, 13) + ']+')).map((x) => x.trim())
+    .filter((x) => x.indexOf('http://') === 0 || x.indexOf('https://') === 0);
+  if (urls.length === 0) { toast('没有识别到订阅链接', true); return; }
+  const next = [...(state.sources || []), ...urls];
   const data = await api('/api/sources', { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ sources: next }) });
   if (!data) return;
-  input.value = '';
-  toast('已添加');
+  closeAddModal();
+  toast('已添加 ' + urls.length + ' 条');
   loadSources();
   loadOverview();
   loadNodes();
@@ -626,7 +669,6 @@ async function loadSettings() {
   const s = (await (await fetch('/api/settings')).json()).item;
   state.settings = s;
   $('set-token').value = s.token || '';
-  $('set-guest').value = s.guestToken || '';
   $('set-group').value = s.groupName || '';
   $('set-emoji').checked = !!(s.naming && s.naming.emoji);
   $('set-prefix').checked = !!(s.naming && s.naming.prefix);
@@ -649,7 +691,6 @@ document.querySelectorAll('[data-rotate]').forEach((btn) => btn.addEventListener
   if (!data) return;
   state.settings = data.item;
   $('set-token').value = data.item.token || '';
-  $('set-guest').value = data.item.guestToken || '';
   renderLinks();
   toast(label + '已轮换');
 }));
@@ -658,7 +699,6 @@ $('save-settings').addEventListener('click', async () => {
   const num = (v) => { const n = Number(String(v).trim()); return Number.isFinite(n) && n > 0 ? n : 0; };
   const body = {
     token: $('set-token').value.trim(),
-    guestToken: $('set-guest').value.trim(),
     groupName: $('set-group').value.trim(),
     naming: { emoji: $('set-emoji').checked, prefix: $('set-prefix').checked, sort: $('set-sort').checked },
     traffic: { total: num($('set-total').value), used: num($('set-used').value), expire: num($('set-expire').value) },
@@ -681,7 +721,6 @@ $('save-settings').addEventListener('click', async () => {
   if (!data) return;
   state.settings = data.item;
   $('set-token').value = data.item.token || '';
-  $('set-guest').value = data.item.guestToken || '';
   toast('设置已保存');
   renderLinks();
 });
@@ -846,15 +885,26 @@ function renderNodes() {
   }));
 }
 
-document.getElementById('save-manual').addEventListener('click', async () => {
-  const list = document.getElementById('manual-nodes').value.split(NL).map((x) => x.trim()).filter(Boolean);
+let manualTimer = null;
+
+async function saveManual(silent) {
+  const list = (document.getElementById('manual-nodes').value || '').split(NL).map((x) => x.trim()).filter(Boolean);
   const data = await api('/api/settings', { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ manualNodes: list }) });
   if (!data) return;
   state.settings = data.item;
-  toast('已保存 ' + list.length + ' 条手动节点');
+  if (!silent) toast('已保存 ' + list.length + ' 条节点');
   loadNodes();
   loadOverview();
+}
+
+document.getElementById('manual-nodes').addEventListener('input', () => {
+  const el = document.getElementById('manual-nodes');
+  el.dataset.touched = '1';
+  clearTimeout(manualTimer);
+  manualTimer = setTimeout(() => { saveManual(true); }, 900);
 });
+
+document.getElementById('save-manual').addEventListener('click', () => saveManual(false));
 
 document.getElementById('node-search').addEventListener('input', renderNodes);
 document.getElementById('node-type').addEventListener('change', renderNodes);

@@ -147,10 +147,10 @@ test('订阅地址按 UA 返回不同内核格式', async () => {
   );
   const token = (await (await handleRequest(req('/api/settings'), env)).json()).item.token;
 
-  const clash = await handleRequest(req(`/${token}`, { headers: { 'user-agent': 'clash-verge/v2.0.0' } }), env);
+  const clash = await handleRequest(req(`/sub?token=${token}`, { headers: { 'user-agent': 'clash-verge/v2.0.0' } }), env);
   assert.ok((clash.headers.get('content-type') || '').includes('yaml'));
 
-  const sbox = await handleRequest(req(`/${token}`, { headers: { 'user-agent': 'SFM/1.11.0 (sing-box 1.11.0)' } }), env);
+  const sbox = await handleRequest(req(`/sub?token=${token}`, { headers: { 'user-agent': 'SFM/1.11.0 (sing-box 1.11.0)' } }), env);
   assert.ok((sbox.headers.get('content-type') || '').includes('json'));
 });
 
@@ -173,17 +173,17 @@ test('查询参数可覆盖格式并带订阅响应头', async () => {
   );
   const token = (await (await handleRequest(req('/api/settings'), env)).json()).item.token;
 
-  const forced = await handleRequest(req(`/${token}?clash`, { headers: { 'user-agent': 'Mozilla/5.0' } }), env);
+  const forced = await handleRequest(req(`/sub?token=${token}&clash`, { headers: { 'user-agent': 'Mozilla/5.0' } }), env);
   assert.ok((forced.headers.get('content-type') || '').includes('yaml'));
   assert.ok(forced.headers.get('profile-update-interval'));
   assert.ok(forced.headers.get('content-disposition'));
 
-  const b64res = await handleRequest(req(`/${token}?sub`), env);
+  const b64res = await handleRequest(req(`/sub?token=${token}&sub`), env);
   const decoded = Buffer.from(await b64res.text(), 'base64').toString('utf8');
   assert.ok(decoded.includes('ss://YWVzLTI1Ni1nY206cGFzczE'));
 });
 
-test('访客 token 只读可用，密码错误拒绝', async () => {
+test('订阅 token 可用，错误 token 走伪装', async () => {
   await handleRequest(
     req('/api/sources', {
       method: 'PUT', headers: { 'content-type': 'application/json' },
@@ -192,13 +192,13 @@ test('访客 token 只读可用，密码错误拒绝', async () => {
     env,
   );
   const item = (await (await handleRequest(req('/api/settings'), env)).json()).item;
-  assert.ok(item.token && item.guestToken);
+  assert.ok(item.token);
 
-  assert.equal((await handleRequest(req(`/${item.token}?sb`), env)).status, 200);
-  assert.equal((await handleRequest(req(`/${item.guestToken}?sb`), env)).status, 200);
-  assert.equal((await handleRequest(req('/nope'), env)).status, 404);
+  assert.equal((await handleRequest(req(`/sub?token=${item.token}&sb`), env)).status, 200);
+  assert.equal((await handleRequest(req(`/sub?token=${item.token}&sb`), env)).status, 200);
+  assert.equal((await handleRequest(req('/sub?token=nope'), env)).status, 401);
 
-  const byPath = await handleRequest(req(`/${item.token}?clash`), env);
+  const byPath = await handleRequest(req(`/sub?token=${item.token}&clash`), env);
   assert.equal(byPath.status, 200);
   assert.ok((byPath.headers.get('content-type') || '').includes('yaml'));
 });
@@ -213,15 +213,15 @@ test('surge / quanx / loon 输出', async () => {
     }),
     env,
   );
-  const surge = await (await handleRequest(req(`/${token}?surge`), env)).text();
+  const surge = await (await handleRequest(req(`/sub?token=${token}&surge`), env)).text();
   assert.ok(surge.includes('[Proxy]'));
   assert.ok(surge.includes('= ss, 1.2.3.4, 8388'));
 
-  const quanx = await (await handleRequest(req(`/${token}?quanx`), env)).text();
+  const quanx = await (await handleRequest(req(`/sub?token=${token}&quanx`), env)).text();
   assert.ok(quanx.includes('[server_local]'));
   assert.ok(quanx.includes('shadowsocks=1.2.3.4:8388'));
 
-  const loon = await (await handleRequest(req(`/${token}?loon`), env)).text();
+  const loon = await (await handleRequest(req(`/sub?token=${token}&loon`), env)).text();
   assert.ok(loon.includes('[Proxy]'));
   assert.ok(loon.includes('Shadowsocks,1.2.3.4,8388'));
 });
@@ -235,20 +235,20 @@ test('Surfboard / Quantumult 与客户端 UA 识别', async () => {
     }),
     env,
   );
-  const surf = await (await handleRequest(req(`/${token}?surfboard`), env)).text();
+  const surf = await (await handleRequest(req(`/sub?token=${token}&surfboard`), env)).text();
   assert.ok(surf.includes('[General]'));
   assert.ok(surf.includes('[Proxy]'));
 
-  const quan = await (await handleRequest(req(`/${token}?quantumult`), env)).text();
+  const quan = await (await handleRequest(req(`/sub?token=${token}&quantumult`), env)).text();
   assert.ok(quan.includes('[server]'));
 
-  const byUA = await handleRequest(req(`/${token}`, { headers: { 'user-agent': 'Surfboard/1.0' } }), env);
+  const byUA = await handleRequest(req(`/sub?token=${token}`, { headers: { 'user-agent': 'Surfboard/1.0' } }), env);
   assert.ok((await byUA.text()).includes('[General]'));
 
-  const stash = await handleRequest(req(`/${token}`, { headers: { 'user-agent': 'Stash/2.4' } }), env);
+  const stash = await handleRequest(req(`/sub?token=${token}`, { headers: { 'user-agent': 'Stash/2.4' } }), env);
   assert.ok((stash.headers.get('content-type') || '').includes('yaml'));
 
-  const hiddify = await handleRequest(req(`/${token}`, { headers: { 'user-agent': 'Hiddify/2.0' } }), env);
+  const hiddify = await handleRequest(req(`/sub?token=${token}`, { headers: { 'user-agent': 'Hiddify/2.0' } }), env);
   assert.ok((hiddify.headers.get('content-type') || '').includes('json'));
 });
 
@@ -303,7 +303,7 @@ test('未绑定 mihomo 模板时用内置默认结构', async () => {
     env,
   );
   const token = (await (await handleRequest(req('/api/settings'), env)).json()).item.token;
-  const res = await handleRequest(req(`/${token}?clash`), env);
+  const res = await handleRequest(req(`/sub?token=${token}&clash`), env);
   assert.ok((res.headers.get('content-type') || '').includes('yaml'));
   const text = await res.text();
   assert.ok(text.includes('proxy-groups'));
@@ -316,7 +316,7 @@ test('固定订阅地址：默认拒绝、开启后要 token', async () => {
     env,
   );
   const seeded = (await (await handleRequest(req('/api/settings'), env)).json()).item;
-  const off = await handleRequest(req(`/${seeded.token}`), env);
+  const off = await handleRequest(req(`/sub?token=${seeded.token}`), env);
   assert.equal(off.status, 403);
 
   await handleRequest(
@@ -342,15 +342,15 @@ test('固定订阅地址：默认拒绝、开启后要 token', async () => {
   const denied = await handleRequest(req('/bad'), env);
   assert.equal(denied.status, 404);
 
-  const clash = await handleRequest(req(`/${token}?clash`), env);
+  const clash = await handleRequest(req(`/sub?token=${token}&clash`), env);
   assert.equal(clash.status, 200);
   assert.ok((clash.headers.get('content-type') || '').includes('yaml'));
 
-  const sb = await handleRequest(req(`/${token}?sb`), env);
+  const sb = await handleRequest(req(`/sub?token=${token}&sb`), env);
   assert.equal(sb.status, 200);
   assert.ok((sb.headers.get('content-type') || '').includes('json'));
 
-  const b64res = await handleRequest(req(`/${token}?sub`), env);
+  const b64res = await handleRequest(req(`/sub?token=${token}&sub`), env);
   const decoded = Buffer.from(await b64res.text(), 'base64').toString('utf8');
   assert.ok(decoded.includes('ss://'));
 });
@@ -359,15 +359,15 @@ test('订阅端点限流：超过 60 次返回 429', async () => {
   const item = (await (await handleRequest(req('/api/settings'), env)).json()).item;
   let last = 0;
   for (let i = 0; i < 62; i += 1) {
-    const res = await handleRequest(req(`/${item.token}?sb`), env);
+    const res = await handleRequest(req(`/sub?token=${item.token}&sb`), env);
     last = res.status;
   }
   assert.equal(last, 429);
 });
 
-test('未知路径 404', async () => {
-  const res = await handleRequest(req('/nope'), env);
-  assert.equal(res.status, 404);
+test('未知路径 404，/sub 错误 token 401', async () => {
+  assert.equal((await handleRequest(req('/whatever'), env)).status, 404);
+  assert.equal((await handleRequest(req('/sub?token=nope'), env)).status, 401);
 });
 
 test('配置列表不回传模板正文', async () => {
