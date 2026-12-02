@@ -144,10 +144,24 @@ export function toUri(node: ProxyNode): string | null {
 }
 
 export function toUris(nodes: ProxyNode[]): string[] {
+  // shadow-tls 的 host/password/version 在伴生节点上，序列化主机节点时要回填
+  const byTag = new Map<string, ProxyNode>();
+  for (const n of nodes) byTag.set(String(n.tag), n);
   const out: string[] = [];
   for (const node of nodes) {
-    const uri = toUri(node);
-    if (uri) out.push(uri);
+    if (node.type === 'shadowtls') continue;
+    let uri = toUri(node);
+    if (!uri) continue;
+    const companion = node.detour ? byTag.get(String(node.detour)) : undefined;
+    if (node.type === 'shadowsocks' && companion?.type === 'shadowtls' && !uri.includes('shadow-tls')) {
+      const payload = b64(JSON.stringify({
+        host: companion.tls?.server_name ?? '',
+        password: companion.password ?? '',
+        version: Number(companion.version ?? 3),
+      }));
+      uri = uri.replace('#', `?shadow-tls=${payload}#`);
+    }
+    out.push(uri);
   }
   return out;
 }

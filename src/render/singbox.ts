@@ -254,6 +254,8 @@ export function buildSingbox(template: AnyObj, groups: GroupMap, options: BuildO
         for (const k of bucket) {
           const nodes = applyFilters(resolvedGroups[k] ?? [], group.filter as Filter[], k);
           for (const node of nodes) {
+            // shadowtls 是伴生出站，只能被 detour 引用，不能出现在选择器里
+            if (node.type === 'shadowtls') continue;
             const tag = String(node.tag);
             if (seen.has(tag)) continue;
             seen.add(tag);

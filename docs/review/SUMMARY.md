@@ -774,3 +774,8 @@
 - mihomo 分组解析：`foldShadowTls` 产生的新对象导致按 identity 查名失败（`{all}` 退化成 `DIRECT`）→ 改为 identity 优先 + tag 兜底（保留重名去重测试语义）
 - SSRF DNS 校验增加 5 分钟缓存与开关 `SSRF_DNS_CHECK`（默认开；本地/测试可关，字面量私网仍拦），修掉测试里 DoH 抖动导致的 302→200 假失败
 - `/api/nodes` 过滤 shadowtls 伴生节点、`x-subkit-nodes` 不计伴生节点
+
+### 第 4 轮收尾（r20 的 P2/P3）
+
+- sing-box 选择器不再包含 shadowtls 伴生出站（只能被 detour 引用）
+- `&sub` 导出的 ss 链接回填 `?shadow-tls=<b64>`（host/password/version 取自伴生节点），重新导入不会退化成普通 ss
