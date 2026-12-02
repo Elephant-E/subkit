@@ -146,7 +146,7 @@ th.r{text-align:left}
 .modal-form .full{grid-column:1/-1}
 .modal-body .modal-form{padding:0}
 .modal-foot{display:flex;gap:8px;justify-content:flex-end;padding:12px 16px;border-top:1px solid var(--border)}
-.table-wrap{max-height:min(640px,62vh);overflow:auto}
+.table-wrap{max-height:none;overflow:visible}
 .table-wrap table{min-width:0}
 @media (max-width:1130px){
   #view-nodes th:nth-child(4),#view-nodes td:nth-child(4),

@@ -626,3 +626,9 @@
 - 每张表尾部加一个 `width:100%` 的占位列（`sp-col`），让所有真实列按内容宽度从左排起，剩余空白留给占位列 —— 之前列宽被平均拉伸，看起来像右对齐
 - `td.r/th.r` 已是左对齐；`th` 加 `white-space:nowrap`，避免「传输」被折成两行
 - 实测：表头与单元格同一 x 起点（名称 257 / 协议 358 / 服务器 460 …），右侧空白由占位列吸收
+
+### 列表不再限制高度
+
+- `.table-wrap` 由 `max-height:min(640px,62vh);overflow:auto` 改为 `max-height:none;overflow:visible`，表格随行数自然增长，整页由 `.view` 滚动
+- 表头 `position:sticky` 仍生效（实测滚动 800px 后 th 与视口顶部齐平）
+- 实测 82 行：容器 3624px、无横向溢出
