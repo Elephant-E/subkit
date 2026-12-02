@@ -26,15 +26,15 @@ aside{width:232px;flex:none;background:var(--side);border-right:1px solid var(--
 .brand{font-size:16px;font-weight:650;letter-spacing:-.02em;padding:2px 10px 6px}
 aside nav{display:flex;flex-direction:column;gap:4px}
 aside nav button{display:flex;align-items:center;gap:11px;background:none;border:0;color:var(--text-2);
-  padding:10px 12px;border-radius:10px;font-size:14.5px;cursor:pointer;text-align:left;transition:.12s}
+  padding:10px 12px;border-radius:10px;font-size:14.5px;cursor:pointer;text-align:left;transition:.12s;white-space:nowrap;flex:none}
 aside nav button svg{width:18px;height:18px;flex:none;opacity:.72}
 aside nav button:hover{background:var(--hover);color:var(--text)}
 aside nav button.on{background:var(--card-2);color:var(--text);font-weight:550}
 aside nav button.on svg{opacity:1;color:var(--accent)}
 
 main{flex:1;min-width:0;display:flex;flex-direction:column;padding:18px 24px 22px;gap:16px}
-header.page{display:flex;align-items:center;gap:10px;flex:none}
-header.page h1{font-size:19px;font-weight:650;letter-spacing:-.02em}
+header.page{display:flex;align-items:center;gap:10px;flex:none;flex-wrap:wrap}
+header.page h1{font-size:19px;font-weight:650;letter-spacing:-.02em;white-space:nowrap;flex:none}
 header.page .sp{flex:1}
 .pill{display:inline-flex;align-items:center;gap:6px;font-size:12px;padding:2px 9px;border-radius:999px;
   border:1px solid var(--border);color:var(--text-2)}
@@ -47,6 +47,8 @@ header.page .sp{flex:1}
   background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.35);transition:transform .16s}
 .switch input:checked+.track{background:var(--ok)}
 .switch input:checked+.track:after{transform:translateX(14px)}
+.switch input:focus-visible+.track{box-shadow:0 0 0 3px var(--accent-soft);outline:1px solid var(--accent)}
+.btn.primary:focus-visible{outline-color:#7aa7ff}
 
 .btn{display:inline-flex;align-items:center;gap:6px;height:30px;padding:0 12px;border-radius:8px;
   border:1px solid var(--border-2);background:var(--card-2);color:var(--text);font-size:13px;cursor:pointer;transition:.12s}
@@ -60,7 +62,7 @@ header.page .sp{flex:1}
 
 .card{background:var(--card);border:1px solid var(--border);border-radius:var(--r);display:flex;flex-direction:column;min-height:0}
 .card-head{display:flex;align-items:center;gap:10px;padding:12px 16px;border-bottom:1px solid var(--border);flex:none;min-height:48px}
-.card-title{font-size:13px;font-weight:600;color:var(--text);letter-spacing:.01em}
+.card-title{font-size:13.5px;font-weight:600;color:var(--text);letter-spacing:.01em}
 .card-head .sp{flex:1}
 .meta{color:var(--text-3);font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 
@@ -96,8 +98,8 @@ select{cursor:pointer;appearance:none;-webkit-appearance:none;padding-right:26px
   background-position:calc(100% - 14px) 52%,calc(100% - 9px) 52%;background-size:4px 4px,4px 4px;background-repeat:no-repeat}
 
 table{width:100%;border-collapse:collapse}
-th{text-align:left;font-size:12px;font-weight:500;color:var(--text-3);padding:10px 16px;border-bottom:1px solid var(--border);position:sticky;top:0;background:var(--card);z-index:1}
-td{padding:11px 16px;border-bottom:1px solid var(--border);color:var(--text-2);vertical-align:middle;max-width:280px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+th{text-align:left;font-size:12px;font-weight:500;color:var(--text-3);padding:9px 12px;border-bottom:1px solid var(--border);position:sticky;top:0;background:var(--card);z-index:1}
+td{padding:8px 12px;border-bottom:1px solid var(--border);color:var(--text-2);vertical-align:middle;font-size:12.5px;max-width:280px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 tbody tr:last-child td{border-bottom:0}
 tbody tr:hover td{background:var(--hover)}
 td.n{color:var(--text);font-weight:500}
@@ -131,6 +133,28 @@ td.r{text-align:right;white-space:nowrap}
 .modal-body textarea{width:100%;height:150px;resize:vertical}
 .modal-foot{display:flex;gap:8px;justify-content:flex-end;padding:12px 16px;border-top:1px solid var(--border)}
 .table-wrap{max-height:520px;overflow:auto}
+.table-wrap table{min-width:0}
+@media (max-width:1000px){
+  #view-nodes th:nth-child(5),#view-nodes td:nth-child(5),
+  #view-nodes th:nth-child(6),#view-nodes td:nth-child(6){display:none}
+  #view-sources th:nth-child(3),#view-sources td:nth-child(3),
+  #view-sources th:nth-child(5),#view-sources td:nth-child(5){display:none}
+  #view-configs th:nth-child(3),#view-configs td:nth-child(3),
+  #view-configs th:nth-child(4),#view-configs td:nth-child(4){display:none}
+}
+@media (max-width:620px){
+  main{padding:14px 12px 18px}
+  header.page h1{font-size:17px}
+  .search{min-width:0;flex:1}
+  .urls .v{display:none}
+  .urls .k{width:auto;flex:1}
+  .urls .row{padding:10px 12px}
+  aside nav button{font-size:12.5px;padding:7px 9px;gap:6px;white-space:nowrap}
+  aside nav button svg{width:16px;height:16px}
+  #view-nodes th:nth-child(4),#view-nodes td:nth-child(4){display:none}
+  #view-sources th:nth-child(4),#view-sources td:nth-child(4){display:none}
+  th,td{padding:8px 10px}
+}
 #overview .body{display:flex;gap:28px;padding:14px 16px;flex-wrap:wrap}
 .st{display:inline-block;font-size:11px;padding:1px 7px;border-radius:999px;border:1px solid var(--border)}
 .st.ok{color:#7fd1a0;border-color:#2c4f3a}
@@ -267,7 +291,7 @@ label.check{display:inline-flex;align-items:center;gap:8px;font-size:13px;color:
         <div class="card-head"><span class="card-title">预览</span><span class="meta" id="stats"></span><span class="sp"></span>
           <button class="btn link" id="preview">生成</button>
         </div>
-        <div class="body"><pre id="output" class="empty">—</pre></div>
+        <div class="body"><pre id="output" class="empty">点右上角「生成」预览当前源与模板的输出</pre></div>
       </div>
     </section>
 
@@ -539,6 +563,16 @@ async function loadOverview() {
     ['Quantumult', clients.quantumult || 0],
   ];
   document.getElementById('client-total').textContent = '共 ' + (nodes.enabled || 0) + ' 个启用节点';
+  if ((nodes.enabled || 0) === 0) {
+    document.getElementById('client-matrix').innerHTML = '<div class="empty">还没有节点，先去「源」页添加订阅</div>';
+    document.getElementById('type-chips').innerHTML = '';
+    document.getElementById('type-total').textContent = '';
+    document.getElementById('ov-nodes').textContent = '0';
+    document.getElementById('ov-sources').textContent = String(status.sources ?? 0);
+    document.getElementById('ov-failed').textContent = String((status.sourceStatus || []).filter((x) => !x.ok).length);
+    document.getElementById('ov-state').textContent = status.enabled ? '已开启' : '已关闭';
+    return;
+  }
   document.getElementById('client-matrix').innerHTML = matrix.map(([name, n]) => {
     const pct = total > 0 ? Math.round((n / total) * 100) : 0;
     return '<div class="mrow"><span class="k">' + name + '</span><progress max="100" value="' + pct + '"></progress><span class="n">' + n + '</span></div>';
