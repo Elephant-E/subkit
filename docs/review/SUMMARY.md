@@ -447,3 +447,9 @@
 - 5 个 sing-box 版本 `check` 全过、`mihomo -t` 通过；Surge/Surfboard 各 80、Loon 69、QuanX/Quantumult 各 47
 - 新问题：源是 JSON/Clash 时没有原始 URI 列表，`?sub`（base64）输出为空 → 新增 `src/render/to-uri.ts`（节点反向序列化成分享链接），base64 目标在没有 links 时自动生成，实测 80 条且回解析成功率 >90%
 - 真实订阅内容作为 `tests/fixtures/real-sub.json`（**已脱敏**：域名/密码/uuid 全部替换）
+
+### 订阅内容短期缓存（解决源站限流导致的间歇 422）
+
+- 远程源抓取结果写入 KV（`subcache:<hash>`），TTL 120s；TTL 内直接命中，不再回源
+- 回源失败或内容为空时，若存在 30 分钟内的旧缓存则降级使用
+- 实测：连续请求从「第二个就可能 422」变为稳定 200；新增单测验证「第二次不回源」

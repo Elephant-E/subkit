@@ -101,3 +101,27 @@ test('构建：configId 缺失 / 内联 YAML / 非法 core', async () => {
   assert.equal(inline.status, 200);
   assert.equal((await post({ core: 'bogus', sources: '' })).status, 400);
 });
+
+test('订阅缓存：重复请求不再回源，源挂掉时用旧缓存', async () => {
+  const calls: string[] = [];
+  const original = globalThis.fetch;
+  globalThis.fetch = (async (input: string | URL | Request) => {
+    const url = String(input);
+    calls.push(url);
+    if (calls.length <= 1) {
+      return new Response('ss://YWVzLTI1Ni1nY206cGFzczE@5.5.5.5:8388#Cached', { status: 200 });
+    }
+    return new Response('', { status: 500 });
+  }) as typeof fetch;
+  try {
+    const item = (await (await handleRequest(req('/api/settings'), env)).json()).item;
+    await handleRequest(req('/api/sources', { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ sources: ['https://cache.test/sub'] }) }), env);
+    const first = await handleRequest(new Request(`http://localhost/${item.token}?sb`), env);
+    assert.equal(first.status, 200);
+    const second = await handleRequest(new Request(`http://localhost/${item.token}?sb`), env);
+    assert.equal(second.status, 200, '第二次应命中缓存');
+    assert.equal(calls.filter((u) => u.includes('cache.test')).length, 1, '不应重复回源');
+  } finally {
+    globalThis.fetch = original;
+  }
+});

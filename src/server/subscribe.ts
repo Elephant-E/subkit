@@ -11,6 +11,7 @@ import { toSurge, toQuanX, toLoon, toSurfboard, toQuantumult, supportedCount } f
 import { applyNaming } from '../render/naming.ts';
 import { toUris } from '../render/to-uri.ts';
 import type { Env } from './env.ts';
+import type { KV } from '../store/kv.ts';
 
 const EXT: Record<Target, string> = {
   singbox: 'json', mihomo: 'yaml', base64: 'txt',
@@ -157,9 +158,39 @@ export function dedupeNodes(nodes: ProxyNode[]): ProxyNode[] {
   return out;
 }
 
+const CACHE_TTL_MS = 120_000;
+const CACHE_STALE_MS = 30 * 60_000;
+
+async function cacheKey(url: string): Promise<string> {
+  const data = new TextEncoder().encode(url);
+  const digest = await crypto.subtle.digest('SHA-256', data);
+  const hex = Array.from(new Uint8Array(digest)).slice(0, 12).map((b) => b.toString(16).padStart(2, '0')).join('');
+  return `subcache:${hex}`;
+}
+
+async function readCache(kv: KV | undefined, url: string): Promise<{ text: string; fmt: string; userinfo?: string | null; ts: number } | null> {
+  if (!kv) return null;
+  try {
+    const raw = await kv.get(await cacheKey(url));
+    return raw ? (JSON.parse(raw) as { text: string; fmt: string; userinfo?: string | null; ts: number }) : null;
+  } catch {
+    return null;
+  }
+}
+
+async function writeCache(kv: KV | undefined, url: string, value: { text: string; fmt: string; userinfo?: string | null }): Promise<void> {
+  if (!kv) return;
+  try {
+    await kv.put(await cacheKey(url), JSON.stringify({ ...value, ts: Date.now() }));
+  } catch {
+    /* 缓存失败不影响主流程 */
+  }
+}
+
 export async function collectNodes(
   sources: string[],
   proxy?: string | null,
+  kv?: KV,
 ): Promise<{ nodes: ProxyNode[]; failed: string[]; detail: unknown[]; userinfo?: string | null; links: string[]; dropped: number }> {
   const nodes: ProxyNode[] = [];
   const links: string[] = [];
@@ -189,7 +220,31 @@ export async function collectNodes(
   for (let i = 0; i < capped.length; i += FETCH_CONCURRENCY) {
     const batch = capped.slice(i, i + FETCH_CONCURRENCY);
     const done = await Promise.all(
-      batch.map(async (src) => ({ src, r: await fetchSubscription(src, { verbose: false, proxy }) })),
+      batch.map(async (src) => {
+        const cached = await readCache(kv, src);
+        if (cached && Date.now() - cached.ts < CACHE_TTL_MS) {
+          const nodes = parseText(cached.text);
+          return {
+            src,
+            r: { ok: nodes.length > 0, fmt: cached.fmt, text: cached.text, nodes, status: 200, attempts: [], userinfo: cached.userinfo ?? null },
+          } as { src: string; r: Awaited<ReturnType<typeof fetchSubscription>> };
+        }
+        const r = await fetchSubscription(src, { verbose: false, proxy });
+        if (r.ok && r.text) await writeCache(kv, src, { text: r.text, fmt: r.fmt, userinfo: r.userinfo });
+        if (!r.ok || r.text.length === 0) {
+          const stale = cached && Date.now() - cached.ts < CACHE_STALE_MS ? cached : null;
+          if (stale) {
+            const nodes = parseText(stale.text);
+            if (nodes.length > 0) {
+              return {
+                src,
+                r: { ok: true, fmt: stale.fmt, text: stale.text, nodes, status: 200, attempts: r.attempts, userinfo: stale.userinfo ?? null },
+              } as { src: string; r: Awaited<ReturnType<typeof fetchSubscription>> };
+            }
+          }
+        }
+        return { src, r };
+      }),
     );
     results.push(...done);
   }
@@ -336,7 +391,7 @@ export async function serveSubscription(
   sources: string[],
 ): Promise<Response> {
   const proxy = (env.FETCH_PROXY ?? '').trim() || (settings.fetchProxy ?? '').trim() || null;
-  const { nodes, links, userinfo, dropped } = await collectNodes(sources, proxy);
+  const { nodes, links, userinfo, dropped } = await collectNodes(sources, proxy, env.KV);
   if (nodes.length === 0) {
     void notify(env, '#订阅失败\n没有解析到节点');
     return textError(422, 'no nodes');
