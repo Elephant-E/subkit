@@ -512,3 +512,11 @@
 - 面板链接列表补齐 8 种客户端（Clash/Mihomo、sing-box、Surge、Loon、Quantumult X、Surfboard、Quantumult、Base64），去掉了「管理员/访客」区分，只保留一个订阅密钥
 - 「源」页改为点「添加」弹窗（多行粘贴，一次加多条）；「节点」页文案去掉「手动」并支持输入后 900ms 自动保存
 - 测试 109/109、tsc 0 error
+
+### 仪表盘重做 + 侧栏比例
+
+- 删除「最近请求」卡片与相关渲染（`/api/status` 的 logs 字段保留但界面不再展示）
+- 新增两张卡：**客户端支持**（sing-box / Mihomo / Surge / Loon / QuanX / Surfboard / Quantumult 各自可导入节点数 + 进度条）、**协议分布**（按协议计数 chips）
+- `/api/nodes` 增加 `clients` 统计（服务端用真实渲染器计数，不是估算）
+- 侧栏 196px → 232px、字号 13.5 → 14.5、内边距增大、图标 15 → 18、圆角 10px
+- 订阅链接标签列宽 62 → 118px，避免「Clash / Mihomo」折行

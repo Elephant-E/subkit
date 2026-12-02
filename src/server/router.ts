@@ -7,6 +7,7 @@ import { handleConfigs } from './routes/configs.ts';
 import { getSettings, putSettings, getSources, putSources } from '../store/settings.ts';
 import { assertPublicTarget, collectNodes, maskPage, serveSubscription } from './subscribe.ts';
 import { nodeKey } from '../render/node-key.ts';
+import { supportedCount } from '../render/clients.ts';
 import { build } from '../pipeline.ts';
 import { json, methodNotAllowed, textError } from './http.ts';
 import { ConfigNotFoundError } from '../store/configs.ts';
@@ -157,11 +158,22 @@ async function route(request: Request, env: Env): Promise<Response> {
         disabled: disabled.has(key),
       };
     });
+    const usable = nodes.filter((n) => !disabled.has(nodeKey(n)));
+    const clients = {
+      singbox: usable.length,
+      mihomo: usable.length,
+      surge: supportedCount('surge', usable),
+      loon: supportedCount('loon', usable),
+      quanx: supportedCount('quanx', usable),
+      surfboard: supportedCount('surfboard', usable),
+      quantumult: supportedCount('quantumult', usable),
+    };
     return json({
       ok: true,
       total: items.length,
       enabled: items.filter((i) => !i.disabled).length,
       failed,
+      clients,
       items,
     });
   }
@@ -202,11 +214,22 @@ async function route(request: Request, env: Env): Promise<Response> {
         disabled: disabled.has(key),
       };
     });
+    const usable = nodes.filter((n) => !disabled.has(nodeKey(n)));
+    const clients = {
+      singbox: usable.length,
+      mihomo: usable.length,
+      surge: supportedCount('surge', usable),
+      loon: supportedCount('loon', usable),
+      quanx: supportedCount('quanx', usable),
+      surfboard: supportedCount('surfboard', usable),
+      quantumult: supportedCount('quantumult', usable),
+    };
     return json({
       ok: true,
       total: items.length,
       enabled: items.filter((i) => !i.disabled).length,
       failed,
+      clients,
       items,
     });
   }
@@ -325,11 +348,22 @@ async function route(request: Request, env: Env): Promise<Response> {
         disabled: disabled.has(key),
       };
     });
+    const usable = nodes.filter((n) => !disabled.has(nodeKey(n)));
+    const clients = {
+      singbox: usable.length,
+      mihomo: usable.length,
+      surge: supportedCount('surge', usable),
+      loon: supportedCount('loon', usable),
+      quanx: supportedCount('quanx', usable),
+      surfboard: supportedCount('surfboard', usable),
+      quantumult: supportedCount('quantumult', usable),
+    };
     return json({
       ok: true,
       total: items.length,
       enabled: items.filter((i) => !i.disabled).length,
       failed,
+      clients,
       items,
     });
   }
@@ -370,11 +404,22 @@ async function route(request: Request, env: Env): Promise<Response> {
         disabled: disabled.has(key),
       };
     });
+    const usable = nodes.filter((n) => !disabled.has(nodeKey(n)));
+    const clients = {
+      singbox: usable.length,
+      mihomo: usable.length,
+      surge: supportedCount('surge', usable),
+      loon: supportedCount('loon', usable),
+      quanx: supportedCount('quanx', usable),
+      surfboard: supportedCount('surfboard', usable),
+      quantumult: supportedCount('quantumult', usable),
+    };
     return json({
       ok: true,
       total: items.length,
       enabled: items.filter((i) => !i.disabled).length,
       failed,
+      clients,
       items,
     });
   }

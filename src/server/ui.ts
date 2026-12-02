@@ -21,13 +21,13 @@ body{background:var(--bg);color:var(--text);font-size:13.5px;line-height:1.5;
   font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
   -webkit-font-smoothing:antialiased}
 .app{display:flex;height:100%}
-aside{width:196px;flex:none;background:var(--side);border-right:1px solid var(--border);
-  padding:14px 10px;display:flex;flex-direction:column;gap:14px}
-.brand{font-size:14.5px;font-weight:650;letter-spacing:-.02em;padding:2px 8px}
-aside nav{display:flex;flex-direction:column;gap:2px}
-aside nav button{display:flex;align-items:center;gap:9px;background:none;border:0;color:var(--text-2);
-  padding:6px 8px;border-radius:var(--r-sm);font-size:13.5px;cursor:pointer;text-align:left;transition:.12s}
-aside nav button svg{width:15px;height:15px;flex:none;opacity:.7}
+aside{width:232px;flex:none;background:var(--side);border-right:1px solid var(--border);
+  padding:18px 12px;display:flex;flex-direction:column;gap:18px}
+.brand{font-size:16px;font-weight:650;letter-spacing:-.02em;padding:2px 10px 6px}
+aside nav{display:flex;flex-direction:column;gap:4px}
+aside nav button{display:flex;align-items:center;gap:11px;background:none;border:0;color:var(--text-2);
+  padding:10px 12px;border-radius:10px;font-size:14.5px;cursor:pointer;text-align:left;transition:.12s}
+aside nav button svg{width:18px;height:18px;flex:none;opacity:.72}
 aside nav button:hover{background:var(--hover);color:var(--text)}
 aside nav button.on{background:var(--card-2);color:var(--text);font-weight:550}
 aside nav button.on svg{opacity:1;color:var(--accent)}
@@ -67,7 +67,7 @@ header.page .sp{flex:1}
 .urls{flex:none}
 .urls .row{display:flex;align-items:center;gap:12px;padding:0 12px;height:38px;border-bottom:1px solid var(--border)}
 .urls .row:last-child{border-bottom:0}
-.urls .k{width:62px;flex:none;font-size:12.5px;color:var(--text-2)}
+.urls .k{width:118px;flex:none;font-size:12.5px;color:var(--text-2);white-space:nowrap}
 .urls .v{flex:1;min-width:0;font-family:ui-monospace,"SF Mono",monospace;font-size:12px;color:var(--text-2);
   overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .urls .row.off .v{color:var(--text-3);opacity:.6}
@@ -132,6 +132,18 @@ td.r{text-align:right;white-space:nowrap}
 .st{display:inline-block;font-size:11px;padding:1px 7px;border-radius:999px;border:1px solid var(--border)}
 .st.ok{color:#7fd1a0;border-color:#2c4f3a}
 .st.bad{color:#ff9a90;border-color:#5a2a26}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.mrow{display:flex;align-items:center;gap:10px;padding:5px 0;font-size:12.5px}
+.mrow .k{width:110px;flex:none;color:var(--text-2)}
+.mrow progress{flex:1;height:6px;appearance:none;border:0;border-radius:999px;background:var(--card-2);overflow:hidden}
+.mrow progress::-webkit-progress-bar{background:var(--card-2);border-radius:999px}
+.mrow progress::-webkit-progress-value{background:var(--accent);border-radius:999px}
+.mrow progress::-moz-progress-bar{background:var(--accent);border-radius:999px}
+.mrow .n{width:44px;text-align:right;font-family:ui-monospace,"SF Mono",monospace;color:var(--text-2)}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{font-size:12px;padding:4px 10px;border-radius:999px;border:1px solid var(--border);color:var(--text-2)}
+.chip b{color:var(--text);font-weight:600;margin-left:6px}
+@media (max-width:900px){.grid2{grid-template-columns:1fr}}
 .stat b{display:block;font-size:20px;font-weight:600;letter-spacing:.2px}
 .stat span{display:block;margin-top:3px;font-size:12px;color:var(--text-3)}
 .body.tight{padding:0}
@@ -211,10 +223,17 @@ td.r{text-align:right;white-space:nowrap}
 
       <div class="card urls" id="urls"></div>
 
-      <section class="card panel full">
-          <div class="card-head"><span class="card-title">最近请求</span></div>
-          <div class="body"><pre id="log-body" class="empty">—</pre></div>
-        </section>
+      <div class="grid2">
+        <div class="card">
+          <div class="card-head"><span class="card-title">客户端支持</span><span class="meta" id="client-total"></span></div>
+          <div class="body" id="client-matrix"></div>
+        </div>
+        <div class="card">
+          <div class="card-head"><span class="card-title">协议分布</span><span class="meta" id="type-total"></span></div>
+          <div class="body" id="type-chips"></div>
+        </div>
+      </div>
+
     </section>
 
     <section id="view-sources" class="view hide">
@@ -514,21 +533,35 @@ function fmtBytes(n) {
 async function loadOverview() {
   const [status, nodes] = await Promise.all([api('/api/status'), api('/api/nodes')]);
   if (!status || !nodes) return;
+
+  const clients = nodes.clients || {};
+  const total = nodes.enabled || 1;
+  const matrix = [
+    ['sing-box', clients.singbox || 0],
+    ['Mihomo', clients.mihomo || 0],
+    ['Surge', clients.surge || 0],
+    ['Loon', clients.loon || 0],
+    ['Quantumult X', clients.quanx || 0],
+    ['Surfboard', clients.surfboard || 0],
+    ['Quantumult', clients.quantumult || 0],
+  ];
+  document.getElementById('client-total').textContent = '共 ' + (nodes.enabled || 0) + ' 个启用节点';
+  document.getElementById('client-matrix').innerHTML = matrix.map(([name, n]) => {
+    const pct = total > 0 ? Math.round((n / total) * 100) : 0;
+    return '<div class="mrow"><span class="k">' + name + '</span><progress max="100" value="' + pct + '"></progress><span class="n">' + n + '</span></div>';
+  }).join('');
+
+  const byType = {};
+  (nodes.items || []).filter((n) => !n.disabled).forEach((n) => { byType[n.type] = (byType[n.type] || 0) + 1; });
+  const entries = Object.entries(byType).sort((a, b) => b[1] - a[1]);
+  document.getElementById('type-total').textContent = entries.length + ' 种协议';
+  document.getElementById('type-chips').innerHTML = entries.map(([k, v]) => '<span class="chip">' + k + '<b>' + v + '</b></span>').join('') || '<span class="empty">没有节点</span>';
   document.getElementById('ov-nodes').textContent = String(nodes.enabled ?? 0);
   document.getElementById('ov-sources').textContent = String(status.sources ?? 0);
   document.getElementById('ov-failed').textContent = String((status.sourceStatus || []).filter((x) => !x.ok).length);
   document.getElementById('ov-state').textContent = status.enabled ? '已开启' : '已关闭';
   const latest = (status.sourceStatus || []).map((x) => x.updatedAt).sort().pop();
   document.getElementById('ov-updated').textContent = latest ? '更新于 ' + new Date(latest).toLocaleString() : '';
-}
-
-async function loadStatus() {
-  const data = await api('/api/status');
-  if (!data) return;
-  const body = document.getElementById('log-body');
-  const logLines = (data.logs || []).map((l) =>
-    new Date(l.at).toLocaleTimeString() + '  ' + l.format + '  ' + l.nodes + '/' + l.skipped + '  ' + l.ms + 'ms  ' + String(l.ua || '-').slice(0, 20));
-  if (body) body.textContent = logLines.length ? logLines.join(NL) : '暂无请求';
 }
 
 async function loadSubs() {
@@ -922,7 +955,6 @@ document.getElementById('node-disable-all').addEventListener('click', async () =
 
 loadSubs();
 loadSources();
-loadStatus();
 loadOverview();
 loadNodes();
 </script>
