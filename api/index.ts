@@ -51,6 +51,9 @@ export default async function handler(req: any, res: any): Promise<void> {
     TG_ID: process.env.TG_ID,
     TRUST_PROXY: process.env.TRUST_PROXY,
     ADMIN_PATH: process.env.ADMIN_PATH,
+    RATE_LIMIT_SUB: process.env.RATE_LIMIT_SUB,
+    RATE_LIMIT_ADMIN: process.env.RATE_LIMIT_ADMIN,
+    RATE_LIMIT_WINDOW: process.env.RATE_LIMIT_WINDOW,
     PANEL_SALT: process.env.PANEL_SALT,
   });
   res.statusCode = response.status;

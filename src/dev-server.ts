@@ -43,6 +43,9 @@ const server = createServer(async (req, res) => {
       SUB_NAME: process.env.SUB_NAME,
       TRUST_PROXY: process.env.TRUST_PROXY,
       ADMIN_PATH: process.env.ADMIN_PATH,
+      RATE_LIMIT_SUB: process.env.RATE_LIMIT_SUB,
+      RATE_LIMIT_ADMIN: process.env.RATE_LIMIT_ADMIN,
+      RATE_LIMIT_WINDOW: process.env.RATE_LIMIT_WINDOW,
       PANEL_SALT: process.env.PANEL_SALT,
       ALLOW_PRIVATE_SOURCES: process.env.ALLOW_PRIVATE_SOURCES,
     });
