@@ -1,10 +1,12 @@
 import { detect, USABLE } from './detect.ts';
+import { cookieHeaderFrom, parseChallenge, passChallenge, solveChallenge } from './anubis.ts';
 import type { ProxyNode } from '../parsers/types.ts';
 
 export const CLIENT_UA = [
-  'v2rayN/6.31',
+  'sing-box/1.11.0',
+  'clash-verge/v2.0.0',
   'clash.meta',
-  'sing-box 1.11.0',
+  'v2rayN/6.31',
   'Shadowrocket/2.2.62',
 ];
 
@@ -116,6 +118,40 @@ export async function fetchSubscription(url: string, options: FetchOptions = {})
       if (verbose) console.log(`  ${ua} -> ${resp.status} ${text.length}B`);
       const d = detect(text);
       attempts.push({ ua, status: resp.status, size: text.length, fmt: d.fmt });
+
+      if (!USABLE.includes(d.fmt)) {
+        const challenge = parseChallenge(text);
+        if (challenge) {
+          const solution = await solveChallenge(challenge);
+          if (solution) {
+            const cookies = await passChallenge(url, challenge, solution, cookieHeaderFrom(resp), ua).catch(() => null);
+            if (cookies) {
+              try {
+                const retry = await fetch(targetOf(url, options.proxy), {
+                  headers: { 'User-Agent': ua, cookie: cookies },
+                  signal: AbortSignal.timeout(Math.min(timeoutMs, 15000)),
+                });
+                const retryText = await retry.text();
+                const rd = detect(retryText);
+                attempts.push({ ua, status: retry.status, size: retryText.length, fmt: `anubis->${rd.fmt}` });
+                if (USABLE.includes(rd.fmt)) {
+                  if (host) {
+                    if (uaCache.size > 500) uaCache.clear();
+                    uaCache.set(host, ua);
+                  }
+                  return {
+                    ok: true, fmt: rd.fmt, text: rd.text, nodes: rd.nodes, ua,
+                    status: retry.status, attempts,
+                    userinfo: retry.headers.get('subscription-userinfo'),
+                  };
+                }
+              } catch {
+                /* 交给下一个 UA */
+              }
+            }
+          }
+        }
+      }
 
       if (USABLE.includes(d.fmt)) {
         if (host) {

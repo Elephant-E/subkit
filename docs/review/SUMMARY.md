@@ -413,3 +413,16 @@
 - **QuanX/Quantumult 把 REALITY 伪造成 `over-tls`** → 改为跳过（Surge/Loon 仍保留）
 - 新增 `scripts/scenario.ts`（生成 out/scenario/* 供人眼与内核校验）与 `tests/scenario.test.ts`（7 组断言：解码、最终 outbound 引用、名称无重复、计数自洽、ss2022/REALITY 的支持矩阵）
 - 实测：sing-box 1.11/1.14/1.15 `check` 通过、`mihomo -t` 通过；测试 97/97
+
+### 真实订阅联调（EMOS / Anubis 防护）
+
+用户提供的 `https://emos.1e.lol/c/?token=…` 实测：
+- 浏览器 UA → 返回 7KB 的 **Anubis** bot 挑战页（HTML），从 Cloudflare Workers 出口请求时**所有 UA 都被挑战**
+- 住宅 IP + `sing-box/1.11.0` UA 可拿到 sing-box JSON（11 个 hysteria2 节点）
+
+处理：
+- 新增 `src/fetch/anubis.ts`：解析 `anubis_challenge`、按 difficulty 求 SHA-256 proof-of-work（难度 2 实测 5ms）、走 `pass-challenge` 换 cookie 并重试原地址
+- `subfetch` 在检测到挑战页时自动求解一次，成功则按正常流程返回
+- `sanitizeNode()`：真实订阅的节点带 `version/network/udp` 等 Clash 专用字段，sing-box 会 `unknown field` 直接拒整份配置 → 入口统一剔除（实测 1.11/1.14 `check` 由 FAIL 变 OK）
+- 客户端 UA 顺序调整：`sing-box/1.11.0`、`clash-verge/v2.0.0` 优先
+- 新增 `tests/anubis.test.ts`（挑战解析、求解与失败上限、cookie 归一化）

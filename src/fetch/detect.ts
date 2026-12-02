@@ -1,5 +1,6 @@
 import { parse as parseYaml } from 'yaml';
 import { fromMihomoConfig } from '../transform/from-mihomo.ts';
+import { sanitizeNode } from '../parsers/sanitize.ts';
 import type { ProxyNode } from '../parsers/types.ts';
 
 export const FMT_URI = 'uri-list';
@@ -89,7 +90,7 @@ function structured(text: string): { fmt: string; nodes: ProxyNode[] } | null {
   if (Array.isArray(obj.outbounds) && obj.outbounds.length > 0) {
     const nodes = (obj.outbounds as Record<string, unknown>[])
       .filter((o) => !['selector', 'urltest', 'direct', 'block', 'dns'].includes(String(o.type)))
-      .map((o) => o as unknown as ProxyNode)
+      .map((o) => sanitizeNode(o as unknown as ProxyNode))
       .filter((o) => o.server && o.server_port);
     if (nodes.length > 0) return { fmt: FMT_SINGBOX, nodes };
   }
