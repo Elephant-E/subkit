@@ -205,6 +205,7 @@ input[type=checkbox]{accent-color:var(--accent);width:15px;height:15px;margin:0;
 label.check{display:inline-flex;align-items:center;gap:8px;font-size:13px;color:var(--text-2);cursor:pointer}
 .field>span{font-size:11.5px;color:var(--text-3)}
 .form{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:14px 18px;padding:14px 16px}
+.form .full{grid-column:1/-1}
 .form textarea{height:300px}
 .grid2{display:grid;grid-template-columns:1fr 1fr;gap:16px}
 .check{display:flex;align-items:center;gap:7px;color:var(--text-2);font-size:12.5px;cursor:pointer}
@@ -382,66 +383,63 @@ label.check{display:inline-flex;align-items:center;gap:8px;font-size:13px;color:
         <button class="btn primary" id="save-settings">保存</button>
       </header>
 
-      <div class="card scroll">
-        <div class="card-head"><span class="card-title">访问</span></div>
+      <div class="card">
+        <div class="card-head"><span class="card-title">订阅</span><span class="meta">决定订阅地址与默认内核版本</span></div>
         <div class="form">
-          <div class="grid2">
-            <label class="field"><span>订阅密钥</span>
-              <div class="bar"><input type="text" id="set-token"/><button class="btn" data-rotate="main">轮换</button></div>
-            </label>
-          </div>
-          <label class="field"><span>策略组名（仅 Surge/Loon/QuanX/Surfboard/Quantumult）</span><input type="text" id="set-group" placeholder="PROXY"/></label>
-        </div>
-
-        <div class="card-head sec"><span class="card-title">节点命名</span></div>
-        <div class="form">
-          <div class="bar bar-lg">
-            <label class="check"><input type="checkbox" id="set-emoji"/><span>国旗 emoji</span></label>
-            <label class="check"><input type="checkbox" id="set-prefix"/><span>序号前缀</span></label>
-            <label class="check"><input type="checkbox" id="set-sort"/><span>按名称排序</span></label>
-          </div>
-        </div>
-
-        <div class="card-head sec"><span class="card-title">流量显示</span></div>
-        <div class="form">
-          <div class="grid2">
-            <label class="field"><span>总量 GB</span><input type="text" id="set-total" placeholder="0"/></label>
-            <label class="field"><span>已用 GB</span><input type="text" id="set-used" placeholder="0"/></label>
-            <label class="field"><span>到期时间戳（秒）</span><input type="text" id="set-expire" placeholder="0"/></label>
-          </div>
-        </div>
-
-        <div class="card-head sec"><span class="card-title">伪装</span></div>
-        <div class="form">
-          <div class="grid2">
-            <label class="field"><span>模式</span>
-              <select id="set-mask">
-                <option value="off">关闭（404）</option>
-                <option value="nginx">nginx 欢迎页</option>
-                <option value="redirect">302 跳转</option>
-                <option value="proxy">反向代理</option>
-              </select>
-            </label>
-            <label class="field"><span>目标地址</span><input type="text" id="set-mask-target" placeholder="https://example.com"/></label>
-          </div>
-        </div>
-
-        <div class="card-head sec"><span class="card-title">抓取代理</span></div>
-        <div class="form">
-          <label class="field"><span>订阅抓取代理（可选，形如 https://proxy/?url=）</span><input type="text" id="set-fetch-proxy" placeholder="留空则直连"/></label>
-          <label class="field"><span>客户端更新间隔（小时）</span><input type="number" id="set-update-interval" min="1" max="168" placeholder="6"/></label>
-        </div>
-
-        <div class="card-head sec"><span class="card-title">默认版本</span></div>
-        <div class="form">
-          <label class="field"><span>未绑定 sing-box 模板时使用的版本</span>
+          <label class="field"><span>订阅密钥</span>
+            <div class="bar"><input type="text" id="set-token"/><button class="btn" data-rotate="main">轮换</button></div>
+          </label>
+          <label class="field"><span>默认版本（未绑定 sing-box 模板时使用）</span>
             <select id="set-version">
               <option value="1.15">1.15</option><option value="1.14">1.14</option>
               <option value="1.13">1.13</option><option value="1.12">1.12</option><option value="1.11">1.11</option>
             </select>
           </label>
+          <label class="field"><span>客户端更新间隔（小时）</span><input type="number" id="set-update-interval" min="1" max="168" placeholder="6"/></label>
         </div>
+      </div>
 
+      <div class="card">
+        <div class="card-head"><span class="card-title">节点输出</span><span class="meta">影响节点名称与文本客户端的分组名</span></div>
+        <div class="form">
+          <label class="field full"><span>策略组名（仅 Surge / Loon / QuanX / Surfboard / Quantumult）</span><input type="text" id="set-group" placeholder="PROXY"/></label>
+          <div class="bar bar-lg full">
+            <label class="check"><input type="checkbox" id="set-emoji"/><span>国旗 emoji</span></label>
+            <label class="check"><input type="checkbox" id="set-prefix"/><span>序号前缀</span></label>
+            <label class="check"><input type="checkbox" id="set-sort"/><span>按名称排序</span></label>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-head"><span class="card-title">流量展示</span><span class="meta">会以 Subscription-Userinfo 返回给客户端，留空则显示源站数据</span></div>
+        <div class="form">
+          <label class="field"><span>总量（GB）</span><input type="text" id="set-total" placeholder="0"/></label>
+          <label class="field"><span>已用（GB）</span><input type="text" id="set-used" placeholder="0"/></label>
+          <label class="field"><span>到期时间戳（秒）</span><input type="text" id="set-expire" placeholder="0"/></label>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-head"><span class="card-title">抓取</span><span class="meta">来源被墙或启用了 bot 防护时，填一个转发代理</span></div>
+        <div class="form">
+          <label class="field full"><span>抓取代理（形如 https://proxy/?url= ，留空则直连）</span><input type="text" id="set-fetch-proxy" placeholder="留空则直连"/></label>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-head"><span class="card-title">伪装</span><span class="meta">非订阅路径的响应方式，用于隐藏面板</span></div>
+        <div class="form">
+          <label class="field"><span>模式</span>
+            <select id="set-mask">
+              <option value="off">关闭（404）</option>
+              <option value="nginx">nginx 欢迎页</option>
+              <option value="redirect">302 跳转</option>
+              <option value="proxy">反向代理</option>
+            </select>
+          </label>
+          <label class="field"><span>目标地址</span><input type="text" id="set-mask-target" placeholder="https://example.com"/></label>
+        </div>
       </div>
     </section>
   </main>
