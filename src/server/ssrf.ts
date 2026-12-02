@@ -119,5 +119,7 @@ export async function assertPublicTarget(rawUrl: string, options: SsrfOptions = 
   if (options.allowPrivate) return true;
   if (!u.hostname || isPrivateHost(u.hostname)) return false;
   if (!dnsCheckEnabled) return true;
+  // IP 字面量已由 isPrivateHost 判定，无需再做 DNS 查询
+  if (/^[\d.]+$/.test(u.hostname) || u.hostname.includes(':')) return true;
   return !(await resolvesPrivate(u.hostname));
 }

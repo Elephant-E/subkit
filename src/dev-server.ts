@@ -48,6 +48,7 @@ const server = createServer(async (req, res) => {
       RATE_LIMIT_WINDOW: process.env.RATE_LIMIT_WINDOW,
       PANEL_SALT: process.env.PANEL_SALT,
       ALLOW_PRIVATE_SOURCES: process.env.ALLOW_PRIVATE_SOURCES,
+      SSRF_DNS_CHECK: process.env.SSRF_DNS_CHECK,
     });
     res.writeHead(response.status, Object.fromEntries(response.headers.entries()));
     const buf = Buffer.from(await response.arrayBuffer());

@@ -779,3 +779,8 @@
 
 - sing-box 选择器不再包含 shadowtls 伴生出站（只能被 detour 引用）
 - `&sub` 导出的 ss 链接回填 `?shadow-tls=<b64>`（host/password/version 取自伴生节点），重新导入不会退化成普通 ss
+
+### 收敛后收尾（r21 的 P2）
+
+- SSRF：IP 字面量不再走 DoH（`1.1.1.1` 这类公网 IP 之前会被空 Answer 误判），私网字面量仍拦
+- `SSRF_DNS_CHECK` 在 worker / api / dev-server 三个入口都透传
