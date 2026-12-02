@@ -2,17 +2,15 @@ import { test } from 'node:test';
 import assert from 'node:assert';
 import { handleRequest, resetRateLimit } from '../src/server/router.ts';
 import { MemoryKV } from '../src/store/kv.ts';
-import { sha256Hex } from '../src/server/auth.ts';
 import { getSettings, putSettings, putSources } from '../src/store/settings.ts';
 import { listConfigs, saveConfig } from '../src/store/configs.ts';
 import worker from '../src/worker.ts';
 
 const ADMIN = 'adm';
-const HASH = await sha256Hex(ADMIN);
 
 function req(path: string, init?: RequestInit) {
   const headers = new Headers(init?.headers ?? {});
-  if (!headers.has('cookie')) headers.set('cookie', `subkit_admin=${HASH}`);
+  if (!headers.has('cookie')) headers.set('cookie', 'subkit_panel=panel');
   return new Request(`http://localhost${path}`, { ...init, headers });
 }
 
@@ -36,7 +34,7 @@ test('坏 settings 会备份并回落到默认值', async () => {
 
 test('KV 写失败时 API 返回 500 且不吞错', async () => {
   const inner = new MemoryKV();
-  const env = { KV: flakyKV(inner, (op) => op === 'put') as never, ADMIN_TOKEN: ADMIN };
+  const env = { KV: flakyKV(inner, (op) => op === 'put') as never, ADMIN_PATH: 'panel' };
   const res = await handleRequest(
     req('/api/settings', { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ enabled: true }) }),
     env as never,
@@ -47,7 +45,7 @@ test('KV 写失败时 API 返回 500 且不吞错', async () => {
 
 test('KV 读失败时列表接口 500', async () => {
   const inner = new MemoryKV();
-  const env = { KV: flakyKV(inner, (op) => op === 'list') as never, ADMIN_TOKEN: ADMIN };
+  const env = { KV: flakyKV(inner, (op) => op === 'list') as never, ADMIN_PATH: 'panel' };
   const res = await handleRequest(req('/api/configs'), env as never);
   assert.equal(res.status, 500);
 });
@@ -63,7 +61,7 @@ test('配置列表在 meta 损坏时降级', async () => {
 test('限流阈值可配置', async () => {
   resetRateLimit();
   const kv = new MemoryKV();
-  const env = { KV: kv, ADMIN_TOKEN: ADMIN, RATE_LIMIT_SUB: '2' };
+  const env = { KV: kv, ADMIN_PATH: 'panel', RATE_LIMIT_SUB: '2' };
   await handleRequest(req('/api/settings', { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ enabled: true }) }), env as never);
   await handleRequest(req('/api/sources', { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ sources: ['ss://YWVzLTI1Ni1nY206cGFzczE@1.2.3.4:8388#A'] }) }), env as never);
   const item = (await (await handleRequest(req('/api/settings'), env as never)).json()).item;

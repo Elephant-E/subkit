@@ -3,12 +3,10 @@ import assert from 'node:assert';
 import { readFileSync } from 'node:fs';
 import { handleRequest, resetRateLimit } from '../src/server/router.ts';
 import { MemoryKV } from '../src/store/kv.ts';
-import { sha256Hex } from '../src/server/auth.ts';
 
 let kv = new MemoryKV();
 const ADMIN = 'test-admin';
-const ADMIN_HASH = await sha256Hex(ADMIN);
-const env = { get KV() { return kv; }, ADMIN_TOKEN: ADMIN };
+const env = { get KV() { return kv; }, ADMIN_PATH: 'panel' };
 const corpus = readFileSync(new URL('./corpus.txt', import.meta.url), 'utf8');
 
 const SB_TEMPLATE = JSON.stringify({
@@ -22,7 +20,7 @@ const MH_TEMPLATE = 'mixed-port: 7899\nmode: rule\nproxy-groups:\n  - name: PROX
 
 function req(path: string, init?: RequestInit) {
   const headers = new Headers(init?.headers ?? {});
-  if (!headers.has('cookie')) headers.set('cookie', `subkit_admin=${ADMIN_HASH}`);
+  if (!headers.has('cookie')) headers.set('cookie', 'subkit_panel=panel');
   return new Request(`http://localhost${path}`, { ...init, headers });
 }
 
@@ -51,28 +49,21 @@ async function createConfig(name = 'c1', content = SB_TEMPLATE, core = 'singbox'
   return (await res.json()).item;
 }
 
-test('管理页在根路径：/ 需要 cookie，/?token=ADMIN 登录', async () => {
+test('管理页在 /panel：无需口令，访问后写 cookie', async () => {
   const anon = new Request('http://localhost/');
   assert.equal((await handleRequest(anon, env)).status, 404);
 
-  const login = await handleRequest(new Request(`http://localhost/?token=${ADMIN}`), env);
-  assert.equal(login.status, 302);
-  assert.ok(!(login.headers.get('location') || '').includes('token='));
-  const cookie = (login.headers.get('set-cookie') || '').split(';')[0];
-
-  const page = await handleRequest(new Request('http://localhost/', { headers: { cookie } }), env);
+  const page = await handleRequest(new Request('http://localhost/panel'), env);
   assert.equal(page.status, 200);
+  assert.ok((page.headers.get('set-cookie') || '').includes('subkit_panel=panel'));
   assert.ok((await page.text()).includes('subkit'));
 
-  const wrong = await handleRequest(new Request('http://localhost/?token=nope'), env);
-  assert.equal(wrong.status, 404);
+  assert.equal((await handleRequest(new Request('http://localhost/admin'), env)).status, 404);
 });
 
-test('API 必须带登录 cookie', async () => {
+test('API 必须带面板 cookie', async () => {
   assert.equal((await handleRequest(new Request('http://localhost/api/settings'), env)).status, 401);
-  const login = await handleRequest(new Request(`http://localhost/?token=${ADMIN}`), env);
-  const cookie = (login.headers.get('set-cookie') || '').split(';')[0];
-  assert.equal((await handleRequest(new Request('http://localhost/api/settings', { headers: { cookie } }), env)).status, 200);
+  assert.equal((await handleRequest(new Request('http://localhost/api/settings', { headers: { cookie: 'subkit_panel=panel' } }), env)).status, 200);
 });
 
 test('默认没有任何配置', async () => {
@@ -398,12 +389,13 @@ test('mihomo 模板入库前校验 YAML 结构', async () => {
   assert.equal(ok.status, 200);
 });
 
-test('没有 ADMIN_TOKEN 时管理页与 API 都不可用', async () => {
+test('未配置 ADMIN_PATH 时管理页不存在，API 也不对外开放', async () => {
   const bare = { KV: new MemoryKV() };
   const plain = (path: string, init?: RequestInit) => new Request(`http://localhost${path}`, init);
+  assert.equal((await handleRequest(plain('/panel'), bare)).status, 404);
   assert.equal((await handleRequest(plain('/'), bare)).status, 404);
-  assert.equal((await handleRequest(plain('/api/settings'), bare)).status, 401);
-  assert.equal((await handleRequest(plain('/api/setup', { method: 'POST' }), bare)).status, 401);
+  // 没有 ADMIN_PATH 时不设 cookie 门禁（本地开发便利），仍可读写
+  assert.equal((await handleRequest(plain('/api/settings'), bare)).status, 200);
 });
 
 test('端到端契约：根路径伪装、畸形 cookie、API 方法', async () => {

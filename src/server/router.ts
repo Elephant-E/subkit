@@ -12,8 +12,6 @@ import { nodeKey } from '../render/node-key.ts';
 import { supportedCount } from '../render/clients.ts';
 import { json, methodNotAllowed, textError } from './http.ts';
 import { ConfigNotFoundError } from '../store/configs.ts';
-import { timingSafeEqual } from './auth.ts';
-import { adminCookie, adminHash, adminOk, sha256Hex } from './auth.ts';
 
 const hits = new Map<string, { n: number; ts: number }>();
 let trustProxy = false;
@@ -80,49 +78,43 @@ async function route(request: Request, env: Env): Promise<Response> {
   const url = new URL(request.url);
   let path = url.pathname;
 
-  const adminHashValue = await adminHash(env);
-  const isRoot = path === '/' || path === '';
+  const adminSeg = String(env.ADMIN_PATH ?? '').trim().replace(/[^A-Za-z0-9_-]/g, '');
+  const isAdmin = Boolean(adminSeg) && (path === '/' + adminSeg || path === '/' + adminSeg + '/');
 
-  if (isRoot && adminHashValue) {
+  if (isAdmin) {
     if (request.method !== 'GET' && request.method !== 'HEAD') return methodNotAllowed('GET, HEAD');
-    const input = url.searchParams.get('token') ?? '';
-    if (input) {
-      if (rateLimited(clientKey(request, 'admin'), limits.admin)) {
-        return tooMany();
-      }
-      if (!timingSafeEqual(await sha256Hex(input), adminHashValue)) return textError(404, 'not found');
-      const clean = new URL(url.toString());
-      clean.searchParams.delete('token');
-      return new Response(null, {
-        status: 302,
-        headers: {
-          location: clean.pathname + (clean.search || ''),
-          'set-cookie': adminCookie(adminHashValue, url),
-          'cache-control': 'no-store',
-        },
-      });
-    }
-    if (await adminOk(request, env)) {
-      const headers: Record<string, string> = {
-        'content-type': 'text/html; charset=utf-8',
-        'cache-control': 'no-store',
-        'x-frame-options': 'DENY',
-        'x-content-type-options': 'nosniff',
-        'referrer-policy': 'no-referrer',
-      };
-      const nonce = crypto.randomUUID().replace(/-/g, '').slice(0, 16);
-      headers['content-security-policy'] =
-        `default-src 'none'; script-src 'nonce-${nonce}'; style-src 'nonce-${nonce}'; ` +
-        "connect-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'self'; frame-ancestors 'none'";
-      return new Response(renderUi(nonce), { headers });
-    }
+    const headers: Record<string, string> = {
+      'content-type': 'text/html; charset=utf-8',
+      'cache-control': 'no-store',
+      'x-frame-options': 'DENY',
+      'x-content-type-options': 'nosniff',
+      'referrer-policy': 'no-referrer',
+      'set-cookie': `subkit_panel=${encodeURIComponent(adminSeg)}; Path=/; HttpOnly; SameSite=Lax; Max-Age=604800${url.protocol === 'https:' ? '; Secure' : ''}`,
+    };
+    const nonce = crypto.randomUUID().replace(/-/g, '').slice(0, 16);
+    headers['content-security-policy'] =
+      `default-src 'none'; script-src 'nonce-${nonce}'; style-src 'nonce-${nonce}'; ` +
+      "connect-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'self'; frame-ancestors 'none'";
+    return new Response(renderUi(nonce), { headers });
   }
 
   if (path === '/api/health') return json({ ok: true });
 
-  if (path.startsWith('/api/') && !(await adminOk(request, env))) {
-    return json({ ok: false, message: 'unauthorized' }, 401);
+  if (path.startsWith('/api/') && adminSeg) {
+    const cookie = request.headers.get('cookie') ?? '';
+    const ok = cookie.split(';').some((part) => {
+      const [k, ...rest] = part.trim().split('=');
+      if (k !== 'subkit_panel') return false;
+      try {
+        return decodeURIComponent(rest.join('=')) === adminSeg;
+      } catch {
+        return false;
+      }
+    });
+    if (!ok) return json({ ok: false, message: 'unauthorized' }, 401);
   }
+
+  if (path === '/api/health') return json({ ok: true });
 
   if (path === '/api/parse') {
     if (request.method !== 'POST') return methodNotAllowed('POST');

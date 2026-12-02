@@ -2,18 +2,16 @@ import { test, beforeEach } from 'node:test';
 import assert from 'node:assert';
 import { handleRequest, resetRateLimit } from '../src/server/router.ts';
 import { MemoryKV } from '../src/store/kv.ts';
-import { sha256Hex } from '../src/server/auth.ts';
 
 const ADMIN = 'admin-pass';
-const HASH = await sha256Hex(ADMIN);
 let kv = new MemoryKV();
-const env = { get KV() { return kv; }, ADMIN_TOKEN: ADMIN } as {
-  KV: MemoryKV; ADMIN_TOKEN: string; TRUST_PROXY?: string; SUB_NAME?: string; FETCH_PROXY?: string;
+const env = { get KV() { return kv; }, ADMIN_PATH: 'panel' } as {
+  KV: MemoryKV; ADMIN_PATH: string; TRUST_PROXY?: string; SUB_NAME?: string; FETCH_PROXY?: string;
 };
 
 function req(path: string, init?: RequestInit) {
   const headers = new Headers(init?.headers ?? {});
-  if (!headers.has('cookie')) headers.set('cookie', `subkit_admin=${HASH}`);
+  if (!headers.has('cookie')) headers.set('cookie', 'subkit_panel=panel');
   return new Request(`http://localhost${path}`, { ...init, headers });
 }
 
@@ -69,17 +67,14 @@ test('订阅：无节点 422、关闭 403、错误 token 401、HEAD 可用', asy
   assert.equal((await handleRequest(new Request(`http://localhost/sub?token=${item.token}&clash`, { method: 'POST' }), env)).status, 405);
 });
 
-test('限流：订阅 60/分、登录 10/分', async () => {
+test('限流：订阅 60/分', async () => {
   const item = (await (await handleRequest(req('/api/settings'), env)).json()).item;
   await handleRequest(req('/api/sources', { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ sources: ['ss://YWVzLTI1Ni1nY206cGFzczE@1.2.3.4:8388#A'] }) }), env);
   let last = 0;
   for (let i = 0; i < 62; i += 1) last = (await handleRequest(new Request(`http://localhost/sub?token=${item.token}&sb`), env)).status;
   assert.equal(last, 429);
 
-  resetRateLimit();
-  let login = 0;
-  for (let i = 0; i < 12; i += 1) login = (await handleRequest(new Request(`http://localhost/?token=bad${i}`), env)).status;
-  assert.equal(login, 429);
+
 });
 
 test('配置：404/409/400 与坏数据', async () => {

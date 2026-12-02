@@ -51,6 +51,7 @@ export default async function handler(req: any, res: any): Promise<void> {
     TG_ID: process.env.TG_ID,
     TRUST_PROXY: process.env.TRUST_PROXY,
     ADMIN_TOKEN: process.env.ADMIN_TOKEN,
+    ADMIN_PATH: process.env.ADMIN_PATH,
   });
   res.statusCode = response.status;
   response.headers.forEach((v, k) => res.setHeader(k, v));

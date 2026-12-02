@@ -7,6 +7,7 @@ binding = "SUBKIT_KV"
 id = "00000000000000000000000000000000"
 
 [vars]
+ADMIN_PATH = "panel"
 TRUST_PROXY = "1"
 # 可选：拉取订阅的转发前缀，例如 "https://your-proxy.example.com/?url="
 # FETCH_PROXY = ""

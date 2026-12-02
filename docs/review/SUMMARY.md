@@ -603,3 +603,10 @@
 - 模板列表新增「使用」列：每行一个开关，打开即绑定该内核的模板（同内核互斥），关闭恢复内置模板；绑定的行显示「使用中」标签
 - 移除随之无用的 `configOptions`、`save-bind` 处理与下拉渲染
 - 实测：点 mh1 开关 → `mihomoConfigId` 写入、toast「已设为 mihomo 模板」、行内显示「使用中」
+
+### 管理入口改回「自定义路径词」，订阅密钥对齐
+
+- 管理入口由 `/?token=` 改为 `/<ADMIN_PATH>`（当前 `panel`）：打开即渲染面板并写 `subkit_panel=<路径>` cookie；`/api/*` 只认这个 cookie
+- 根路径 `/` 恢复 404（不再能直接进主页）；`ADMIN_TOKEN`/登录页/cookie 哈希那套全部删除（`src/server/auth.ts` 已移除）
+- 三个入口（worker / dev-server / vercel）都透传 `ADMIN_PATH`，`wrangler.toml [vars] ADMIN_PATH = "panel"`
+- 订阅密钥改为与旧项目一致的 32 位十六进制
