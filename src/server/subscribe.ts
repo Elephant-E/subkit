@@ -408,7 +408,7 @@ export async function serveSubscription(
   const { nodes, links, userinfo, dropped } = await collectNodes(sources, proxy, env.KV);
   const usable = filterDisabled(nodes, settings.disabledNodes);
   if (usable.length === 0) {
-    recordRequest({
+    await recordRequest({
       at: new Date().toISOString(),
       format: 'failed',
       token: url.searchParams.get('token') ? 'query' : 'path',
@@ -456,7 +456,7 @@ export async function serveSubscription(
     headers['x-subkit-nodes'] = String(list.length);
     headers['x-subkit-skipped'] = String(Math.max(0, named.length - list.length));
     void notify(env, `#获取订阅\n格式 base64 · ${list.length} 节点`);
-    recordRequest({ ...logBase, at: new Date().toISOString(), nodes: list.length, skipped: Math.max(0, named.length - list.length), ms: Date.now() - started }, env.KV);
+    await await recordRequest({ ...logBase, at: new Date().toISOString(), nodes: list.length, skipped: Math.max(0, named.length - list.length), ms: Date.now() - started }, env.KV);
     return new Response(b64(list.join('\n')), { headers: { ...headers, 'content-type': 'text/plain; charset=utf-8' } });
   }
 
@@ -470,7 +470,7 @@ export async function serveSubscription(
     const ok = supportedCount(target, named);
     headers['x-subkit-nodes'] = String(ok);
     headers['x-subkit-skipped'] = String(named.length - ok);
-    recordRequest({ ...logBase, at: new Date().toISOString(), nodes: ok, skipped: named.length - ok, ms: Date.now() - started }, env.KV);
+    await await recordRequest({ ...logBase, at: new Date().toISOString(), nodes: ok, skipped: named.length - ok, ms: Date.now() - started }, env.KV);
     void notify(env, `#获取订阅\n格式 ${target} · ${ok}/${named.length} 节点`);
     return new Response(text, { headers: { ...headers, 'content-type': 'text/plain; charset=utf-8' } });
   }
@@ -479,7 +479,7 @@ export async function serveSubscription(
   const version = config?.version || settings.defaultVersion || '1.15';
   headers['x-subkit-version'] = version;
   const out = await build(buildInputFor(config, target, named, version));
-  recordRequest({ ...logBase, at: new Date().toISOString(), nodes: out.written, skipped: Math.max(0, named.length - out.written), ms: Date.now() - started }, env.KV);
+  await recordRequest({ ...logBase, at: new Date().toISOString(), nodes: out.written, skipped: Math.max(0, named.length - out.written), ms: Date.now() - started }, env.KV);
   headers['x-subkit-nodes'] = String(out.written);
   headers['x-subkit-skipped'] = String(Math.max(0, named.length - out.written));
   const body = target === 'mihomo' ? (out.yaml ?? '') : (out.json ?? '');

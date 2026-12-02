@@ -140,13 +140,13 @@ const LOGS_KEY = 'status:logs';
 const logs: RequestLog[] = [];
 let lastPersist = 0;
 
-export function recordRequest(entry: RequestLog, kv?: KV): void {
+export async function recordRequest(entry: RequestLog, kv?: KV): Promise<void> {
   logs.unshift(entry);
   if (logs.length > MAX_LOGS) logs.length = MAX_LOGS;
   if (!kv) return;
   if (Date.now() - lastPersist < PERSIST_INTERVAL_MS) return;
   lastPersist = Date.now();
-  void persist(kv, entry);
+  await persist(kv, entry);
 }
 
 async function persist(kv: KV, entry: RequestLog): Promise<void> {
