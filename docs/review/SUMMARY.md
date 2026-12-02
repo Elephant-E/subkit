@@ -339,3 +339,9 @@
   - `router.ts` 371 → 254 行，仅剩分发、根路径鉴权、订阅入口、mask、限流
 - 清理 7 处未使用 import
 - 回归：70/70、对拍 20/20、sing-box 1.14 check 通过、mihomo -t 通过
+
+### r12-server 的 2 条 P1 + 关键 P2
+
+- **P1** 管理登录 `?token=` 无限制 → 加 `admin` 限流桶（10 次/分，429 带 `Retry-After`），实测第 10 次起 429
+- **P1** `config-index` 跨实例丢更新 → 改为**每条配置一个 `config-meta:<id>`**，列表扫 meta 键，不再有全局读改写窗口；实测 20 并发建号后列表 20 条
+- P2 sources 内网地址拒绝（含重定向前校验）、DoH 同时查 A/AAAA 且 NXDOMAIN 视为不可用、`name` 必须为字符串且 ≤60、`validateConfig` 拒绝 `null`、500 统一走 `json()`

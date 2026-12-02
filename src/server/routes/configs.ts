@@ -24,7 +24,10 @@ export async function handleConfigs(request: Request, env: Env, id?: string): Pr
   if ((request.method === 'POST' && !id) || (request.method === 'PUT' && id)) {
     const body = await request.json().catch(() => null) as Partial<ConfigEntry> | null;
     if (!body) return json({ ok: false, message: 'body 必须是 JSON' }, 400);
-    if (!body.name) return json({ ok: false, message: 'name 必填' }, 400);
+    if (typeof body.name !== 'string' || !body.name.trim()) {
+      return json({ ok: false, message: 'name 必填且必须是字符串' }, 400);
+    }
+    if (body.name.trim().length > 60) return json({ ok: false, message: 'name 最长 60 字符' }, 400);
     if (typeof body.content !== 'string') return json({ ok: false, message: 'content 必须是字符串' }, 400);
     if (body.core !== undefined && body.core !== 'singbox' && body.core !== 'mihomo') {
       return json({ ok: false, message: 'core 只能是 singbox 或 mihomo' }, 400);

@@ -10,7 +10,6 @@ import { json, methodNotAllowed, textError } from './http.ts';
 import { timingSafeEqual } from './auth.ts';
 import { ADMIN_COOKIE, adminCookie, adminHash, adminOk, sha256Hex } from './auth.ts';
 
-export type Env = { KV: KV; ASSETS?: unknown; FETCH_PROXY?: string; SUB_UPDATE_INTERVAL?: string; SUB_NAME?: string; TG_TOKEN?: string; TG_ID?: string; TRUST_PROXY?: string; }
 
 
 
@@ -83,6 +82,12 @@ async function route(request: Request, env: Env): Promise<Response> {
     if (request.method !== 'GET' && request.method !== 'HEAD') return methodNotAllowed('GET, HEAD');
     const input = url.searchParams.get('token') ?? '';
     if (input) {
+      if (rateLimited(clientKey(request, 'admin'), 10)) {
+        return new Response('too many requests', {
+          status: 429,
+          headers: { 'retry-after': '60', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' },
+        });
+      }
       if (!timingSafeEqual(await sha256Hex(input), adminHashValue)) return textError(404, 'not found');
       const clean = new URL(url.toString());
       clean.searchParams.delete('token');

@@ -37,14 +37,22 @@ async function resolvesPrivate(hostname: string): Promise<boolean> {
   const hit = dnsCache.get(hostname);
   if (hit && Date.now() - hit.ts < DNS_TTL) return hit.private;
   try {
-    const res = await fetch(`${DNS_JSON}?name=${encodeURIComponent(hostname)}&type=A`, {
-      headers: { accept: 'application/dns-json' },
-      signal: AbortSignal.timeout(3000),
-    });
-    if (!res.ok) return false;
-    const data = (await res.json()) as { Answer?: { data?: string }[] };
-    const answers = data.Answer ?? [];
-    const priv = answers.some((a) => typeof a.data === 'string' && isPrivateHost(a.data));
+    const query = async (type: 'A' | 'AAAA') => {
+      const res = await fetch(`${DNS_JSON}?name=${encodeURIComponent(hostname)}&type=${type}`, {
+        headers: { accept: 'application/dns-json' },
+        signal: AbortSignal.timeout(3000),
+      });
+      if (!res.ok) return null;
+      const data = (await res.json()) as { Status?: number; Answer?: { data?: string }[] };
+      return { status: data.Status ?? 0, answers: data.Answer ?? [] };
+    };
+    const [a, aaaa] = await Promise.all([query('A'), query('AAAA')]);
+    if (!a && !aaaa) return false;
+    const priv = [a, aaaa].some((r) => (r?.answers ?? []).some((x) => typeof x.data === 'string' && isPrivateHost(x.data)));
+    if (!priv && a && a.status === 3 && (!aaaa || aaaa.status === 3)) {
+      dnsCache.set(hostname, { private: true, ts: Date.now() });
+      return true;
+    }
     if (dnsCache.size > 500) dnsCache.clear();
     dnsCache.set(hostname, { private: priv, ts: Date.now() });
     return priv;
