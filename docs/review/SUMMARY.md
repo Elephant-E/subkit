@@ -758,3 +758,13 @@
 - Esc / 点遮罩关弹窗现在统一走「有改动先确认」，与取消按钮一致（实测 confirm 后按取消停留、确认后关闭）
 - 「更新」列固定 190px、名称列 44%，不再随长名称漂移
 - 卡片头统一 48px（节点页由 55 收敛）；分组行取消 hover 高亮
+
+### 第 3 轮 P1：shadow-tls 完整修复
+
+- **解析**：两种写法统一成「主节点 + 伴生 shadowtls 节点（detour）」：
+  - `?shadow-tls=<base64>`（去前导/尾部 `=` 填充再解）
+  - `?plugin=shadow-tls%3Bhost%3D…`（先整段 percent-decode 再按 `;` 拆键值）
+- **sing-box**：主 ss 节点保留 server/port，`detour` 指向伴生 `shadowtls` outbound —— 1.11/1.14 内核 `check` 均通过
+- **mihomo**：折叠回 `plugin: shadow-tls` + `plugin-opts{host,password,version}`，`mihomo -t` 通过
+- `/api/nodes` 隐藏 `shadowtls` 伴生节点（用户只看到真实节点）；`x-subkit-nodes` 统计同样排除伴生节点
+- 回归测试：解析两形态 + sing-box detour + mihomo plugin-opts（测试 114）

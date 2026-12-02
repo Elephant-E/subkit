@@ -130,17 +130,49 @@ test('每个客户端都可以有自己的模板（Surge 覆盖内置结构）',
   assert.match(toLoon(nodes, '节点选择'), /\[Proxy Group\]/);
 });
 
-test('shadow-tls 与标准 https URL 都能正确解析', async () => {
-  const st = parseLine('ss://' + Buffer.from('aes-256-gcm:pass1').toString('base64url') + '@1.2.3.4:8388?plugin=shadow-tls%3Bhost%3Dst.example.com%3Bpassword%3Dpw%3Bversion%3D3#ST');
-  assert.equal(st[0]?.plugin, 'shadow-tls');
-  assert.match(String(st[0]?.plugin_opts), /host=st\.example\.com/);
+test('shadow-tls 两种写法都解析成 detour + 伴生节点，https URL 保认证', async () => {
+  const userinfo = Buffer.from('aes-256-gcm:pass1').toString('base64url');
+  const payload = Buffer.from(JSON.stringify({ host: 'st.example.com', password: 'pw', version: 3 })).toString('base64');
 
-  const st2 = parseLine('ss://' + Buffer.from('aes-256-gcm:pass1').toString('base64url') + '@1.2.3.4:8388?shadow-tls=' + Buffer.from(JSON.stringify({ host: 'h', password: 'p', version: 3 })).toString('base64url') + '#ST2');
-  assert.equal(st2[0]?.plugin, 'shadow-tls');
+  const byQuery = parseLine(`ss://${userinfo}@1.2.3.4:8388?shadow-tls=${payload}#ST1`);
+  assert.equal(byQuery.length, 2);
+  assert.equal(byQuery[0]?.type, 'shadowsocks');
+  assert.equal(byQuery[0]?.detour, 'ST1_shadowtls');
+  assert.equal(byQuery[1]?.type, 'shadowtls');
+  assert.equal(byQuery[1]?.tls?.server_name, 'st.example.com');
+  assert.equal(byQuery[1]?.password, 'pw');
+
+  const byPlugin = parseLine(`ss://${userinfo}@1.2.3.4:8388?plugin=shadow-tls%3Bhost%3Dst.example.com%3Bpassword%3Dpw%3Bversion%3D3#ST2`);
+  assert.equal(byPlugin.length, 2);
+  assert.equal(byPlugin[1]?.type, 'shadowtls');
+  assert.equal(byPlugin[1]?.tls?.server_name, 'st.example.com');
 
   const web = parseLine('https://user:p%40ss@h.example.com:8443#WEB');
   assert.equal(web[0]?.type, 'http');
   assert.equal(web[0]?.username, 'user');
   assert.equal(web[0]?.password, 'p@ss');
   assert.equal(web[0]?.tag, 'WEB');
+});
+
+test('shadow-tls 节点在 sing-box / mihomo 输出里都合法', async () => {
+  const userinfo = Buffer.from('aes-256-gcm:pass1').toString('base64url');
+  const payload = Buffer.from(JSON.stringify({ host: 'st.example.com', password: 'pw', version: 3 })).toString('base64');
+  const parsed = parseLine(`ss://${userinfo}@1.2.3.4:8388?shadow-tls=${payload}#ST`);
+  assert.equal(parsed.length, 2);
+
+  const sb = buildSingbox(DEFAULT_SINGBOX as never, { all: parsed } as never, { version: '1.15' }) as {
+    outbounds: Array<{ tag: string; type: string; detour?: string }>;
+  };
+  const ssOut = sb.outbounds.find((o) => o.tag === 'ST');
+  const stOut = sb.outbounds.find((o) => o.type === 'shadowtls');
+  assert.ok(ssOut && stOut, 'sing-box 应同时输出 ss 与 shadowtls');
+  assert.equal(ssOut.detour, stOut.tag);
+
+  const mh = buildMihomo(
+    { 'proxy-groups': [{ name: 'PROXY', type: 'select', proxies: ['{all}'] }] } as never,
+    { all: parsed } as never,
+  ) as { proxies: Array<{ name: string; plugin?: string; 'plugin-opts'?: Record<string, unknown> }> };
+  const proxy = mh.proxies.find((p) => p.name === 'ST' && p.plugin === 'shadow-tls');
+  assert.ok(proxy, 'mihomo 应输出折叠后的 shadow-tls 代理');
+  assert.equal(proxy!['plugin-opts']?.host, 'st.example.com');
 });

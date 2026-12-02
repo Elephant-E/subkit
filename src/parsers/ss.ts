@@ -73,30 +73,6 @@ export function parse(data: string): ParseResult | [ProxyNode, ProxyNode] {
     param = param.slice(0, param.indexOf('?remarks='));
   }
 
-  // shadow-tls：SIP003 写法 plugin=shadow-tls;host=..;password=..;version=3
-  // 以及 Clash 写法 ?shadow-tls=<base64(json)>
-  if (node.plugin === undefined && /(?:^|[?&])plugin=shadow-tls/i.test(param)) {
-    const idx = param.search(/plugin=shadow-tls/i);
-    const amp = param.indexOf('&', idx);
-    const raw = amp > -1 ? param.slice(idx, amp) : param.slice(idx);
-    const pd = parsePluginDict(unquote(raw.replace(/^plugin=shadow-tls;?/i, '')));
-    node.plugin = 'shadow-tls';
-    node.plugin_opts = `host=${pd.host ?? ''};password=${pd.password ?? ''};version=${pd.version ?? '3'}`;
-    param = param.slice(0, param.indexOf('?'));
-  } else if (node.plugin === undefined && param.includes('shadow-tls=')) {
-    const m = /shadow-tls=([^&]+)/.exec(param);
-    if (m) {
-      try {
-        const pd = parsePluginDict(b64Decode(unquote(m[1])));
-        node.plugin = 'shadow-tls';
-        node.plugin_opts = `host=${pd.host ?? ''};password=${pd.password ?? ''};version=${pd.version ?? '3'}`;
-        param = param.slice(0, param.indexOf('?'));
-      } catch {
-        /* 解不出就忽略 */
-      }
-    }
-  }
-
   if (param.includes('plugin=obfs-local') || param.includes('plugin=simple-obfs')) {
     const start = param.indexOf('plugin');
     const amp = param.indexOf('&', start);
@@ -204,15 +180,27 @@ export function parse(data: string): ParseResult | [ProxyNode, ProxyNode] {
   node.server_port = firstInt(String(node.server_port));
 
   let shadowTls: ProxyNode | null = null;
-  if (dataTail.includes('shadow-tls')) {
-    const start = dataTail.indexOf('shadow-tls');
-    const amp = dataTail.indexOf('&', start);
-    const seg = amp > -1 ? dataTail.slice(start + 10, amp) : dataTail.slice(start + 10);
+  const stB64 = /[?&]shadow-tls=([^&#]*)/i.exec(dataTail);
+  const pluginRaw = /[?&]plugin=([^&#]*)/i.exec(dataTail);
+  const pluginDecoded = pluginRaw ? decodeURIComponent(pluginRaw[1]) : '';
+  const stPlugin = pluginDecoded.toLowerCase().startsWith('shadow-tls')
+    ? [pluginRaw![0], pluginDecoded.slice('shadow-tls'.length).replace(/^[;:]/, '')]
+    : null;
+  if (stB64 || stPlugin) {
     let pd: Record<string, string> = {};
     try {
-      pd = parseShadowTls(b64Decode(seg.split('#')[0].replace(/^[;:]+/, '')));
+      if (stB64) {
+        // 有的客户端会保留 base64 填充 '='，先去干净再解
+        const raw = decodeURIComponent(stB64[1]).replace(/^=+/, '').replace(/=+$/, '');
+        pd = parseShadowTls(b64Decode(raw));
+      } else if (stPlugin && stPlugin[1]) {
+        for (const pair of stPlugin[1].split(';')) {
+          const eq = pair.indexOf('=');
+          if (eq > 0) pd[pair.slice(0, eq).trim()] = pair.slice(eq + 1).trim();
+        }
+      }
     } catch {
-      return node;
+      pd = {};
     }
     node.detour = `${node.tag}_shadowtls`;
     shadowTls = {
@@ -220,15 +208,14 @@ export function parse(data: string): ParseResult | [ProxyNode, ProxyNode] {
       type: 'shadowtls',
       server: String(node.server),
       server_port: Number(node.server_port),
-      version: toInt(pd.version ?? '1', 1),
+      version: toInt(pd.version ?? '3', 3),
       password: pd.password ?? '',
       tls: { enabled: true, server_name: pd.host ?? '' },
     };
     if (pd.address) shadowTls.server = pd.address;
     if (pd.port) shadowTls.server_port = toInt(pd.port);
     if (pd.fp) shadowTls.tls!.utls = { enabled: true, fingerprint: pd.fp };
-    delete node.server;
-    delete node.server_port;
+    // 主节点保留 server/port（sing-box 的 ss outbound 需要），mihomo 侧会折叠成 plugin
   }
 
   if (typeof node.password === 'string' && node.password.includes('%')) {

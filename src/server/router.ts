@@ -177,8 +177,10 @@ async function route(request: Request, env: Env): Promise<Response> {
     const proxy = (env.FETCH_PROXY ?? '').trim() || (settingsNow.fetchProxy ?? '').trim() || null;
     const refresh = url.searchParams.get('refresh') === '1';
     const { nodes, failed } = await collectNodes(sources, proxy, env.KV, settingsNow.manualNodes ?? [], refresh);
+    // shadowtls 是 shadow-tls 的伴生节点，不对用户展示/管理
+    const visible = nodes.filter((n) => n.type !== 'shadowtls');
     const disabled = new Set(settingsNow.disabledNodes ?? []);
-    const items = nodes.map((n) => {
+    const items = visible.map((n) => {
       const key = nodeKey(n);
       return {
         key,
@@ -192,7 +194,7 @@ async function route(request: Request, env: Env): Promise<Response> {
         disabled: disabled.has(key),
       };
     });
-    const usable = nodes.filter((n) => !disabled.has(nodeKey(n)));
+    const usable = visible.filter((n) => !disabled.has(nodeKey(n)));
     const clients = {
       singbox: usable.length,
       mihomo: usable.length,

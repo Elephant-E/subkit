@@ -426,9 +426,9 @@ export async function serveSubscription(
   headers['x-subkit-version'] = version;
   const out = await build(buildInputFor(config, target, named, version));
   // 节点数按"实际写进配置的条目"统计：sing-box 还要算上 endpoints 里的 wireguard
-  const cfg = out.config as { outbounds?: Array<{ server?: string }>; endpoints?: unknown[] } | undefined;
+  const cfg = out.config as { outbounds?: Array<{ server?: string; type?: string }>; endpoints?: unknown[] } | undefined;
   const written = target === 'singbox' && cfg
-    ? (cfg.outbounds ?? []).filter((o) => o.server).length + (cfg.endpoints ?? []).length
+    ? (cfg.outbounds ?? []).filter((o) => o.server && o.type !== 'shadowtls').length + (cfg.endpoints ?? []).length
     : out.written;
   headers['x-subkit-nodes'] = String(written);
   headers['x-subkit-skipped'] = String(Math.max(0, named.length - written));
