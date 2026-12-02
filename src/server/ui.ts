@@ -390,7 +390,7 @@ label.check{display:inline-flex;align-items:center;gap:8px;font-size:13px;color:
               <div class="bar"><input type="text" id="set-token"/><button class="btn" data-rotate="main">轮换</button></div>
             </label>
           </div>
-          <label class="field"><span>分组名</span><input type="text" id="set-group" placeholder="PROXY"/></label>
+          <label class="field"><span>策略组名（仅 Surge/Loon/QuanX/Surfboard/Quantumult）</span><input type="text" id="set-group" placeholder="PROXY"/></label>
         </div>
 
         <div class="card-head sec"><span class="card-title">节点命名</span></div>
