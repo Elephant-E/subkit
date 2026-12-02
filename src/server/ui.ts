@@ -42,11 +42,11 @@ header.page .sp{flex:1}
 .pill .dot{width:5px;height:5px;border-radius:50%;background:currentColor}
 .switch{position:relative;display:inline-flex;cursor:pointer}
 .switch input{position:absolute;opacity:0;width:0;height:0}
-.switch .track{width:40px;height:24px;border-radius:999px;background:var(--border-2);transition:background .16s;position:relative}
-.switch .track:after{content:"";position:absolute;top:3px;left:3px;width:18px;height:18px;border-radius:50%;
+.switch .track{width:36px;height:21px;border-radius:999px;background:var(--border-2);transition:background .16s;position:relative}
+.switch .track:after{content:"";position:absolute;top:3px;left:3px;width:15px;height:15px;border-radius:50%;
   background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.35);transition:transform .16s}
 .switch input:checked+.track{background:var(--ok)}
-.switch input:checked+.track:after{transform:translateX(16px)}
+.switch input:checked+.track:after{transform:translateX(15px)}
 .switch input:focus-visible+.track{box-shadow:0 0 0 3px var(--accent-soft);outline:1px solid var(--accent)}
 .btn.primary:focus-visible{outline-color:#7aa7ff}
 
@@ -135,7 +135,7 @@ td.r{text-align:right;white-space:nowrap}
 .modal-foot{display:flex;gap:8px;justify-content:flex-end;padding:12px 16px;border-top:1px solid var(--border)}
 .table-wrap{max-height:min(640px,62vh);overflow:auto}
 .table-wrap table{min-width:0}
-@media (max-width:1100px){
+@media (max-width:1130px){
   #view-nodes th:nth-child(4),#view-nodes td:nth-child(4),
   #view-nodes th:nth-child(5),#view-nodes td:nth-child(5),
   #view-nodes th:nth-child(6),#view-nodes td:nth-child(6){display:none}
@@ -153,10 +153,12 @@ td.r{text-align:right;white-space:nowrap}
   main{padding:14px 12px 18px}
   header.page h1{font-size:17px}
   .search{min-width:0;flex:1}
+  .urls .row{padding:10px 12px;gap:8px}
+  .urls .k{width:auto;flex:1;font-size:12.5px}
   .urls .v{display:none}
-  .urls .k{width:auto;flex:1}
-  .urls .row{padding:10px 12px}
-  aside nav button{font-size:12.5px;padding:7px 9px;gap:6px;white-space:nowrap}
+  aside nav button{font-size:12px;padding:6px 8px;gap:5px;white-space:nowrap}
+  aside{padding:10px 8px;gap:8px}
+  .brand{font-size:14px;padding:0 4px 0 0}
   aside nav button svg{width:16px;height:16px}
   #view-nodes th:nth-child(4),#view-nodes td:nth-child(4){display:none}
   #view-sources th:nth-child(4),#view-sources td:nth-child(4){display:none}
@@ -540,7 +542,7 @@ function renderLinks() {
   const rows = TARGETS.map((t) => {
     const url = seg ? location.origin + '/sub?token=' + encodeURIComponent(seg) + '&' + t[0] : '';
     return '<div class="row"><span class="k">' + t[1] + '</span><span class="v">' +
-      (url || '（开启后生成）') + '</span><button class="btn link" data-copy="' + t[0] + '" data-url="' + esc(url) + '">复制</button></div>';
+      (url || '（开启后生成）') + '</span><button class="btn link" aria-label="复制 ' + esc(t[1]) + ' 订阅链接" data-copy="' + t[0] + '" data-url="' + esc(url) + '">复制</button></div>';
   });
   host.innerHTML = rows.join('');
   host.querySelectorAll('[data-copy]').forEach((b) => b.addEventListener('click', async () => {
@@ -656,6 +658,8 @@ function modalFocusables() {
 function openAddModal() {
   const modal = document.getElementById('add-modal');
   lastFocused = document.activeElement;
+  const mainEl = document.querySelector('main');
+  if (mainEl) mainEl.setAttribute('inert', '');
   modal.classList.remove('hide');
   const input = document.getElementById('add-input');
   input.value = '';
@@ -677,6 +681,8 @@ function closeAddModal() {
   const modal = document.getElementById('add-modal');
   modal.removeEventListener('keydown', trapFocus);
   modal.classList.add('hide');
+  const mainEl = document.querySelector('main');
+  if (mainEl) mainEl.removeAttribute('inert');
   if (lastFocused && lastFocused.focus) lastFocused.focus();
 }
 
