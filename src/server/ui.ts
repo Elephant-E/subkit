@@ -459,7 +459,8 @@ label.check{display:inline-flex;align-items:center;gap:8px;font-size:13px;color:
             </label>
             <label class="field full"><span>内容</span><textarea id="edit-content" class="tall" placeholder="{ }"></textarea></label>
             <div class="parse-hint full" id="edit-validate">填写后自动校验格式</div>
-            <div class="full"><button class="btn" id="edit-import">导入文件</button>
+            <div class="full"><button class="btn" id="edit-format">格式化</button>
+            <button class="btn" id="edit-import">导入文件</button>
             <input type="file" id="edit-file" class="hide" accept=".txt,.yaml,.yml,.json"/></div>
           </div>
         </div>
@@ -1072,6 +1073,32 @@ $('set-version').addEventListener('change', async () => {
 
 $('new-config').addEventListener('click', () => openEditor(null));
 $('edit-core').addEventListener('change', syncVersionField);
+$('edit-format').addEventListener('click', async () => {
+  const ta = $('edit-content');
+  if (!ta.value.trim()) { toast('内容为空', true); return; }
+  let data = null;
+  try {
+    const res = await fetch('/api/format', {
+      method: 'POST', headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ core: $('edit-core').value, content: ta.value }),
+    });
+    data = await res.json();
+  } catch {
+    toast('格式化请求失败', true);
+    return;
+  }
+  if (!data || !data.ok) {
+    const e = (data && data.error) || {};
+    const loc = e.line ? '第 ' + e.line + ' 行' + (e.column ? ' 第 ' + e.column + ' 列' : '') + '：' : '';
+    toast(loc + (e.message || '格式有误，无法格式化'), true);
+    validateContent();
+    return;
+  }
+  ta.value = data.content;
+  toast($('edit-core').value === 'mihomo' ? '已格式化为 YAML' : '已格式化为 JSON');
+  validateContent();
+});
+
 $('edit-content').addEventListener('input', () => {
   clearTimeout(validateTimer);
   validateTimer = setTimeout(validateContent, 500);

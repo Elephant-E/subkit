@@ -1,4 +1,4 @@
-import { parse as parseYaml, YAMLParseError } from 'yaml';
+import { parse as parseYaml, stringify as stringifyYaml, YAMLParseError } from 'yaml';
 
 export type ValidateResult = {
   ok: boolean;
@@ -89,4 +89,19 @@ export function validateConfigText(core: 'singbox' | 'mihomo', text: string): Va
   if (!('rules' in obj)) warnings.push('没有 rules 段（可选）');
   const proxies = Array.isArray(obj.proxies) ? obj.proxies.length : 0;
   return { ok: true, warnings: warnings.slice(0, 6), summary: JSON.stringify({ proxies, groups: Array.isArray(groups) ? groups.length : 0 }) };
+}
+
+/** 格式化模板内容：sing-box 走 JSON 缩进，mihomo 走 YAML 重排。 */
+export function formatConfigText(
+  core: 'singbox' | 'mihomo',
+  text: string,
+): { ok: true; content: string } | { ok: false; error: { message: string; line?: number; column?: number } } {
+  const check = validateConfigText(core, text);
+  if (!check.ok) return { ok: false, error: check.error ?? { message: '格式有误' } };
+  if (core === 'singbox') {
+    const data = JSON.parse(text) as unknown;
+    return { ok: true, content: JSON.stringify(data, null, 2) + '\n' };
+  }
+  const data = parseYaml(text) as unknown;
+  return { ok: true, content: stringifyYaml(data, { lineWidth: 0, indent: 2, sortMapEntries: false }) };
 }

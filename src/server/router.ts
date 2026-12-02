@@ -8,7 +8,7 @@ import { getSettings, putSettings, getSources, putSources } from '../store/setti
 import { assertPublicTarget, collectNodes, maskPage, serveSubscription } from './subscribe.ts';
 import { detect } from '../fetch/detect.ts';
 import { parseText } from '../parsers/index.ts';
-import { validateConfigText } from '../store/config-validate.ts';
+import { formatConfigText, validateConfigText } from '../store/config-validate.ts';
 import { nodeKey } from '../render/node-key.ts';
 import { supportedCount } from '../render/clients.ts';
 import { json, methodNotAllowed, textError } from './http.ts';
@@ -126,6 +126,16 @@ async function route(request: Request, env: Env): Promise<Response> {
     if (!text.trim()) return json({ ok: true, empty: true, message: '内容为空' });
     const result = validateConfigText(core, text);
     return json({ core, ...result });
+  }
+
+  if (path === '/api/format') {
+    if (request.method !== 'POST') return methodNotAllowed('POST');
+    const body = (await request.json().catch(() => null)) as { core?: unknown; content?: unknown } | null;
+    if (!body || typeof body.content !== 'string') return json({ ok: false, message: 'content 必须是字符串' }, 400);
+    const core = body.core === 'mihomo' ? 'mihomo' : 'singbox';
+    const out = formatConfigText(core, body.content);
+    if (!out.ok) return json({ ok: false, core, error: out.error });
+    return json({ ok: true, core, content: out.content });
   }
 
   if (path === '/api/parse') {

@@ -679,3 +679,9 @@
 - 模板弹窗内容框下方实时提示（500ms 防抖）：绿色「JSON 正常 / YAML 正常」、红色「第 3 行 第 6 列：…」
 - 选 mihomo 时提示「mihomo 不区分版本，内容按 Clash / mihomo YAML 解析」，版本字段自动隐藏
 - 实测：坏 JSON → 第 3 行第 6 列；坏 YAML → 第 4 行；合法 YAML → 「YAML 正常」
+
+### 模板内容一键格式化
+
+- 新增 `POST /api/format`：sing-box 用 `JSON.stringify(_, null, 2)`，mihomo 用 `yaml.stringify`（2 空格缩进、不折行）
+- 模板弹窗加「格式化」按钮：格式化后立即重新校验并提示「已格式化为 JSON / YAML」
+- 内容有语法错误时格式化会拒绝，并复用校验的行列号提示

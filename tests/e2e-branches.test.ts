@@ -262,3 +262,22 @@ test('模板内容校验：JSON / YAML 报错带行列，订阅链接被拦', as
   const arr = await (await validate('singbox', '[1,2]')).json();
   assert.equal(arr.ok, false);
 });
+
+test('格式化：JSON 缩进 / YAML 重排 / 坏内容报错', async () => {
+  const fmt = async (core: string, content: string) =>
+    (await (await handleRequest(req('/api/format', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ core, content }) }), env)).json()) as {
+      ok: boolean; content?: string; error?: { message: string; line?: number };
+    };
+
+  const json = await fmt('singbox', '{"outbounds":[{"type":"direct","tag":"d"}]}');
+  assert.equal(json.ok, true);
+  assert.match(json.content ?? '', /\n  "outbounds"/);
+
+  const yaml = await fmt('mihomo', 'mixed-port: 7890\nproxies: []\n');
+  assert.equal(yaml.ok, true);
+  assert.match(yaml.content ?? '', /^mixed-port: 7890/m);
+
+  const bad = await fmt('singbox', '{oops}');
+  assert.equal(bad.ok, false);
+  assert.ok((bad.error?.line ?? 0) >= 1);
+});
