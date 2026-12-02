@@ -195,6 +195,7 @@ export async function collectNodes(
   proxy?: string | null,
   kv?: KV,
   manual: string[] = [],
+  noCache = false,
 ): Promise<{ nodes: ProxyNode[]; failed: string[]; detail: unknown[]; userinfo?: string | null; links: string[]; dropped: number }> {
   const nodes: ProxyNode[] = [];
   const links: string[] = [];
@@ -231,7 +232,7 @@ export async function collectNodes(
     const batch = capped.slice(i, i + FETCH_CONCURRENCY);
     const done = await Promise.all(
       batch.map(async (src) => {
-        const cached = await readCache(kv, src);
+        const cached = noCache ? null : await readCache(kv, src);
         if (cached && Date.now() - cached.ts < CACHE_TTL_MS) {
           const cachedDetect = detect(cached.text);
           const nodes = cachedDetect.nodes.length > 0 ? cachedDetect.nodes : parseText(cached.text);

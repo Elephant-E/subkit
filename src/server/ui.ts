@@ -42,11 +42,11 @@ header.page .sp{flex:1}
 .pill .dot{width:5px;height:5px;border-radius:50%;background:currentColor}
 .switch{position:relative;display:inline-flex;cursor:pointer}
 .switch input{position:absolute;opacity:0;width:0;height:0}
-.switch .track{width:34px;height:20px;border-radius:999px;background:var(--border-2);transition:background .16s;position:relative}
-.switch .track:after{content:"";position:absolute;top:2px;left:2px;width:16px;height:16px;border-radius:50%;
+.switch .track{width:40px;height:24px;border-radius:999px;background:var(--border-2);transition:background .16s;position:relative}
+.switch .track:after{content:"";position:absolute;top:3px;left:3px;width:18px;height:18px;border-radius:50%;
   background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.35);transition:transform .16s}
 .switch input:checked+.track{background:var(--ok)}
-.switch input:checked+.track:after{transform:translateX(14px)}
+.switch input:checked+.track:after{transform:translateX(16px)}
 .switch input:focus-visible+.track{box-shadow:0 0 0 3px var(--accent-soft);outline:1px solid var(--accent)}
 .btn.primary:focus-visible{outline-color:#7aa7ff}
 
@@ -133,15 +133,21 @@ td.r{text-align:right;white-space:nowrap}
 .modal-body{padding:14px 16px}
 .modal-body textarea{width:100%;height:150px;resize:vertical}
 .modal-foot{display:flex;gap:8px;justify-content:flex-end;padding:12px 16px;border-top:1px solid var(--border)}
-.table-wrap{max-height:520px;overflow:auto}
+.table-wrap{max-height:min(640px,62vh);overflow:auto}
 .table-wrap table{min-width:0}
-@media (max-width:1000px){
+@media (max-width:1100px){
+  #view-nodes th:nth-child(4),#view-nodes td:nth-child(4),
   #view-nodes th:nth-child(5),#view-nodes td:nth-child(5),
   #view-nodes th:nth-child(6),#view-nodes td:nth-child(6){display:none}
   #view-sources th:nth-child(3),#view-sources td:nth-child(3),
   #view-sources th:nth-child(5),#view-sources td:nth-child(5){display:none}
   #view-configs th:nth-child(3),#view-configs td:nth-child(3),
   #view-configs th:nth-child(4),#view-configs td:nth-child(4){display:none}
+}
+@media (max-width:760px){
+  #view-sources th:nth-child(2),#view-sources td:nth-child(2),
+  #view-sources th:nth-child(4),#view-sources td:nth-child(4){display:none}
+  #view-configs th:nth-child(2),#view-configs td:nth-child(2){display:none}
 }
 @media (max-width:620px){
   main{padding:14px 12px 18px}
@@ -262,7 +268,7 @@ label.check{display:inline-flex;align-items:center;gap:8px;font-size:13px;color:
         </div>
         <div class="card">
           <div class="card-head"><span class="card-title">协议分布</span><span class="meta" id="type-total"></span></div>
-          <div class="body" id="type-chips"></div>
+          <div class="body chips" id="type-chips"></div>
         </div>
       </div>
 
@@ -642,16 +648,37 @@ async function loadSources() {
   }));
 }
 
+let lastFocused = null;
+
+function modalFocusables() {
+  return Array.from(document.querySelectorAll('#add-modal button, #add-modal textarea'));
+}
+
 function openAddModal() {
   const modal = document.getElementById('add-modal');
+  lastFocused = document.activeElement;
   modal.classList.remove('hide');
   const input = document.getElementById('add-input');
   input.value = '';
   input.focus();
+  modal.addEventListener('keydown', trapFocus);
+}
+
+function trapFocus(e) {
+  if (e.key !== 'Tab') return;
+  const items = modalFocusables();
+  if (items.length === 0) return;
+  const first = items[0];
+  const last = items[items.length - 1];
+  if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+  else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
 }
 
 function closeAddModal() {
-  document.getElementById('add-modal').classList.add('hide');
+  const modal = document.getElementById('add-modal');
+  modal.removeEventListener('keydown', trapFocus);
+  modal.classList.add('hide');
+  if (lastFocused && lastFocused.focus) lastFocused.focus();
 }
 
 $('add-source').addEventListener('click', openAddModal);
@@ -680,8 +707,10 @@ $('add-confirm').addEventListener('click', async () => {
 
 $('refresh-src').addEventListener('click', async () => {
   toast('正在刷新…');
-  loadSources();
-  loadOverview();
+  const data = await api('/api/nodes?refresh=1');
+  if (data) await loadSources();
+  await loadOverview();
+  if (data) toast('已刷新 ' + data.total + ' 个节点');
 });
 
 $('enabled').addEventListener('change', async () => {
@@ -815,7 +844,7 @@ async function loadConfigs() {
       (c.id === state.settings.singboxConfigId || c.id === state.settings.mihomoConfigId ? '<span class="tag">使用中</span>' : '') +
       '</td><td>' + esc(c.core) + '</td><td>' + esc(c.version || '-') + '</td>' +
       '<td class="mono">' + (c.updatedAt ? new Date(c.updatedAt).toLocaleString('zh-CN', { hour12: false }) : '-') + '</td>' +
-      '<td class="r"><button class="btn link" data-edit="' + c.id + '">编辑</button> <button class="btn link danger" data-del="' + c.id + '">删除</button></td></tr>'
+      '<td class="r"><button class="btn link" data-edit="' + esc(c.id) + '">编辑</button> <button class="btn link danger" data-del="' + esc(c.id) + '" data-name="' + esc(c.name) + '">删除</button></td></tr>'
     ).join('') + '</tbody></table>';
   list.querySelectorAll('[data-edit]').forEach((b) => b.addEventListener('click', () => openEditor(b.dataset.edit)));
   list.querySelectorAll('[data-del]').forEach((b) => b.addEventListener('click', async () => {
@@ -943,10 +972,10 @@ function renderNodes() {
     return;
   }
   body.innerHTML = list.map((n) =>
-    '<tr><td class="n">' + esc(n.tag) + '</td><td>' + esc(n.type) + '</td><td class="mono">' + esc(n.server) +
+    '<tr><td class="n" title="' + esc(n.tag) + '">' + esc(n.tag) + '</td><td>' + esc(n.type) + '</td><td class="mono" title="' + esc(n.server) + '">' + esc(n.server) +
     '</td><td class="mono">' + esc(String(n.port)) + '</td><td>' + esc(n.transport || '-') + '</td>' +
     '<td class="mono">' + esc(n.origin || '-') + '</td>' +
-    '<td class="r"><label class="switch"><input type="checkbox" data-node="' + esc(n.key) + '"' + (n.disabled ? '' : ' checked') +
+    '<td class="r"><label class="switch" aria-label="启用 ' + esc(n.tag) + '"><input type="checkbox" data-node="' + esc(n.key) + '" aria-label="启用 ' + esc(n.tag) + '"' + (n.disabled ? '' : ' checked') +
     '/><span class="track"></span></label></td></tr>').join('');
   body.querySelectorAll('[data-node]').forEach((el) => el.addEventListener('change', async () => {
     const key = el.dataset.node;
