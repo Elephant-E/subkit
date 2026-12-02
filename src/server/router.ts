@@ -7,6 +7,7 @@ import { getSettings, putSettings, getSources, putSources } from '../store/setti
 import { assertPublicTarget, maskPage, serveSubscription } from './subscribe.ts';
 import { build } from '../pipeline.ts';
 import { json, methodNotAllowed, textError } from './http.ts';
+import { ConfigNotFoundError } from '../store/configs.ts';
 import { timingSafeEqual } from './auth.ts';
 import { ADMIN_COOKIE, adminCookie, adminHash, adminOk, sha256Hex } from './auth.ts';
 
@@ -33,7 +34,21 @@ const URI_RE = /^[a-z][a-z0-9+.-]*:\/\//i;
 const hits = new Map<string, { n: number; ts: number }>();
 let trustProxy = false;
 
-function rateLimited(key: string, limit: number, windowMs = 60_000): boolean {
+let limits = { sub: 60, admin: 10, windowMs: 60_000 };
+
+function applyLimits(env: Env): void {
+  const int = (v: string | undefined, d: number) => {
+    const n = Number(v);
+    return Number.isFinite(n) && n > 0 ? Math.floor(n) : d;
+  };
+  limits = {
+    sub: int(env.RATE_LIMIT_SUB, 60),
+    admin: int(env.RATE_LIMIT_ADMIN, 10),
+    windowMs: int(env.RATE_LIMIT_WINDOW, 60) * 1000,
+  };
+}
+
+function rateLimited(key: string, limit: number, windowMs = limits.windowMs): boolean {
   const now = Date.now();
   const cur = hits.get(key);
   if (!cur || now - cur.ts > windowMs) {
@@ -72,6 +87,7 @@ function clientKey(request: Request, family: string): string {
 
 async function route(request: Request, env: Env): Promise<Response> {
   trustProxy = String(env.TRUST_PROXY ?? '') === '1';
+  applyLimits(env);
   const url = new URL(request.url);
   let path = url.pathname;
 
@@ -82,7 +98,7 @@ async function route(request: Request, env: Env): Promise<Response> {
     if (request.method !== 'GET' && request.method !== 'HEAD') return methodNotAllowed('GET, HEAD');
     const input = url.searchParams.get('token') ?? '';
     if (input) {
-      if (rateLimited(clientKey(request, 'admin'), 10)) {
+      if (rateLimited(clientKey(request, 'admin'), limits.admin)) {
         return new Response('too many requests', {
           status: 429,
           headers: { 'retry-after': '60', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' },
@@ -182,7 +198,7 @@ async function route(request: Request, env: Env): Promise<Response> {
       (!!settings.guestToken && qToken === settings.guestToken) ||
       pathToken;
     if (!allowed) return textError(401, 'unauthorized');
-    if (rateLimited(clientKey(request, 'sub'), 60)) {
+    if (rateLimited(clientKey(request, 'sub'), limits.sub)) {
       return new Response('too many requests', {
         status: 429,
         headers: { 'retry-after': '60', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' },
@@ -250,10 +266,10 @@ export async function handleRequest(request: Request, env: Env): Promise<Respons
   try {
     return await route(request, env);
   } catch (err) {
+    if (err instanceof ConfigNotFoundError) {
+      return textError(404, 'configuration not found');
+    }
     console.error('unhandled', err);
-    return new Response(JSON.stringify({ ok: false, message: 'internal error' }), {
-      status: 500,
-      headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' },
-    });
+    return json({ ok: false, message: 'internal error' }, 500);
   }
 }

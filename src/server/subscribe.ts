@@ -4,7 +4,7 @@ import { textError } from './http.ts';
 import { fetchSubscription } from '../fetch/subfetch.ts';
 import { parseText } from '../parsers/index.ts';
 import type { ProxyNode } from '../parsers/types.ts';
-import { getConfig, type ConfigEntry } from '../store/configs.ts';
+import { ConfigNotFoundError, getConfig, type ConfigEntry } from '../store/configs.ts';
 import type { Settings } from '../store/settings.ts';
 import { DEFAULT_SINGBOX, DEFAULT_MIHOMO } from '../render/defaults.ts';
 import { toSurge, toQuanX, toLoon, toSurfboard, toQuantumult, supportedCount } from '../render/clients.ts';
@@ -24,6 +24,9 @@ const FILE_BASE: Partial<Record<Target, string>> = {
 
 const WILDCARD_DNS = /(nip\.io|xip\.io|sslip\.io|traefik\.me|localtest\.me)$/i;
 const URI_RE = /^[a-z][a-z0-9+.-]*:\/\//i;
+const MAX_SOURCES = 50;
+const FETCH_CONCURRENCY = 6;
+
 const CLASH_UA = /clash|mihomo|stash|verge|flclash|clashx|clashmi/i;
 const SINGBOX_UA = /sing-?box|sfa|sfi|sfm|karing|hiddify/i;
 
@@ -173,12 +176,22 @@ export async function collectNodes(
     links.push(...src.split(/\r?\n/).map((x) => x.trim()).filter(Boolean));
   }
 
-  const results = await Promise.all(
-    remote.map(async (src) => {
-      const r = await fetchSubscription(src, { verbose: false, proxy });
-      return { src, r };
-    }),
-  );
+  // Workers 子请求与并发都有配额：限制源数量并做并发闸门
+  const capped = remote.slice(0, MAX_SOURCES);
+  if (remote.length > MAX_SOURCES) {
+    for (const skipped of remote.slice(MAX_SOURCES)) {
+      failed.push(skipped);
+      detail.push({ url: skipped, error: `源数量超过上限 ${MAX_SOURCES}` });
+    }
+  }
+  const results: { src: string; r: Awaited<ReturnType<typeof fetchSubscription>> }[] = [];
+  for (let i = 0; i < capped.length; i += FETCH_CONCURRENCY) {
+    const batch = capped.slice(i, i + FETCH_CONCURRENCY);
+    const done = await Promise.all(
+      batch.map(async (src) => ({ src, r: await fetchSubscription(src, { verbose: false, proxy }) })),
+    );
+    results.push(...done);
+  }
 
   for (const { src, r } of results) {
     if (!r.ok) {
@@ -289,7 +302,8 @@ export async function pickConfigByCore(
   const id = core === 'mihomo' ? bound.mihomoConfigId : bound.singboxConfigId;
   if (!id) return null;
   const config = await getConfig(env.KV, id);
-  return config && config.core === core ? config : null;
+  if (!config) throw new ConfigNotFoundError('绑定的模板不存在');
+  return config.core === core ? config : null;
 }
 
 export function buildInputFor(config: ConfigEntry | null, core: 'singbox' | 'mihomo', nodes: ProxyNode[], version?: string) {

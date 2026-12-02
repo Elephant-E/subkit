@@ -392,3 +392,12 @@
 - **P2** 删除确认永远显示「该模板」→ 删除按钮补 `data-name`
 - **P2** 预览失败后统计停在「…」→ 改为「预览失败」；设置保存失败显示服务端消息并回填 token
 - **P2** toast 无 `aria-live` → 补 `role=status` / `aria-live=polite`
+
+### Workers 配额与限流精确性（第 14 批）
+
+- 抓取源上限 50 条、并发闸门 6（超出直接记为失败源，不再无限并发打爆子请求配额）
+- 限流阈值可配置：`RATE_LIMIT_SUB`（默认 60）、`RATE_LIMIT_ADMIN`（默认 10）、`RATE_LIMIT_WINDOW`（默认 60s）
+- 订阅绑定的模板被删除时返回 **404**（此前静默回退内置模板，用户以为在用自建模板）
+- 500 兜底改用 `json()`（补 `nosniff`/`no-store`）
+- 新增 `tests/failure-paths.test.ts`：坏 settings 备份回落、KV 读/写失败 500、meta 损坏降级、限流阈值可配、Worker 入口健康检查、绑定缺失 404
+- 指标：测试 92/92，覆盖率 行 89.9% / 分支 70.0% / 函数 92.2%，`tsc` 0 error
