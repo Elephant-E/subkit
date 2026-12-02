@@ -159,6 +159,10 @@ td.r{text-align:right;white-space:nowrap}
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1.5 1.5"/><path d="M14 11a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l1.5-1.5"/></svg>
         订阅
       </button>
+      <button data-view="nodes">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="6" cy="6" r="2.5"/><circle cx="18" cy="6" r="2.5"/><circle cx="12" cy="18" r="2.5"/><path d="M8.5 6h7M7 8.4l3.4 7.4M17 8.4l-3.4 7.4"/></svg>
+        节点
+      </button>
       <button data-view="configs">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 7h6M14 7h6M4 17h10M18 17h2"/><circle cx="12" cy="7" r="2"/><circle cx="16" cy="17" r="2"/></svg>
         配置
@@ -213,26 +217,30 @@ td.r{text-align:right;white-space:nowrap}
         </section>
       </div>
 
-      <section class="card panel full" id="node-panel">
-          <div class="card-head">
-            <span class="card-title">节点</span>
-            <span class="meta" id="node-count">0 / 0</span>
-            <span class="sp"></span>
-            <input type="search" id="node-search" placeholder="搜索名称/服务器/类型" class="search"/>
-            <select id="node-type"><option value="">全部协议</option></select>
-            <button class="btn link" id="node-enable-all">全部启用</button>
-            <button class="btn link" id="node-disable-all">全部禁用</button>
-          </div>
-          <div class="body tight"><div class="table-wrap"><table>
-            <thead><tr><th>名称</th><th>协议</th><th>服务器</th><th>端口</th><th>传输</th><th>来源</th><th class="r">启用</th></tr></thead>
-            <tbody id="node-body"><tr><td colspan="7" class="empty">加载中…</td></tr></tbody>
-          </table></div></div>
-        </section>
-
       <section class="card panel full">
           <div class="card-head"><span class="card-title">最近请求</span></div>
           <div class="body"><pre id="log-body" class="empty">—</pre></div>
         </section>
+    </section>
+
+    <section id="view-nodes" class="view hide">
+      <header class="page">
+        <h1>节点</h1>
+        <span class="pill" id="node-count">0 / 0</span>
+        <span class="sp"></span>
+        <input type="search" id="node-search" placeholder="搜索名称/服务器/类型" class="search"/>
+        <select id="node-type"><option value="">全部协议</option></select>
+        <select id="node-origin"><option value="">全部来源</option></select>
+        <button class="btn" id="node-enable-all">全部启用</button>
+        <button class="btn" id="node-disable-all">全部禁用</button>
+      </header>
+      <div class="card">
+        <div class="card-head"><span class="card-title">节点列表</span><span class="meta" id="node-meta"></span></div>
+        <div class="table-wrap"><table>
+          <thead><tr><th>名称</th><th>协议</th><th>服务器</th><th>端口</th><th>传输</th><th>来源</th><th class="r">启用</th></tr></thead>
+          <tbody id="node-body"><tr><td colspan="7" class="empty">加载中…</td></tr></tbody>
+        </table></div>
+      </div>
     </section>
 
     <section id="view-configs" class="view hide">
@@ -389,12 +397,13 @@ const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '
 let state = { configs: [], nodes: [], settings: { enabled: false, token: '', disabledNodes: [] }, editingId: null };
 
 function show(view) {
-  ['subs', 'configs', 'config-edit', 'settings'].forEach((v) => $('view-' + v).classList.toggle('hide', v !== view));
+  ['subs', 'nodes', 'configs', 'config-edit', 'settings'].forEach((v) => $('view-' + v).classList.toggle('hide', v !== view));
   document.querySelectorAll('aside nav button').forEach((b) => {
     b.classList.toggle('on', b.dataset.view === view || (view === 'config-edit' && b.dataset.view === 'configs'));
   });
   if (view === 'configs') loadConfigs();
   if (view === 'subs') loadSubs();
+  if (view === 'nodes') loadNodes();
   if (view === 'settings') loadSettings();
 }
 document.querySelectorAll('aside nav button').forEach((b) => b.addEventListener('click', () => show(b.dataset.view)));
@@ -709,6 +718,11 @@ async function loadNodes() {
   if (!data) return;
   state.nodes = data.items || [];
   const types = Array.from(new Set(state.nodes.map((n) => n.type))).sort();
+  const origins = Array.from(new Set(state.nodes.map((n) => n.origin).filter(Boolean))).sort();
+  const osel = document.getElementById('node-origin');
+  const ocur = osel.value;
+  osel.innerHTML = '<option value="">全部来源</option>' + origins.map((o) => '<option value="' + esc(o) + '">' + esc(o) + '</option>').join('');
+  osel.value = ocur;
   const sel = document.getElementById('node-type');
   const cur = sel.value;
   sel.innerHTML = '<option value="">全部协议</option>' + types.map((t) => '<option value="' + esc(t) + '">' + esc(t) + '</option>').join('');
@@ -719,10 +733,14 @@ async function loadNodes() {
 function renderNodes() {
   const q = (document.getElementById('node-search').value || '').trim().toLowerCase();
   const type = document.getElementById('node-type').value;
+  const origin = document.getElementById('node-origin').value;
   const list = (state.nodes || []).filter((n) =>
-    (!type || n.type === type) &&
+    (!origin || n.origin === origin) && (!type || n.type === type) &&
     (!q || n.tag.toLowerCase().includes(q) || n.server.toLowerCase().includes(q) || n.type.includes(q)));
   document.getElementById('node-count').textContent = list.filter((n) => !n.disabled).length + ' / ' + (state.nodes || []).length;
+  const byType = {};
+  list.forEach((n) => { byType[n.type] = (byType[n.type] || 0) + 1; });
+  document.getElementById('node-meta').textContent = Object.entries(byType).map(([k, v]) => k + ' ' + v).join(' · ');
   const body = document.getElementById('node-body');
   if (list.length === 0) {
     body.innerHTML = '<tr><td colspan="7" class="empty">没有节点</td></tr>';
@@ -748,6 +766,7 @@ function renderNodes() {
 
 document.getElementById('node-search').addEventListener('input', renderNodes);
 document.getElementById('node-type').addEventListener('change', renderNodes);
+document.getElementById('node-origin').addEventListener('change', renderNodes);
 document.getElementById('node-enable-all').addEventListener('click', async () => {
   if (!confirm('启用全部节点？')) return;
   const item = await saveDisabled([]);
