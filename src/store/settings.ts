@@ -26,7 +26,10 @@ export async function getSettings(kv: KV): Promise<Settings> {
   const raw = await kv.get(SETTINGS_KEY);
   if (!raw) return { ...DEFAULT_SETTINGS };
   try {
-    return { ...DEFAULT_SETTINGS, ...(JSON.parse(raw) as Settings) };
+    const parsed = { ...DEFAULT_SETTINGS, ...(JSON.parse(raw) as Settings) };
+    // 旧版本把 adminPath 默认写成了 'admin'，这里视为「未配置」，管理入口必须自定义
+    if ((parsed.adminPath ?? '').trim().toLowerCase() === 'admin') parsed.adminPath = '';
+    return parsed;
   } catch {
     // 坏数据先备份，避免后续写入把原 token 永久覆盖
     try {
