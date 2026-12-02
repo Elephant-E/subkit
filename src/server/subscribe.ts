@@ -9,6 +9,7 @@ import type { Settings } from '../store/settings.ts';
 import { DEFAULT_SINGBOX, DEFAULT_MIHOMO } from '../render/defaults.ts';
 import { toSurge, toQuanX, toLoon, toSurfboard, toQuantumult, supportedCount } from '../render/clients.ts';
 import { applyNaming } from '../render/naming.ts';
+import { toUris } from '../render/to-uri.ts';
 import type { Env } from './env.ts';
 
 const EXT: Record<Target, string> = {
@@ -361,8 +362,12 @@ export async function serveSubscription(
 
   if (target === 'base64') {
     headers['x-subkit-skipped'] = '0';
-    void notify(env, `#获取订阅\n格式 base64 · ${named.length} 节点`);
-    return new Response(b64(links.join('\n')), { headers: { ...headers, 'content-type': 'text/plain; charset=utf-8' } });
+    const list = links.length > 0 ? links : toUris(named);
+    if (list.length === 0) return textError(422, 'unsupported nodes for base64');
+    headers['x-subkit-nodes'] = String(list.length);
+    headers['x-subkit-skipped'] = String(Math.max(0, named.length - list.length));
+    void notify(env, `#获取订阅\n格式 base64 · ${list.length} 节点`);
+    return new Response(b64(list.join('\n')), { headers: { ...headers, 'content-type': 'text/plain; charset=utf-8' } });
   }
 
   if (target === 'surge' || target === 'quanx' || target === 'loon' || target === 'surfboard' || target === 'quantumult') {

@@ -440,3 +440,10 @@
 - 新增 `settings.fetchProxy`（设置页可填，形如 `https://proxy/?url=`），`FETCH_PROXY` 环境变量仍优先
 - 遇到 Anubis 挑战且难度过高时立即停止尝试（不再对 5 个 UA 反复请求，避免被目标站限流）
 - 实测：本地起一个转发桩 `http://127.0.0.1:9911/?url=`，把假订阅地址交给它，订阅输出里出现桩返回的节点，`x-subkit-nodes: 1`
+
+### 第二条真实订阅（yu-wu）联调
+
+- `https://sub.yu-wu.top/sub?token=…` 从 Workers 出口**可直接抓取**（80 个节点：ss 45 / vless 13 / anytls 11 / hysteria2 9 / trojan 1 / vmess 1）
+- 5 个 sing-box 版本 `check` 全过、`mihomo -t` 通过；Surge/Surfboard 各 80、Loon 69、QuanX/Quantumult 各 47
+- 新问题：源是 JSON/Clash 时没有原始 URI 列表，`?sub`（base64）输出为空 → 新增 `src/render/to-uri.ts`（节点反向序列化成分享链接），base64 目标在没有 links 时自动生成，实测 80 条且回解析成功率 >90%
+- 真实订阅内容作为 `tests/fixtures/real-sub.json`（**已脱敏**：域名/密码/uuid 全部替换）
