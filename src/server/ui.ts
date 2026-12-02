@@ -389,19 +389,19 @@ label.check{display:inline-flex;align-items:center;gap:8px;font-size:13px;color:
       </header>
 
       <div class="card">
-        <div class="card-head"><span class="card-title">订阅</span><span class="meta">决定订阅地址与默认内核版本</span></div>
+        <div class="card-head"><span class="card-title">订阅</span><span class="meta">订阅地址、客户端拉取周期</span></div>
         <div class="form">
           <label class="field"><span>订阅密钥</span>
             <div class="bar"><input type="text" id="set-token"/><button class="btn" data-rotate="main">轮换</button></div>
           </label>
-          <label class="field"><span>订阅更新间隔（小时）· 写入 profile-update-interval，客户端按此周期自动拉取</span><input type="number" id="set-update-interval" min="1" max="168" placeholder="6"/></label>
+          <label class="field"><span>更新间隔（小时）</span><input type="number" id="set-update-interval" min="1" max="168" placeholder="6"/></label>
         </div>
       </div>
 
       <div class="card">
-        <div class="card-head"><span class="card-title">节点输出</span><span class="meta">影响节点名称与文本客户端的分组名</span></div>
+        <div class="card-head"><span class="card-title">节点输出</span><span class="meta">节点命名与文本客户端分组名，如 PROXY = select, 节点…</span></div>
         <div class="form">
-          <label class="field full"><span>策略组名 · 文本客户端的策略组标签，如 <code>PROXY = select, 节点…</code>；sing-box / mihomo 用模板里的组名</span><input type="text" id="set-group" placeholder="PROXY"/></label>
+          <label class="field full"><span>策略组名（文本客户端）</span><input type="text" id="set-group" placeholder="PROXY"/></label>
           <div class="bar bar-lg full">
             <label class="check"><input type="checkbox" id="set-emoji"/><span>国旗 emoji</span></label>
             <label class="check"><input type="checkbox" id="set-prefix"/><span>序号前缀</span></label>
@@ -420,9 +420,9 @@ label.check{display:inline-flex;align-items:center;gap:8px;font-size:13px;color:
       </div>
 
       <div class="card">
-        <div class="card-head"><span class="card-title">抓取</span><span class="meta">来源被墙或启用了 bot 防护时，填一个转发代理</span></div>
+        <div class="card-head"><span class="card-title">抓取</span><span class="meta">来源被墙或启用 bot 防护时使用，留空直连</span></div>
         <div class="form">
-          <label class="field full"><span>抓取代理（形如 https://proxy/?url= ，留空则直连）</span><input type="text" id="set-fetch-proxy" placeholder="留空则直连"/></label>
+          <label class="field full"><span>代理地址</span><input type="text" id="set-fetch-proxy" placeholder="https://proxy/?url=（留空则直连）"/></label>
         </div>
       </div>
 
