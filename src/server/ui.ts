@@ -140,6 +140,10 @@ th.r{text-align:left}
 .modal-head{padding:12px 16px;border-bottom:1px solid var(--border);font-size:13px;font-weight:600}
 .modal-body{padding:14px 16px}
 .modal-body textarea{width:100%;height:150px;resize:vertical}
+.modal-card.wide{width:min(760px,94vw)}
+.modal-form{grid-template-columns:1fr 1fr;padding:0}
+.modal-form .full{grid-column:1/-1}
+.modal-body .modal-form{padding:0}
 .modal-foot{display:flex;gap:8px;justify-content:flex-end;padding:12px 16px;border-top:1px solid var(--border)}
 .table-wrap{max-height:min(640px,62vh);overflow:auto}
 .table-wrap table{min-width:0}
@@ -344,16 +348,12 @@ label.check{display:inline-flex;align-items:center;gap:8px;font-size:13px;color:
       </div>
     </section>
 
-    <section id="view-config-edit" class="view hide">
-      <header class="page">
-        <h1 id="edit-title">新建模板</h1><span class="sp"></span>
-        <button class="btn" id="edit-cancel">取消</button>
-        <button class="btn primary" id="edit-save">保存</button>
-      </header>
-      <div class="card fill">
-        <div class="form">
-          <label class="field"><span>名称</span><input type="text" id="edit-name"/></label>
-          <div class="grid2">
+    <div class="modal hide" id="edit-modal" role="dialog" aria-modal="true" aria-labelledby="edit-title">
+      <div class="modal-card wide">
+        <div class="modal-head"><span id="edit-title">新建模板</span></div>
+        <div class="modal-body">
+          <div class="form modal-form">
+            <label class="field"><span>名称</span><input type="text" id="edit-name"/></label>
             <label class="field"><span>内核</span>
               <select id="edit-core"><option value="singbox">sing-box</option><option value="mihomo">mihomo</option></select>
             </label>
@@ -363,13 +363,17 @@ label.check{display:inline-flex;align-items:center;gap:8px;font-size:13px;color:
                 <option value="1.13">1.13</option><option value="1.12">1.12</option><option value="1.11">1.11</option>
               </select>
             </label>
+            <label class="field full"><span>内容</span><textarea id="edit-content" class="tall" placeholder="{ }"></textarea></label>
+            <div class="full"><button class="btn" id="edit-import">导入文件</button>
+            <input type="file" id="edit-file" class="hide" accept=".txt,.yaml,.yml,.json"/></div>
           </div>
-          <label class="field"><span>内容</span><textarea id="edit-content" class="tall" placeholder="{ }"></textarea></label>
-          <div><button class="btn" id="edit-import">导入文件</button>
-          <input type="file" id="edit-file" class="hide" accept=".txt,.yaml,.yml,.json"/></div>
+        </div>
+        <div class="modal-foot">
+          <button class="btn" id="edit-cancel">取消</button>
+          <button class="btn primary" id="edit-save">保存</button>
         </div>
       </div>
-    </section>
+    </div>
 
     <section id="view-settings" class="view hide">
       <header class="page"><h1>设置</h1><span class="sp"></span>
@@ -491,9 +495,9 @@ const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '
 let state = { configs: [], nodes: [], settings: { enabled: false, token: '', disabledNodes: [] }, editingId: null };
 
 function show(view) {
-  ['subs', 'sources', 'nodes', 'configs', 'config-edit', 'settings'].forEach((v) => $('view-' + v).classList.toggle('hide', v !== view));
+  ['subs', 'sources', 'nodes', 'configs', 'settings'].forEach((v) => $('view-' + v).classList.toggle('hide', v !== view));
   document.querySelectorAll('aside nav button').forEach((b) => {
-    b.classList.toggle('on', b.dataset.view === view || (view === 'config-edit' && b.dataset.view === 'configs'));
+    b.classList.toggle('on', b.dataset.view === view);
   });
   if (view === 'configs') loadConfigs();
   if (view === 'subs') { loadSubs(); loadOverview(); }
@@ -658,6 +662,7 @@ async function loadSources() {
 }
 
 let lastFocused = null;
+let editLastFocused = null;
 
 function modalFocusables() {
   return Array.from(document.querySelectorAll('#add-modal button, #add-modal textarea'));
@@ -895,7 +900,18 @@ async function openEditor(id) {
     $('edit-version').value = '1.15'; $('edit-content').value = '';
   }
   syncVersionField();
-  show('config-edit');
+  editLastFocused = document.activeElement;
+  const mainEl = document.querySelector('main');
+  if (mainEl) mainEl.setAttribute('inert', '');
+  document.getElementById('edit-modal').classList.remove('hide');
+  document.getElementById('edit-name').focus();
+}
+
+function closeEditModal() {
+  document.getElementById('edit-modal').classList.add('hide');
+  const mainEl = document.querySelector('main');
+  if (mainEl) mainEl.removeAttribute('inert');
+  if (editLastFocused && editLastFocused.focus) editLastFocused.focus();
 }
 
 function syncVersionField() {
@@ -905,7 +921,7 @@ function syncVersionField() {
 $('new-config').addEventListener('click', () => openEditor(null));
 $('edit-core').addEventListener('change', syncVersionField);
 $('edit-cancel').addEventListener('click', () => {
-  if (confirm('放弃未保存的修改？')) show('configs');
+  if (confirm('放弃未保存的修改？')) closeEditModal();
 });
 $('edit-import').addEventListener('click', () => $('edit-file').click());
 $('edit-file').addEventListener('change', async (e) => {
@@ -922,7 +938,10 @@ $('edit-save').addEventListener('click', async () => {
   });
   if (!data) return;
   toast('模板已保存');
+  closeEditModal();
   show('configs');
+  loadConfigs();
+  loadOverview();
 });
 
 async function saveDisabled(list) {
