@@ -366,6 +366,12 @@ function transportAllowed(format: Format, node: ProxyNode): boolean {
   return TRANSPORT_BY_FORMAT[format].includes(t);
 }
 
+function renameLine(format: Format, line: string, from: string, to: string): string {
+  const esc = from.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  if (format === 'quanx') return line.replace(new RegExp(`(tag=)${esc}\\s*$`), `$1${to}`);
+  return line.replace(new RegExp(`^${esc}(?=\\s*=)`), to);
+}
+
 function build(nodes: ProxyNode[], group: string, fn: (n: ProxyNode) => string | null, format: Format): string {
   const lines: string[] = [];
   const names: string[] = [];
@@ -383,7 +389,7 @@ function build(nodes: ProxyNode[], group: string, fn: (n: ProxyNode) => string |
       i += 1;
     }
     usedNames.add(finalName);
-    const line = finalName === baseName ? raw : raw.replace(baseName, finalName);
+    const line = finalName === baseName ? raw : renameLine(format, raw, baseName, finalName);
     lines.push(line);
     names.push(finalName);
     if (node.type === 'wireguard') sections.push(wgSection({ ...node, tag: finalName }));

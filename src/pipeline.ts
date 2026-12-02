@@ -25,6 +25,7 @@ export type BuildOutput = {
   core: Core;
   version?: string;
   nodes: ProxyNode[];
+  written: number;
   config: unknown;
   yaml?: string;
   json?: string;
@@ -47,11 +48,13 @@ export async function build(input: BuildInput, fetchOptions?: FetchOptions): Pro
 
   if (input.core === 'mihomo') {
     const config = buildMihomo(input.mihomoTemplate ?? DEFAULT_MIHOMO_TEMPLATE, groups);
-    return { core: 'mihomo', nodes, config, yaml: toYaml(config as never) };
+    return { core: 'mihomo', nodes, written: (config.proxies ?? []).length, config, yaml: toYaml(config as never) };
   }
 
   if (!input.singboxTemplate) throw new Error('sing-box 需要提供模板');
   const version = parseVersion(String(input.version ?? '1.15'));
   const config = buildSingbox(input.singboxTemplate, groups, { version });
-  return { core: 'singbox', version, nodes, config, json: JSON.stringify(config, null, 2) };
+  const skipTypes = new Set(['selector', 'urltest', 'direct', 'block', 'dns']);
+  const written = ((config.outbounds ?? []) as { type?: string }[]).filter((o) => !skipTypes.has(String(o.type))).length;
+  return { core: 'singbox', version, nodes, written, config, json: JSON.stringify(config, null, 2) };
 }

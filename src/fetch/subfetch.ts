@@ -88,9 +88,10 @@ export async function fetchSubscription(url: string, options: FetchOptions = {})
           }
           userinfo = resp.headers.get('subscription-userinfo');
           text = await resp.text();
-          if (text.length > MAX_BODY) {
-            lastError = `body too large: ${text.length}`;
-            attempts.push({ ua, status: resp.status, size: text.length, fmt: 'too-large' });
+          const bytes = new TextEncoder().encode(text).length;
+          if (bytes > MAX_BODY) {
+            lastError = `body too large: ${bytes}`;
+            attempts.push({ ua, status: resp.status, size: bytes, fmt: 'too-large' });
             break;
           }
         }
@@ -104,6 +105,10 @@ export async function fetchSubscription(url: string, options: FetchOptions = {})
       if (!resp) continue;
       if (resp.status !== 200) {
         attempts.push({ ua, status: resp.status, size: 0, fmt: `http-${resp.status}` });
+        if (resp.status >= 500 && i + 1 < retries) {
+          await new Promise((r) => setTimeout(r, 200 * (i + 1)));
+          continue;
+        }
         break;
       }
       if (text === undefined) continue;

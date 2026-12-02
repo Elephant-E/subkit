@@ -368,8 +368,8 @@ export async function serveSubscription(
   const version = config?.version || settings.defaultVersion || '1.15';
   headers['x-subkit-version'] = version;
   const out = await build(buildInputFor(config, target, named, version));
-  headers['x-subkit-nodes'] = String(out.nodes.length);
-  headers['x-subkit-skipped'] = String(named.length - out.nodes.length);
+  headers['x-subkit-nodes'] = String(out.written);
+  headers['x-subkit-skipped'] = String(Math.max(0, named.length - out.written));
   const body = target === 'mihomo' ? (out.yaml ?? '') : (out.json ?? '');
   void notify(env, `#获取订阅\n格式 ${target} · ${named.length} 节点`);
   return new Response(body, {

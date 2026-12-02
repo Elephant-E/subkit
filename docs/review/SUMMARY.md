@@ -354,3 +354,12 @@
 - **P1** typed `dhcp` 迁 1.11 丢服务器导致 `dns.final` 悬空 → 降级为 `{address:"local"}`；两类迁移后都检查 `dns.final` 是否仍存在
 - **P1** 只实现 `{all}`，未知占位符被静默丢弃（组内只剩 DIRECT，流量直连）→ 支持 `{tags}`，未知占位符按「全部节点」处理
 - **P2** REALITY 公钥转 base64url（std base64 会让 `mihomo -t` 失败）
+
+### 剩余 P2 清理
+
+- `x-subkit-nodes/skipped` 按**实际写出**统计：`build()` 返回 `written`，mihomo 取 `proxies.length`、sing-box 数非 selector/direct/block 的 outbound；实测 1.11 下 sb=15/skipped=2、mihomo=17/0
+- QuanX / Surge / Loon / Surfboard / Quantumult 重名改名改为**按格式定位字段**（`tag=` 结尾 / `name =` 开头），不再误替换 `obfs-host=` 等字段
+- YAML 补 `0o` 八进制引号（`0o17` 不再被归一成 15）
+- 抓取：5xx 会按重试次数退避重试；8MB 上限改按**字节**（UTF-8）计算
+- 新增 `tests/store-remote.test.ts`：`CloudflareKV` 委托与分页、`UpstashKV` SCAN 前缀隔离、非 2xx 抛错
+- 指标：测试 73/73、覆盖率 行 87.0% / 分支 65.9% / 函数 91.2%
