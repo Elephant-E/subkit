@@ -373,8 +373,11 @@ export async function serveSubscription(
 
   if (target === 'base64') {
     headers['x-subkit-skipped'] = '0';
+    // 源给的是链接列表时沿用原链接，并补上手动节点；否则把节点重新序列化成链接
     const manualUris = toUris(named.filter((n) => (n as { origin?: string }).origin === 'manual'));
-    const list = Array.from(new Set([...links, ...manualUris]));
+    const list = links.length > 0
+      ? Array.from(new Set([...links, ...manualUris]))
+      : toUris(named);
     if (list.length === 0) return textError(422, 'unsupported nodes for base64');
     headers['x-subkit-nodes'] = String(list.length);
     headers['x-subkit-skipped'] = String(Math.max(0, named.length - list.length));
