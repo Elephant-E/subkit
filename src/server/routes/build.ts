@@ -55,7 +55,12 @@ export async function handleBuild(request: Request, env: Env): Promise<Response>
 
   const { nodes, failed, detail } = await collectNodes(splitSources(body.sources ?? ''));
   if (nodes.length === 0) {
-    return json({ ok: false, message: '没有解析到任何节点', failedSources: failed, failedDetail: detail }, 400);
+    const hint = (detail as { attempts?: { fmt?: string }[] }[]).some((d) =>
+      (d.attempts ?? []).some((a) => String(a.fmt ?? '').startsWith('anubis')),
+    )
+      ? '订阅源有 bot 防护，请在后台配置 FETCH_PROXY 后重试'
+      : '没有解析到任何节点';
+    return json({ ok: false, message: hint, failedSources: failed, failedDetail: detail }, 400);
   }
 
   const settingsForBuild = settingsNow;

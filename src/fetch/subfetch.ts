@@ -125,8 +125,16 @@ export async function fetchSubscription(url: string, options: FetchOptions = {})
         if (challenge) {
           attemptedSolve = true;
           const solution = solveChallenge(challenge);
+          if (!solution) {
+            attempts.push({ ua, status: 0, size: 0, fmt: `anubis-unsolved(d${challenge.difficulty})` });
+            lastError = `订阅源启用了 bot 防护（Anubis，难度 ${challenge.difficulty}），请在后台配置 FETCH_PROXY 后重试`;
+          }
           if (solution) {
-            const cookies = await passChallenge(url, challenge, solution, cookieHeaderFrom(resp), ua).catch(() => null);
+            const cookies = await passChallenge(url, challenge, solution, cookieHeaderFrom(resp), ua).catch((e: Error) => {
+              attempts.push({ ua, status: 0, size: 0, fmt: `anubis-pass-error:${e.message.slice(0, 40)}` });
+              return null;
+            });
+            if (!cookies) attempts.push({ ua, status: 0, size: 0, fmt: 'anubis-no-cookie' });
             if (cookies) {
               try {
                 const retry = await fetch(targetOf(url, options.proxy), {
