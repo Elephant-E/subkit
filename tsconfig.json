@@ -14,7 +14,8 @@
     ],
     "types": [
       "node"
-    ]
+    ],
+    "noUnusedLocals": true
   },
   "include": [
     "src/**/*.ts",

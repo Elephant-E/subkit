@@ -1,5 +1,5 @@
 import type { ParseResult, ProxyNode } from './types.ts';
-import { genName, parseQuery, toInt, unquote } from './util.ts';
+import { genName, toInt, unquote } from './util.ts';
 import { splitUri, stripBrackets } from './uri.ts';
 
 export function parse(data: string): ParseResult {

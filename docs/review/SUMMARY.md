@@ -565,3 +565,11 @@
 - **R15-3** 表格高度写死 520 → `min(640px, 62vh)`
 - **R15-4/7** 开关放大到 40×24、每个开关加 `aria-label="启用 <节点名>"`、复制按钮加 `aria-label`、长名称/服务器加 `title`、模板删除按钮补 `data-name`、弹窗焦点陷阱 + 关闭还原焦点
 - **R15-5** 「刷新状态」之前不发请求 → 现在走 `/api/nodes?refresh=1` 绕过 120s 缓存并提示「已刷新 N 个节点」
+
+### r16-code 的 2 条 P1 + 质量债
+
+- **P1** router 里残留的 `URI_RE` / `WILDCARD_DNS` 死常量与 26 行空白 → 删除；429 块两份 → 抽 `tooMany()`
+- **P2** 打开 `noUnusedLocals`：清掉 7 处未使用符号（`wg.ts` 的 `parseQuery`、`clients.ts` 的 `quoteName`/重复 `peer`、`router.ts` 的 `KV`/`build`、`status.ts` 的 `host`、`subscribe.ts` 的 `userinfo`）
+- **P2** `await await` ×2 修正；`.grid2` 重复定义合并；`dnsCache` / `hits` 超限改为淘汰最旧而不是整体 `clear()`（防 5001 个 key 打清零）
+- **P2** `detect.ts` 两条 Clash 分支统一 `sanitizeNodes`
+- 门禁：110/110、tsc 0（含 noUnusedLocals）、parity 20/20

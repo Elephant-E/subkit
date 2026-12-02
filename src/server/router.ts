@@ -1,4 +1,4 @@
-import { newId, type KV } from '../store/kv.ts';
+import { newId } from '../store/kv.ts';
 import { listSourceStatus, recentRequests } from './status.ts';
 import { renderUi } from './ui.ts';
 import type { Env } from './env.ts';
@@ -8,31 +8,10 @@ import { getSettings, putSettings, getSources, putSources } from '../store/setti
 import { assertPublicTarget, collectNodes, maskPage, serveSubscription } from './subscribe.ts';
 import { nodeKey } from '../render/node-key.ts';
 import { supportedCount } from '../render/clients.ts';
-import { build } from '../pipeline.ts';
 import { json, methodNotAllowed, textError } from './http.ts';
 import { ConfigNotFoundError } from '../store/configs.ts';
 import { timingSafeEqual } from './auth.ts';
 import { adminCookie, adminHash, adminOk, sha256Hex } from './auth.ts';
-
-
-
-
-const URI_RE = /^[a-z][a-z0-9+.-]*:\/\//i;
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 
 const hits = new Map<string, { n: number; ts: number }>();
 let trustProxy = false;
@@ -55,7 +34,10 @@ function rateLimited(key: string, limit: number, windowMs = limits.windowMs): bo
   const now = Date.now();
   const cur = hits.get(key);
   if (!cur || now - cur.ts > windowMs) {
-    if (hits.size > 5000) hits.clear();
+    if (hits.size > 5000) {
+      const oldest = [...hits.entries()].sort((a, b) => a[1].ts - b[1].ts).slice(0, 1000);
+      for (const [k] of oldest) hits.delete(k);
+    }
     hits.set(key, { n: 1, ts: now });
     return false;
   }
@@ -79,14 +61,16 @@ function clientIp(request: Request): string {
   return 'local';
 }
 
+function tooMany(): Response {
+  return new Response('too many requests', {
+    status: 429,
+    headers: { 'retry-after': '60', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' },
+  });
+}
+
 function clientKey(request: Request, family: string): string {
   return `${clientIp(request)}|${family}`;
 }
-
-
-
-
-
 
 async function route(request: Request, env: Env): Promise<Response> {
   trustProxy = String(env.TRUST_PROXY ?? '') === '1';
@@ -102,10 +86,7 @@ async function route(request: Request, env: Env): Promise<Response> {
     const input = url.searchParams.get('token') ?? '';
     if (input) {
       if (rateLimited(clientKey(request, 'admin'), limits.admin)) {
-        return new Response('too many requests', {
-          status: 429,
-          headers: { 'retry-after': '60', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' },
-        });
+        return tooMany();
       }
       if (!timingSafeEqual(await sha256Hex(input), adminHashValue)) return textError(404, 'not found');
       const clean = new URL(url.toString());
@@ -262,10 +243,7 @@ async function route(request: Request, env: Env): Promise<Response> {
     const allowed = !settings.token || qToken === settings.token;
     if (!allowed) return textError(401, 'unauthorized');
     if (rateLimited(clientKey(request, 'sub'), limits.sub)) {
-      return new Response('too many requests', {
-        status: 429,
-        headers: { 'retry-after': '60', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' },
-      });
+      return tooMany();
     }
     return serveSubscription(env, request, url, settings, await getSources(env.KV));
   }
@@ -321,10 +299,6 @@ async function route(request: Request, env: Env): Promise<Response> {
   }
   return textError(404, 'not found');
 }
-
-
-const WILDCARD_DNS = /(nip\.io|xip\.io|sslip\.io|traefik\.me|localtest\.me)$/i;
-
 
 export async function handleRequest(request: Request, env: Env): Promise<Response> {
   try {

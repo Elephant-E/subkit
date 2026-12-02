@@ -61,7 +61,10 @@ async function resolvesPrivate(hostname: string): Promise<boolean> {
       dnsCache.set(hostname, { private: true, ts: Date.now() });
       return true;
     }
-    if (dnsCache.size > 500) dnsCache.clear();
+    if (dnsCache.size > 500) {
+      const oldest = [...dnsCache.entries()].sort((a, b) => a[1].ts - b[1].ts).slice(0, 200);
+      for (const [k] of oldest) dnsCache.delete(k);
+    }
     dnsCache.set(hostname, { private: priv, ts: Date.now() });
     return priv;
   } catch {
@@ -413,7 +416,7 @@ export async function serveSubscription(
   sources: string[],
 ): Promise<Response> {
   const proxy = (env.FETCH_PROXY ?? '').trim() || (settings.fetchProxy ?? '').trim() || null;
-  const { nodes, links, userinfo, dropped } = await collectNodes(sources, proxy, env.KV, settings.manualNodes ?? []);
+  const { nodes, links, dropped } = await collectNodes(sources, proxy, env.KV, settings.manualNodes ?? []);
   const usable = filterDisabled(nodes, settings.disabledNodes);
   if (usable.length === 0) {
     await recordRequest({
@@ -464,7 +467,7 @@ export async function serveSubscription(
     headers['x-subkit-nodes'] = String(list.length);
     headers['x-subkit-skipped'] = String(Math.max(0, named.length - list.length));
     void notify(env, `#获取订阅\n格式 base64 · ${list.length} 节点`);
-    await await recordRequest({ ...logBase, at: new Date().toISOString(), nodes: list.length, skipped: Math.max(0, named.length - list.length), ms: Date.now() - started }, env.KV);
+    await recordRequest({ ...logBase, at: new Date().toISOString(), nodes: list.length, skipped: Math.max(0, named.length - list.length), ms: Date.now() - started }, env.KV);
     return new Response(b64(list.join('\n')), { headers: { ...headers, 'content-type': 'text/plain; charset=utf-8' } });
   }
 
@@ -478,7 +481,7 @@ export async function serveSubscription(
     const ok = supportedCount(target, named);
     headers['x-subkit-nodes'] = String(ok);
     headers['x-subkit-skipped'] = String(named.length - ok);
-    await await recordRequest({ ...logBase, at: new Date().toISOString(), nodes: ok, skipped: named.length - ok, ms: Date.now() - started }, env.KV);
+    await recordRequest({ ...logBase, at: new Date().toISOString(), nodes: ok, skipped: named.length - ok, ms: Date.now() - started }, env.KV);
     void notify(env, `#获取订阅\n格式 ${target} · ${ok}/${named.length} 节点`);
     return new Response(text, { headers: { ...headers, 'content-type': 'text/plain; charset=utf-8' } });
   }

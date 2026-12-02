@@ -7,7 +7,6 @@ export type Userinfo = {
   expire?: number;
 };
 
-const USERINFO_KEY = 'status:userinfo';
 
 export function parseUserinfo(raw: string | null | undefined): Userinfo | null {
   if (!raw) return null;
@@ -23,25 +22,6 @@ export function parseUserinfo(raw: string | null | undefined): Userinfo | null {
     else if (k === 'expire') out.expire = n;
   }
   return Object.keys(out).length > 0 ? out : null;
-}
-
-export async function saveUserinfo(kv: KV, raw: string | null | undefined): Promise<void> {
-  const parsed = parseUserinfo(raw);
-  if (!parsed) return;
-  try {
-    await kv.put(USERINFO_KEY, JSON.stringify({ ...parsed, updatedAt: new Date().toISOString(), raw }));
-  } catch {
-    /* 统计写入失败不影响订阅 */
-  }
-}
-
-export async function readUserinfo(kv: KV): Promise<(Userinfo & { updatedAt?: string; raw?: string }) | null> {
-  try {
-    const raw = await kv.get(USERINFO_KEY);
-    return raw ? (JSON.parse(raw) as Userinfo & { updatedAt?: string; raw?: string }) : null;
-  } catch {
-    return null;
-  }
 }
 
 export type SourceStatus = {
@@ -60,13 +40,6 @@ export type SourceStatus = {
 const SRC_PREFIX = 'status:src:';
 
 function srcKey(url: string): string {
-  let host = url;
-  try {
-    const u = new URL(url);
-    host = u.host + u.pathname;
-  } catch {
-    /* 保持原样 */
-  }
   let hash = 0;
   for (let i = 0; i < url.length; i += 1) hash = (hash * 31 + url.charCodeAt(i)) >>> 0;
   return `${SRC_PREFIX}${hash.toString(36)}`;

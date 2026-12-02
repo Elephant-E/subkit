@@ -1,6 +1,6 @@
 import { parse as parseYaml } from 'yaml';
 import { fromMihomoConfig } from '../transform/from-mihomo.ts';
-import { sanitizeNode } from '../parsers/sanitize.ts';
+import { sanitizeNode, sanitizeNodes } from '../parsers/sanitize.ts';
 import type { ProxyNode } from '../parsers/types.ts';
 
 export const FMT_URI = 'uri-list';
@@ -81,7 +81,7 @@ function structured(text: string): { fmt: string; nodes: ProxyNode[] } | null {
       return null;
     }
     if (rows.some((x) => 'server' in x || 'type' in x)) {
-      return { fmt: FMT_CLASH, nodes: fromMihomoConfig({ proxies: data }) };
+      return { fmt: FMT_CLASH, nodes: sanitizeNodes(fromMihomoConfig({ proxies: data })) };
     }
     return null;
   }
@@ -95,7 +95,7 @@ function structured(text: string): { fmt: string; nodes: ProxyNode[] } | null {
     if (nodes.length > 0) return { fmt: FMT_SINGBOX, nodes };
   }
   if (Array.isArray(obj.proxies) && obj.proxies.length > 0) {
-    return { fmt: FMT_CLASH, nodes: fromMihomoConfig(obj) };
+    return { fmt: FMT_CLASH, nodes: sanitizeNodes(fromMihomoConfig(obj)) };
   }
   return null;
 }

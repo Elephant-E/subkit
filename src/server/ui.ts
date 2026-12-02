@@ -166,7 +166,6 @@ td.r{text-align:right;white-space:nowrap}
 .st{display:inline-block;font-size:11px;padding:1px 7px;border-radius:999px;border:1px solid var(--border)}
 .st.ok{color:#7fd1a0;border-color:#2c4f3a}
 .st.bad{color:#ff9a90;border-color:#5a2a26}
-.grid2{display:grid;grid-template-columns:1fr 1fr;gap:14px}
 .mrow{display:flex;align-items:center;gap:10px;padding:5px 0;font-size:12.5px}
 .mrow .k{width:110px;flex:none;color:var(--text-2)}
 .mrow progress{flex:1;height:6px;appearance:none;border:0;border-radius:999px;background:var(--card-2);overflow:hidden}
@@ -192,7 +191,7 @@ label.check{display:inline-flex;align-items:center;gap:8px;font-size:13px;color:
 .field>span{font-size:11.5px;color:var(--text-3)}
 .form{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:14px 18px;padding:14px 16px}
 .form textarea{height:300px}
-.grid2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:16px}
 .check{display:flex;align-items:center;gap:7px;color:var(--text-2);font-size:12.5px;cursor:pointer}
 .check input{width:14px;height:14px;accent-color:#7aa2ff}
 @media(max-width:520px){

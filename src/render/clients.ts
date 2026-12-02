@@ -4,7 +4,6 @@ type AnyObj = Record<string, any>;
 
 const n = (v: unknown) => (v === undefined || v === null ? '' : String(v));
 const safeName = (v: unknown) => n(v).replace(/[,;#\r\n]+/g, ' ').replace(/\s+/g, ' ').trim() || 'node';
-const quoteName = (v: unknown) => `"${n(v).replace(/["\\]/g, '\\$&')}"`;
 const g = (o: AnyObj | undefined, key: string) => (o ? o[key] : undefined);
 
 function transport(node: ProxyNode): AnyObj | undefined {
@@ -335,7 +334,6 @@ function quantumultProxy(node: ProxyNode): string | null {
 function wgSection(node: ProxyNode): string {
   const tag = n(node.tag);
   const peers = (node.peers ?? []) as AnyObj[];
-  const peer = peers[0] ?? {};
   const addrs = Array.isArray(node.address) ? (node.address as string[]) : [];
   const v4 = addrs.find((a) => !a.includes(':')) ?? addrs[0] ?? '';
   const v6 = addrs.find((a) => a.includes(':'));
