@@ -62,14 +62,14 @@ export async function adminOk(
   return false;
 }
 
-export function loginPage(): Response {
+export function loginPage(action = '/setup'): Response {
   const nonce = crypto.randomUUID().replace(/-/g, '').slice(0, 16);
   const html = `<!doctype html><html><head><meta charset="utf-8"/><title>subkit</title>
 <style nonce="${nonce}">body{margin:0;height:100vh;display:grid;place-items:center;background:#0c0c0e;color:#f0f0f2;
 font:13.5px -apple-system,"PingFang SC",sans-serif}form{display:flex;gap:8px}
 input{background:#191a1d;border:1px solid #33343a;border-radius:7px;color:#f0f0f2;padding:7px 10px;outline:none}
 input:focus{border-color:#2f4370}button{background:#f0f0f2;color:#0c0c0e;border:0;border-radius:7px;padding:7px 14px;font-weight:600;cursor:pointer}</style>
-</head><body><form method="get" action="/admin">
+</head><body><form method="get" action="${action}">
 <input name="token" type="password" placeholder="访问密码" autofocus/><button>进入</button></form></body></html>`;
   return new Response(html, {
     status: 401,

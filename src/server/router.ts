@@ -193,16 +193,22 @@ async function route(request: Request, env: Env): Promise<Response> {
   let path = url.pathname;
 
   const settingsForAdmin = await getSettings(env.KV);
-  const adminPath = '/' + (settingsForAdmin.adminPath || 'admin');
+  const adminPath = (settingsForAdmin.adminPath || '').trim();
   const hasAdminToken = Boolean((env.ADMIN_TOKEN ?? '').trim() || (settingsForAdmin.adminTokenHash ?? '').trim());
-  const isAdminPath = path === adminPath || path === `${adminPath}/` || (!hasAdminToken && (path === '/admin' || path === '/admin/'));
+  const needsSetup = !adminPath || !hasAdminToken;
 
-  if (isAdminPath) {
+  if (path === '/setup' || path === '/setup/') {
+    if (request.method !== 'GET' && request.method !== 'HEAD') return methodNotAllowed('GET, HEAD');
+    if (!needsSetup) return textError(404, 'not found');
+    return setupPage('/api/setup');
+  }
+
+  if (adminPath && (path === `/${adminPath}` || path === `/${adminPath}/`)) {
     if (request.method !== 'GET' && request.method !== 'HEAD') {
       return methodNotAllowed('GET, HEAD');
     }
     if (!hasAdminToken) return setupPage('/api/setup');
-    if (!(await adminOk(request, env, url, settingsForAdmin, true))) return loginPage();
+    if (!(await adminOk(request, env, url, settingsForAdmin, true))) return loginPage(`/${adminPath}`);
 
     const expected = await adminTokenOf(env, settingsForAdmin);
     if (url.searchParams.get('token')) {
@@ -234,13 +240,14 @@ async function route(request: Request, env: Env): Promise<Response> {
   if (path === '/api/setup') {
     if (request.method !== 'POST') return methodNotAllowed('POST');
     const current = await getSettings(env.KV);
-    if (await adminTokenOf(env, current)) return json({ ok: false, message: '已初始化，请直接登录' }, 409);
+    const ready = Boolean((current.adminPath ?? '').trim()) && Boolean(await adminTokenOf(env, current));
+    if (ready) return json({ ok: false, message: '已初始化，请直接登录' }, 409);
     const body = (await request.json().catch(() => null)) as { token?: unknown; path?: unknown } | null;
     const token = typeof body?.token === 'string' ? body.token.trim() : '';
     if (token.length < 4) return json({ ok: false, message: '口令至少 4 位' }, 400);
     const rawPath = typeof body?.path === 'string' ? body.path.trim() : '';
     const cleanedPath = rawPath.replace(/[^A-Za-z0-9_-]/g, '');
-    const finalPath = cleanedPath.length >= 2 ? cleanedPath : 'admin';
+    const finalPath = cleanedPath.length >= 2 ? cleanedPath : 'panel';
     const hash = await sha256Hex(token);
     await putSettings(env.KV, { adminTokenHash: hash, adminPath: finalPath });
     return new Response(JSON.stringify({ ok: true, path: '/' + finalPath }), {

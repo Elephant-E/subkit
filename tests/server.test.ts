@@ -51,29 +51,29 @@ async function createConfig(name = 'c1', content = SB_TEMPLATE, core = 'singbox'
   return (await res.json()).item;
 }
 
-test('根路径不可访问，管理页在 /admin', async () => {
+test('根路径默认 404，/admin 不存在', async () => {
   const root = await handleRequest(req('/'), env);
   assert.equal(root.status, 404);
-
-  const admin = await handleRequest(req('/admin'), env);
-  assert.equal(admin.status, 200);
-  assert.ok((await admin.text()).includes('subkit'));
+  assert.equal((await handleRequest(req('/admin'), env)).status, 404);
+  assert.equal((await handleRequest(req('/setup'), env)).status, 200);
 });
 
-test('设置 ADMIN_TOKEN 后管理页需要密码', async () => {
+test('ADMIN_TOKEN + 自定义路径后需要密码', async () => {
   const guarded = { KV: kv, ADMIN_TOKEN: 'adm1n' };
-  const denied = await handleRequest(req('/admin'), guarded);
-  assert.equal(denied.status, 401);
+  const cookieHeader = { 'content-type': 'application/json', cookie: `subkit_admin=${await sha256Hex('adm1n')}` };
+  await handleRequest(
+    new Request('http://localhost/api/settings', { method: 'PUT', headers: cookieHeader, body: JSON.stringify({ adminPath: 'panel' }) }),
+    guarded,
+  );
+  assert.equal((await handleRequest(req('/panel'), guarded)).status, 401);
+  assert.equal((await handleRequest(req('/api/settings'), guarded)).status, 401);
 
-  const api = await handleRequest(req('/api/settings'), guarded);
-  assert.equal(api.status, 401);
-
-  const ok = await handleRequest(req('/admin?token=adm1n'), guarded);
+  const ok = await handleRequest(req('/panel?token=adm1n'), guarded);
   assert.equal(ok.status, 302);
   assert.ok((ok.headers.get('set-cookie') || '').includes('subkit_admin'));
   assert.ok(!(ok.headers.get('location') || '').includes('token='));
 
-  const withCookie = new Request('http://localhost/admin', { headers: { cookie: `subkit_admin=${await sha256Hex('adm1n')}` } });
+  const withCookie = new Request('http://localhost/panel', { headers: { cookie: `subkit_admin=${await sha256Hex('adm1n')}` } });
   assert.equal((await handleRequest(withCookie, guarded)).status, 200);
 });
 
@@ -405,7 +405,7 @@ test('首次访问必须先设置口令，之后走自定义路径', async () =>
   const open = { KV: kv };
   const plain = (path: string, init?: RequestInit) => new Request(`http://localhost${path}`, init);
 
-  const first = await handleRequest(plain('/admin'), open);
+  const first = await handleRequest(plain('/setup'), open);
   assert.equal(first.status, 200);
   assert.ok((await first.text()).includes('访问口令'));
 
@@ -447,8 +447,11 @@ test('端到端契约：根路径伪装、畸形 cookie、API 方法', async () 
     env,
   );
 
-  const badCookie = new Request('http://localhost/admin', { headers: { cookie: 'subkit_admin=%E0%A4%A' } });
-  assert.equal((await handleRequest(badCookie, env)).status, 401);
+  const badCookie = new Request('http://localhost/setup', { headers: { cookie: 'subkit_admin=%E0%A4%A' } });
+  assert.equal((await handleRequest(badCookie, env)).status, 200);
+
+  const badApi = new Request('http://localhost/api/settings', { headers: { cookie: 'subkit_admin=%E0%A4%A' } });
+  assert.equal((await handleRequest(badApi, env)).status, 401, '畸形 cookie 不能 500，应回到未授权');
 
   assert.equal((await handleRequest(req('/api/settings', { method: 'POST' }), env)).status, 405);
   assert.equal((await handleRequest(req('/api/build'), env)).status, 405);

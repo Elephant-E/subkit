@@ -93,9 +93,9 @@ async function mergeWrite(kv: KV, input: Partial<Settings>): Promise<Settings | 
     adminTokenHash: input.adminTokenHash !== undefined ? str(input.adminTokenHash, 128) : cur.adminTokenHash,
     adminPath: (() => {
       const raw = str(input.adminPath, 32);
-      if (raw === undefined) return cur.adminPath ?? 'admin';
-      const cleaned = raw.replace(/[^A-Za-z0-9_-]/g, '');
-      return cleaned.length >= 2 ? cleaned : cur.adminPath ?? 'admin';
+      if (raw === undefined) return cur.adminPath ?? '';
+      const cleaned = raw.replace(/[^A-Za-z0-9_-]/g, '').replace(/^admin$/i, '');
+      return cleaned.length >= 2 ? cleaned : cur.adminPath ?? '';
     })(),
     guestToken: str(input.guestToken) ?? cur.guestToken,
     singboxConfigId: input.singboxConfigId !== undefined ? str(input.singboxConfigId) : cur.singboxConfigId,
