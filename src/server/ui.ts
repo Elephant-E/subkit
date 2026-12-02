@@ -114,6 +114,7 @@ td.n{color:var(--text);font-weight:500}
 td.r{text-align:left;white-space:nowrap}
 th.r{text-align:left}
 .mono{font-family:ui-monospace,"SF Mono",monospace;font-size:12px}
+.tag-warn{font-size:10.5px;flex:none;color:#e0a252;border:1px solid #4a3a22;border-radius:999px;padding:1px 7px;white-space:nowrap}
 .tag{display:inline-block;margin-left:6px;font-size:11px;padding:0 7px;border-radius:999px;
   background:var(--accent-soft);color:var(--accent);border:1px solid var(--accent-border)}
 .empty{padding:26px 12px;text-align:center;color:var(--text-3);font-size:12.5px}
@@ -144,6 +145,8 @@ th.r{text-align:left}
 .modal-form{grid-template-columns:1fr 1fr;padding:0}
 .modal-form .full{grid-column:1/-1}
 .modal-form .parse-hint{margin:0}
+.field-error{font-size:12px;color:#ff9a90;line-height:1.6;word-break:break-word}
+.field-error:empty{display:none}
 .modal-body .modal-form{padding:0}
 .modal-foot{display:flex;gap:8px;justify-content:flex-end;padding:12px 16px;border-top:1px solid var(--border)}
 .table-wrap{max-height:none;overflow:visible}
@@ -166,6 +169,8 @@ th.r{text-align:left}
   main{padding:14px 12px 18px}
   header.page h1{font-size:17px}
   .search{min-width:0;flex:1}
+  .mrow progress{display:none}
+  .mrow .k{width:auto;flex:1}
   .urls .row{padding:10px 12px;gap:8px}
   .urls .k{width:auto;flex:1;font-size:12.5px}
   .urls .v{display:none}
@@ -181,17 +186,18 @@ th.r{text-align:left}
 .st{display:inline-block;font-size:11px;padding:1px 7px;border-radius:999px;border:1px solid var(--border)}
 .st.ok{color:#7fd1a0;border-color:#2c4f3a}
 .st.bad{color:#ff9a90;border-color:#5a2a26}
-.mrow{display:flex;align-items:center;gap:10px;padding:5px 0;font-size:12.5px}
-.mrow .k{width:110px;flex:none;color:var(--text-2)}
-.mrow progress{flex:1;height:6px;appearance:none;border:0;border-radius:999px;background:var(--card-2);overflow:hidden}
+.mrow{display:flex;align-items:center;gap:8px;padding:5px 0;font-size:12.5px;flex-wrap:nowrap}
+.mrow .k{width:104px;flex:none;color:var(--text-2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mrow progress{flex:1;min-width:40px;height:6px;appearance:none;border:0;border-radius:999px;background:var(--card-2);overflow:hidden}
 .mrow progress::-webkit-progress-bar{background:var(--card-2);border-radius:999px}
 .mrow progress::-webkit-progress-value{background:var(--accent);border-radius:999px}
 .mrow progress::-moz-progress-bar{background:var(--accent);border-radius:999px}
-.mrow .n{width:44px;text-align:right;font-family:ui-monospace,"SF Mono",monospace;color:var(--text-2)}
+.mrow .n{width:32px;text-align:right;flex:none;font-family:ui-monospace,"SF Mono",monospace;color:var(--text-2)}
 .chips{display:flex;flex-wrap:wrap;gap:8px}
 .chip{font-size:12px;padding:4px 10px;border-radius:999px;border:1px solid var(--border);color:var(--text-2)}
 .chip b{color:var(--text);font-weight:600;margin-left:6px}
 @media (max-width:900px){.grid2{grid-template-columns:1fr}}
+
 .stat b{display:block;font-size:20px;font-weight:600;letter-spacing:.2px}
 .stat span{display:block;margin-top:3px;font-size:12px;color:var(--text-3)}
 .body.tight{padding:0}
@@ -211,14 +217,16 @@ th.r{text-align:left}
 .sel-btn svg{width:12px;height:12px;flex:none;color:var(--text-3);transition:transform .12s}
 .sel.open .sel-btn{border-color:var(--accent-border)}
 .sel.open .sel-btn svg{transform:rotate(180deg)}
-.sel-pop{position:absolute;z-index:70;top:calc(100% + 6px);left:0;min-width:100%;max-height:264px;overflow:auto;
+.sel-pop{position:absolute;z-index:70;top:calc(100% + 6px);left:0;min-width:100%;max-width:calc(100vw - 32px);max-height:264px;overflow:auto;
   background:var(--card);border:1px solid var(--border-2);border-radius:10px;padding:4px;
   box-shadow:0 18px 44px rgba(0,0,0,.55)}
 .sel-opt{display:block;width:100%;text-align:left;background:none;border:0;color:var(--text-2);font-size:13px;
-  font-family:inherit;padding:7px 10px;border-radius:6px;cursor:pointer;white-space:nowrap;transition:.1s}
+  font-family:inherit;padding:7px 10px;border-radius:6px;cursor:pointer;white-space:nowrap;transition:.1s;
+  overflow:hidden;text-overflow:ellipsis}
 .sel-opt:hover{background:var(--hover);color:var(--text)}
 .sel-opt.on{color:var(--accent);background:var(--accent-soft)}
 .sel-up .sel-pop{top:auto;bottom:calc(100% + 6px)}
+.sel-end .sel-pop{left:auto;right:0}
 .sel-up .sel-btn svg{transform:rotate(180deg)}
 .bar .sel{min-width:118px}
 input[type=checkbox]{accent-color:var(--accent);width:15px;height:15px;margin:0;cursor:pointer}
@@ -280,7 +288,6 @@ label.check{display:inline-flex;align-items:center;gap:8px;font-size:13px;color:
     <section id="view-subs" class="view">
       <header class="page">
         <h1>仪表盘</h1>
-        <span class="pill" id="state"><span class="dot"></span>未开启</span>
         <label class="switch" title="开启后外部可访问"><input type="checkbox" id="enabled" aria-label="订阅开关"/><span class="track"></span></label>
       </header>
 
@@ -347,7 +354,6 @@ label.check{display:inline-flex;align-items:center;gap:8px;font-size:13px;color:
           <button class="btn" id="save-manual">保存</button>
         </div>
         <div class="body tight"><textarea id="manual-nodes" placeholder="ss://…&#10;vmess://…&#10;也可以直接粘贴 base64 / Clash YAML / sing-box JSON"></textarea>
-          <div class="parse-hint" id="manual-preview">粘贴后自动解析</div>
         </div>
       </div>
       <div class="card">
@@ -364,20 +370,8 @@ label.check{display:inline-flex;align-items:center;gap:8px;font-size:13px;color:
         <h1>模板</h1><span class="sp"></span>
         <button class="btn primary" id="new-config">新建</button>
       </header>
-      <div class="card">
-        <div class="card-head"><span class="card-title">内置模板</span><span class="meta">没有绑定模板时使用，按此版本生成 sing-box 配置</span></div>
-        <div class="form">
-          <label class="field"><span>sing-box 版本</span>
-            <select id="set-version">
-              <option value="1.15">1.15</option><option value="1.14">1.14</option>
-              <option value="1.13">1.13</option><option value="1.12">1.12</option><option value="1.11">1.11</option>
-            </select>
-          </label>
-        </div>
-      </div>
-
       <div class="card fill">
-        <div class="card-head"><span class="card-title">模板列表</span><span class="meta" id="config-count"></span></div>
+        <div class="card-head"><span class="card-title">模板列表</span><span class="meta">每个客户端各自的完整配置，绑定后该客户端按模板输出</span><span class="sp"></span><span class="meta" id="config-count"></span></div>
         <div class="fill" id="config-list"></div>
       </div>
     </section>
@@ -392,16 +386,15 @@ label.check{display:inline-flex;align-items:center;gap:8px;font-size:13px;color:
         <div class="card-head"><span class="card-title">订阅</span><span class="meta">订阅地址、客户端拉取周期</span></div>
         <div class="form">
           <label class="field"><span>订阅密钥</span>
-            <div class="bar"><input type="text" id="set-token"/><button class="btn" data-rotate="main">轮换</button></div>
+            <div class="bar"><input type="text" id="set-token"/></div>
           </label>
           <label class="field"><span>更新间隔（小时）</span><input type="number" id="set-update-interval" min="1" max="168" placeholder="6"/></label>
         </div>
       </div>
 
       <div class="card">
-        <div class="card-head"><span class="card-title">节点输出</span><span class="meta">节点命名与文本客户端分组名，如 PROXY = select, 节点…</span></div>
+        <div class="card-head"><span class="card-title">节点命名</span><span class="meta">影响节点在订阅里的显示名</span></div>
         <div class="form">
-          <label class="field full"><span>策略组名（文本客户端）</span><input type="text" id="set-group" placeholder="PROXY"/></label>
           <div class="bar bar-lg full">
             <label class="check"><input type="checkbox" id="set-emoji"/><span>国旗 emoji</span></label>
             <label class="check"><input type="checkbox" id="set-prefix"/><span>序号前缀</span></label>
@@ -452,15 +445,11 @@ label.check{display:inline-flex;align-items:center;gap:8px;font-size:13px;color:
             <label class="field"><span>类型</span>
               <select id="edit-core"><option value="singbox">sing-box</option><option value="mihomo">mihomo</option><option value="surge">Surge</option><option value="loon">Loon</option><option value="quanx">Quantumult X</option><option value="surfboard">Surfboard</option><option value="quantumult">Quantumult</option></select>
             </label>
-            <div class="parse-hint full hide" id="core-note"></div>
-            <label class="field" id="version-field"><span>版本</span>
-              <select id="edit-version">
-                <option value="1.15">1.15</option><option value="1.14">1.14</option>
-                <option value="1.13">1.13</option><option value="1.12">1.12</option><option value="1.11">1.11</option>
-              </select>
+            <label class="field hide" id="version-field"><span>版本</span>
+              <select id="edit-version"></select>
             </label>
             <label class="field full"><span>内容</span><textarea id="edit-content" class="tall" placeholder="{ }"></textarea></label>
-            <div class="parse-hint full" id="edit-validate">填写后自动校验格式</div>
+            <div class="field-error full" id="edit-validate"></div>
             <div class="full"><button class="btn" id="edit-format">格式化</button>
             <button class="btn" id="edit-import">导入文件</button>
             <input type="file" id="edit-file" class="hide" accept=".txt,.yaml,.yml,.json"/></div>
@@ -548,8 +537,14 @@ function enhanceSelect(sel) {
       const flipUp = spaceBelow < popH && spaceAbove > spaceBelow;
       wrap.classList.toggle('sel-up', flipUp);
       wrap.classList.toggle('sel-down-tight', !flipUp && spaceBelow < popH);
+      // 横向贴边：按左右可容纳空间选择对齐方式，溢出更小的一侧优先
+      const viewportW = window.innerWidth || document.documentElement.clientWidth;
+      const popW = Math.min(Math.max(pop.scrollWidth, btn.offsetWidth), viewportW - 32);
+      const overflowLeftAnchor = Math.max(0, rect.left + popW - (viewportW - 8));
+      const overflowRightAnchor = Math.max(0, popW - rect.right + 8);
+      wrap.classList.toggle('sel-end', overflowRightAnchor < overflowLeftAnchor);
     } else {
-      wrap.classList.remove('open', 'sel-up', 'sel-down-tight');
+      wrap.classList.remove('open', 'sel-up', 'sel-down-tight', 'sel-end');
       pop.classList.add('hide');
     }
   });
@@ -574,7 +569,7 @@ function refreshSelects() {
   document.querySelectorAll('select[data-enhanced]').forEach((sel) => { if (sel.refreshCustom) sel.refreshCustom(); });
 }
 
-function toast(msg, isErr) {
+function toast(msg, isErr, duration) {
   let el = document.getElementById('toast');
   if (!el) {
     el = document.createElement('div');
@@ -586,7 +581,8 @@ function toast(msg, isErr) {
   el.textContent = msg;
   el.className = 'toast show' + (isErr ? ' err' : '');
   clearTimeout(el.__t);
-  el.__t = setTimeout(() => { el.className = 'toast'; }, 2600);
+  const ms = typeof duration === 'number' ? duration : Math.min(6000, 2200 + String(msg).length * 40);
+  el.__t = setTimeout(() => { el.className = 'toast'; }, ms);
 }
 
 async function api(path, init) {
@@ -636,6 +632,7 @@ function fmtBytes(n) {
 }
 
 const TARGETS = [
+  ['', '自适应'],
   ['sub', '通用'],
   ['clash', 'Clash'],
   ['sb', 'sing-box'],
@@ -646,12 +643,18 @@ const TARGETS = [
   ['quantumult', 'Quantumult'],
 ];
 
+function renderStatePill(enabled) {
+  const el = document.getElementById('ov-state');
+  if (!el) return;
+  el.textContent = enabled ? '已开启' : '已关闭';
+}
+
 function renderLinks() {
   const s = state.settings;
   const seg = s.token || '';
   const host = document.getElementById('urls');
   const rows = TARGETS.map((t) => {
-    const url = seg ? location.origin + '/sub?token=' + encodeURIComponent(seg) + '&' + t[0] : '';
+    const url = seg ? location.origin + '/sub?token=' + encodeURIComponent(seg) + (t[0] ? '&' + t[0] : '') : '';
     return '<div class="row"><span class="k">' + t[1] + '</span><span class="v">' +
       (url || '（开启后生成）') + '</span><button class="btn link" aria-label="复制 ' + esc(t[1]) + ' 订阅链接" data-copy="' + t[0] + '" data-url="' + esc(url) + '">复制</button></div>';
   });
@@ -676,8 +679,7 @@ function renderLinks() {
     });
   });
   host.querySelectorAll('[data-copy]').forEach((b) => b.addEventListener('click', () => copyUrl(b.dataset.url, b)));
-  $('state').className = 'pill' + (s.enabled ? ' on' : '');
-  $('state').innerHTML = '<span class="dot"></span>' + (s.enabled ? '已开启' : '未开启');
+  renderStatePill(s.enabled);
   $('enabled').checked = s.enabled;
   host.querySelectorAll('.row').forEach((el) => el.classList.toggle('off', !s.enabled));
 }
@@ -688,14 +690,15 @@ async function loadOverview() {
 
   const clients = nodes.clients || {};
   const total = nodes.enabled || 1;
+  const bound = status.bound || {};
   const matrix = [
-    ['sing-box', clients.singbox || 0],
-    ['Mihomo', clients.mihomo || 0],
-    ['Surge', clients.surge || 0],
-    ['Loon', clients.loon || 0],
-    ['Quantumult X', clients.quanx || 0],
-    ['Surfboard', clients.surfboard || 0],
-    ['Quantumult', clients.quantumult || 0],
+    ['sing-box', clients.singbox || 0, 'singbox'],
+    ['Mihomo', clients.mihomo || 0, 'mihomo'],
+    ['Surge', clients.surge || 0, 'surge'],
+    ['Loon', clients.loon || 0, 'loon'],
+    ['Quantumult X', clients.quanx || 0, 'quanx'],
+    ['Surfboard', clients.surfboard || 0, 'surfboard'],
+    ['Quantumult', clients.quantumult || 0, 'quantumult'],
   ];
   document.getElementById('client-total').textContent = '共 ' + (nodes.enabled || 0) + ' 个启用节点';
   if ((nodes.enabled || 0) === 0) {
@@ -705,12 +708,13 @@ async function loadOverview() {
     document.getElementById('ov-nodes').textContent = '0';
     document.getElementById('ov-sources').textContent = String(status.sources ?? 0);
     document.getElementById('ov-failed').textContent = String((status.sourceStatus || []).filter((x) => !x.ok).length);
-    document.getElementById('ov-state').textContent = status.enabled ? '已开启' : '已关闭';
+    renderStatePill(status.enabled);
     return;
   }
-  document.getElementById('client-matrix').innerHTML = matrix.map(([name, n]) => {
+  document.getElementById('client-matrix').innerHTML = matrix.map(([name, n, kind]) => {
     const pct = total > 0 ? Math.round((n / total) * 100) : 0;
-    return '<div class="mrow"><span class="k">' + name + '</span><progress max="100" value="' + pct + '"></progress><span class="n">' + n + '</span></div>';
+    const tpl = bound[kind] ? '' : '<span class="tag-warn">未配置模板</span>';
+    return '<div class="mrow"><span class="k">' + name + '</span><progress max="100" value="' + pct + '"></progress><span class="n">' + n + '</span>' + tpl + '</div>';
   }).join('');
 
   const byType = {};
@@ -721,7 +725,7 @@ async function loadOverview() {
   document.getElementById('ov-nodes').textContent = String(nodes.enabled ?? 0);
   document.getElementById('ov-sources').textContent = String(status.sources ?? 0);
   document.getElementById('ov-failed').textContent = String((status.sourceStatus || []).filter((x) => !x.ok).length);
-  document.getElementById('ov-state').textContent = status.enabled ? '已开启' : '已关闭';
+  renderStatePill(status.enabled);
   const latest = (status.sourceStatus || []).map((x) => x.updatedAt).sort().pop();
   document.getElementById('ov-updated').textContent = latest ? '更新于 ' + new Date(latest).toLocaleString() : '';
 }
@@ -837,10 +841,11 @@ $('add-confirm').addEventListener('click', async () => {
   const data = await api('/api/sources', { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ sources: next }) });
   if (!data) return;
   closeAddModal();
-  toast('已添加 ' + urls.length + ' 条');
-  loadSources();
-  loadOverview();
-  loadNodes();
+  toast('已添加 ' + urls.length + ' 条，正在拉取节点…');
+  const fetched = await api('/api/nodes?refresh=1');
+  await Promise.all([loadSources(), loadOverview()]);
+  await loadNodes();
+  if (fetched) toast('已添加 ' + urls.length + ' 条，解析 ' + fetched.enabled + ' 个节点');
 });
 
 $('refresh-src').addEventListener('click', async () => {
@@ -872,15 +877,17 @@ $('file').addEventListener('change', async (e) => {
   if (urls.length === 0) { toast('文件里没有订阅链接', true); return; }
   const data = await api('/api/sources', { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ sources: [...(state.sources || []), ...urls] }) });
   if (!data) return;
-  toast('已导入 ' + urls.length + ' 条');
-  loadSources();
+  toast('已导入 ' + urls.length + ' 条，正在拉取节点…');
+  const fetched = await api('/api/nodes?refresh=1');
+  await loadSources();
+  await loadNodes();
+  if (fetched) toast('已导入 ' + urls.length + ' 条，解析 ' + fetched.enabled + ' 个节点');
 });
 
 async function loadSettings() {
   const s = (await (await fetch('/api/settings')).json()).item;
   state.settings = s;
   $('set-token').value = s.token || '';
-  $('set-group').value = s.groupName || '';
   $('set-emoji').checked = !!(s.naming && s.naming.emoji);
   $('set-prefix').checked = !!(s.naming && s.naming.prefix);
   $('set-sort').checked = !!(s.naming && s.naming.sort);
@@ -889,32 +896,17 @@ async function loadSettings() {
   $('set-expire').value = s.traffic && s.traffic.expire ? String(s.traffic.expire) : '';
   $('set-mask').value = (s.mask && s.mask.mode) || 'off';
   $('set-mask-target').value = (s.mask && s.mask.target) || '';
-  $('set-version').value = s.defaultVersion || '1.15';
   $('set-fetch-proxy').value = s.fetchProxy || '';
   $('set-update-interval').value = s.updateInterval || 6;
 }
-
-document.querySelectorAll('[data-rotate]').forEach((btn) => btn.addEventListener('click', async () => {
-  const kind = btn.dataset.rotate;
-  const label = kind === 'guest' ? '访客密码' : '主密码';
-  if (!confirm('轮换' + label + '后旧链接立即失效，继续？')) return;
-  const data = await api('/api/token', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ kind }) });
-  if (!data) return;
-  state.settings = data.item;
-  $('set-token').value = data.item.token || '';
-  renderLinks();
-  toast(label + '已轮换');
-}));
 
 $('save-settings').addEventListener('click', async () => {
   const num = (v) => { const n = Number(String(v).trim()); return Number.isFinite(n) && n > 0 ? n : 0; };
   const body = {
     token: $('set-token').value.trim(),
-    groupName: $('set-group').value.trim(),
     naming: { emoji: $('set-emoji').checked, prefix: $('set-prefix').checked, sort: $('set-sort').checked },
     traffic: { total: num($('set-total').value), used: num($('set-used').value), expire: num($('set-expire').value) },
     mask: { mode: $('set-mask').value, target: $('set-mask-target').value.trim() },
-    defaultVersion: $('set-version').value,
     fetchProxy: $('set-fetch-proxy').value.trim(),
     updateInterval: Number($('set-update-interval').value) || 6,
   };
@@ -969,17 +961,19 @@ async function loadConfigs() {
   const [cRes, sRes] = await Promise.all([fetch('/api/configs'), fetch('/api/settings')]);
   state.configs = (await cRes.json()).items || [];
   state.settings = (await sRes.json()).item;
-  const verSel = document.getElementById('set-version');
-  if (verSel) verSel.value = state.settings.defaultVersion || '1.15';
   const list = $('config-list');
   const countEl = document.getElementById('config-count');
   if (countEl) countEl.textContent = state.configs.length + ' 个';
   if (!state.configs.length) { list.innerHTML = '<div class="empty">还没有模板，点右上角「新建」</div>'; return; }
-  list.innerHTML = '<table><thead><tr><th>名称</th><th>类型</th><th>版本</th><th>更新</th><th class="r">使用</th><th class="r"></th></tr></thead><tbody>' +
+  const hasSingbox = state.configs.some((c) => c.core === 'singbox');
+  const head = '<table><thead><tr><th>名称</th><th>类型</th>' + (hasSingbox ? '<th>版本</th>' : '') +
+    '<th>更新</th><th class="r">使用</th><th class="r"></th></tr></thead><tbody>';
+  list.innerHTML = head +
     state.configs.map((c) =>
       '<tr><td class="n">' + esc(c.name) +
       (c.id === state.settings.singboxConfigId || c.id === state.settings.mihomoConfigId ? '<span class="tag">使用中</span>' : '') +
-      '</td><td>' + esc(KIND_LABEL[c.core] || c.core) + '</td><td>' + esc(c.version || '-') + '</td>' +
+      '</td><td>' + esc(KIND_LABEL[c.core] || c.core) + '</td>' +
+      (hasSingbox ? '<td>' + esc(c.core === 'singbox' ? (c.version || '-') : '-') + '</td>' : '') +
       '<td class="mono">' + (c.updatedAt ? new Date(c.updatedAt).toLocaleString('zh-CN', { hour12: false }) : '-') + '</td>' +
       useCell(c) +
       '<td class="r"><button class="btn link" data-edit="' + esc(c.id) + '">编辑</button> <button class="btn link danger" data-del="' + esc(c.id) + '" data-name="' + esc(c.name) + '">删除</button></td></tr>'
@@ -1021,10 +1015,10 @@ async function openEditor(id) {
   if (id) {
     const c = (await (await fetch('/api/configs/' + id)).json()).item;
     $('edit-name').value = c.name; $('edit-core').value = c.core;
-    $('edit-version').value = c.version || '1.15'; $('edit-content').value = c.content;
+    $('edit-content').value = c.content;
+    if (c.version) $('edit-version').value = c.version;
   } else {
     $('edit-name').value = ''; $('edit-core').value = 'singbox';
-    $('edit-version').value = '1.15';
     $('edit-content').value = '';
     $('edit-content').dataset.skeleton = '1';
     fillSkeleton('singbox');
@@ -1045,27 +1039,18 @@ function closeEditModal() {
   if (editLastFocused && editLastFocused.focus) editLastFocused.focus();
 }
 
-function syncVersionField() {
-  const kind = $('edit-core').value;
-  const isSingbox = kind === 'singbox';
-  $('version-field').classList.toggle('hide', !isSingbox);
-  const note = document.getElementById('core-note');
-  if (note) {
-    const hints = {
-      mihomo: 'mihomo 不区分版本，内容按 Clash / mihomo YAML 解析',
-      surge: '文本客户端模板：{nodes} 节点行、{names} 节点名、{group} 分组名、{rules} 规则行',
-      loon: '文本客户端模板：{nodes} 节点行、{names} 节点名、{group} 分组名、{rules} 规则行',
-      quanx: '文本客户端模板：{nodes} 节点行、{names} 节点名、{group} 分组名、{rules} 规则行',
-      surfboard: '文本客户端模板：{nodes} 节点行、{names} 节点名、{group} 分组名、{rules} 规则行',
-      quantumult: '文本客户端模板：{nodes} 节点行、{names} 节点名、{group} 分组名、{rules} 规则行',
-    };
-    note.textContent = hints[kind] || '';
-    note.classList.toggle('hide', !hints[kind]);
-  }
-  validateContent();
-}
+const SB_VERSIONS = [['1.15', '1.15'], ['1.14', '1.14'], ['1.13', '1.13'], ['1.12', '1.12'], ['1.11', '1.11']];
 
-let validateTimer = null;
+function syncVersionField() {
+  const isSingbox = $('edit-core').value === 'singbox';
+  const sel = $('edit-version');
+  if (isSingbox && sel.options.length !== SB_VERSIONS.length) {
+    sel.innerHTML = SB_VERSIONS.map(([v, label]) => '<option value="' + v + '">' + label + '</option>').join('');
+    if (sel.refreshCustom) sel.refreshCustom();
+  }
+  $('version-field').classList.toggle('hide', !isSingbox);
+  if (!isSingbox) { const b = document.getElementById('edit-validate'); if (b) b.textContent = ''; }
+}
 
 async function fillSkeleton(kind) {
   const ta = $('edit-content');
@@ -1078,15 +1063,16 @@ async function fillSkeleton(kind) {
       validateContent();
     }
   } catch {
-    /* 忽略，留空让用户自己写 */
+    /* 留空让用户自己写 */
   }
 }
 
 async function validateContent() {
   const box = document.getElementById('edit-validate');
-  if (!box) return;
   const content = $('edit-content').value;
-  if (!content.trim()) { box.className = 'parse-hint full'; box.textContent = '填写后自动校验格式'; return; }
+  if (!box) return;
+  box.textContent = '';
+  if (!content.trim()) return;
   let data = null;
   try {
     const res = await fetch('/api/validate', {
@@ -1095,31 +1081,15 @@ async function validateContent() {
     });
     data = await res.json();
   } catch {
-    box.className = 'parse-hint full bad';
     box.textContent = '校验请求失败';
     return;
   }
-  if (!data) { box.className = 'parse-hint full bad'; box.textContent = '校验请求失败'; return; }
+  if (!data) { box.textContent = '校验请求失败'; return; }
   if (!data.ok) {
     const loc = data.error && data.error.line ? '第 ' + data.error.line + ' 行' + (data.error.column ? ' 第 ' + data.error.column + ' 列' : '') + '：' : '';
-    box.className = 'parse-hint full bad';
     box.textContent = loc + ((data.error && data.error.message) || '格式有误');
-    return;
   }
-  const warn = data.warnings && data.warnings.length ? '；' + data.warnings[0] : '';
-  const kind = $('edit-core').value;
-  const label = kind === 'mihomo' ? 'YAML 正常' : kind === 'singbox' ? 'JSON 正常' : '模板正常';
-  box.className = 'parse-hint full ok';
-  box.textContent = label + (data.summary ? '（' + data.summary + '）' : '') + warn;
 }
-
-$('set-version').addEventListener('change', async () => {
-  const data = await api('/api/settings', {
-    method: 'PUT', headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ defaultVersion: $('set-version').value }),
-  });
-  if (data) { state.settings = data.item; toast('内置模板版本：' + $('set-version').value); }
-});
 
 $('new-config').addEventListener('click', () => openEditor(null));
 $('edit-core').addEventListener('change', () => {
@@ -1146,8 +1116,8 @@ $('edit-format').addEventListener('click', async () => {
   if (!data || !data.ok) {
     const e = (data && data.error) || {};
     const loc = e.line ? '第 ' + e.line + ' 行' + (e.column ? ' 第 ' + e.column + ' 列' : '') + '：' : '';
-    toast(loc + (e.message || '格式有误，无法格式化'), true);
-    validateContent();
+    const box = document.getElementById('edit-validate');
+    if (box) box.textContent = loc + (e.message || '格式有误，无法格式化');
     return;
   }
   ta.value = data.content;
@@ -1169,7 +1139,8 @@ $('edit-file').addEventListener('change', async (e) => {
 });
 $('edit-save').addEventListener('click', async () => {
   const payload = { name: $('edit-name').value.trim(), core: $('edit-core').value,
-    version: $('edit-version').value, content: $('edit-content').value };
+    version: $('edit-core').value === 'singbox' ? $('edit-version').value : undefined,
+    content: $('edit-content').value };
   if (!payload.name) { alert('缺名称'); return; }
   const data = await api(state.editingId ? '/api/configs/' + state.editingId : '/api/configs', {
     method: state.editingId ? 'PUT' : 'POST',
@@ -1260,22 +1231,36 @@ async function saveManual(silent) {
 
 let parseTimer = null;
 
+let lastParseToast = '';
+
+function parseToast(msg, isErr) {
+  if (msg === lastParseToast) return;
+  lastParseToast = msg;
+  toast(msg, isErr, 4000);
+}
+
 async function previewManual(text) {
-  const box = document.getElementById('manual-preview');
-  if (!box) return;
-  if (!text.trim()) { box.className = 'parse-hint'; box.textContent = '粘贴后自动解析'; return; }
-  const data = await api('/api/parse', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ text }) });
-  if (!data) { box.className = 'parse-hint bad'; box.textContent = '解析请求失败'; return; }
+  if (!text.trim()) { lastParseToast = ''; return; }
+  let data = null;
+  try {
+    const res = await fetch('/api/parse', {
+      method: 'POST', headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ text }),
+    });
+    data = await res.json();
+  } catch {
+    parseToast('解析请求失败', true);
+    return;
+  }
+  if (!data) { parseToast('解析请求失败', true); return; }
   if (data.count === 0) {
-    box.className = 'parse-hint bad';
-    box.textContent = '没有解析出节点' + (data.invalid && data.invalid.length ? '，无法识别：' + data.invalid[0].slice(0, 60) : '');
+    parseToast('没有解析出节点' + (data.invalid && data.invalid.length ? '，无法识别：' + data.invalid[0].slice(0, 40) : ''), true);
     return;
   }
   const names = (data.nodes || []).map((n) => n.tag).slice(0, 6).join('、');
   const more = data.count > 6 ? ' 等 ' + data.count + ' 个' : '';
-  box.className = 'parse-hint ok';
-  box.textContent = '识别 ' + data.count + ' 个节点（' + data.format + '）：' + names + more +
-    (data.invalid && data.invalid.length ? '；另有 ' + data.invalid.length + ' 行无法识别' : '');
+  parseToast('识别 ' + data.count + ' 个节点（' + data.format + '）：' + names + more +
+    (data.invalid && data.invalid.length ? '；另有 ' + data.invalid.length + ' 行未识别' : ''));
 }
 
 document.getElementById('manual-nodes').addEventListener('input', () => {

@@ -225,6 +225,11 @@ async function route(request: Request, env: Env): Promise<Response> {
       logs: await recentRequests(env.KV, 40),
       sources: sources.length,
       enabled: settingsNow.enabled,
+      bound: {
+        ...Object.fromEntries(Object.entries(settingsNow.bindings ?? {}).filter(([, v]) => Boolean(v))),
+        ...(settingsNow.singboxConfigId ? { singbox: settingsNow.singboxConfigId } : {}),
+        ...(settingsNow.mihomoConfigId ? { mihomo: settingsNow.mihomoConfigId } : {}),
+      },
       updateInterval: settingsNow.updateInterval ?? 6,
     });
   }

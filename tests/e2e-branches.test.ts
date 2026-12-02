@@ -2,6 +2,7 @@ import { test, beforeEach } from 'node:test';
 import assert from 'node:assert';
 import { handleRequest, resetRateLimit } from '../src/server/router.ts';
 import { MemoryKV } from '../src/store/kv.ts';
+import { TEMPLATE_SKELETONS } from '../src/render/defaults.ts';
 
 const ADMIN = 'admin-pass';
 let kv = new MemoryKV();
@@ -22,10 +23,32 @@ async function setting(patch: Record<string, unknown>) {
   );
 }
 
+async function bindDefaultTemplates() {
+  const kinds: Array<[string, string]> = [
+    ['singbox', JSON.stringify({ outbounds: [{ type: 'selector', tag: 'PROXY', outbounds: ['{all}'] }] })],
+    ['mihomo', ['mixed-port: 7890', 'proxy-groups:', '  - name: PROXY', '    type: select', '    proxies: ["{all}"]', 'rules:', '  - MATCH,PROXY'].join(String.fromCharCode(10)) + String.fromCharCode(10)],
+    ['surge', TEMPLATE_SKELETONS.surge],
+    ['loon', TEMPLATE_SKELETONS.loon],
+    ['quanx', TEMPLATE_SKELETONS.quanx],
+    ['surfboard', TEMPLATE_SKELETONS.surfboard],
+    ['quantumult', TEMPLATE_SKELETONS.quantumult],
+  ];
+  const bindings: Record<string, string> = {};
+  for (const [kind, content] of kinds) {
+    const res = await handleRequest(
+      req('/api/configs', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name: kind, core: kind, content }) }),
+      env,
+    );
+    bindings[kind] = (await res.json()).item.id;
+  }
+  await setting({ bindings });
+}
+
 beforeEach(async () => {
   kv = new MemoryKV();
   resetRateLimit();
   await setting({ enabled: true });
+  await bindDefaultTemplates();
 });
 
 test('伪装三种模式', async () => {

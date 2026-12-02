@@ -305,6 +305,11 @@ export async function collectNodes(
   };
 }
 
+const LABEL: Record<string, string> = {
+  singbox: 'sing-box', mihomo: 'mihomo', surge: 'Surge', loon: 'Loon',
+  quanx: 'Quantumult X', surfboard: 'Surfboard', quantumult: 'Quantumult', base64: '通用',
+};
+
 export function targetFromQuery(url: URL): Target | null {
   const t = (url.searchParams.get('target') ?? '').toLowerCase();
   const map: Record<string, Target> = {
@@ -437,7 +442,14 @@ export async function serveSubscription(
   }
 
   const ua = request.headers.get('user-agent') ?? '';
-  const target = targetFromQuery(url) ?? targetFromUA(ua) ?? 'singbox';
+  const explicit = targetFromQuery(url);
+  const fromUA = targetFromUA(ua);
+  const adaptive = !explicit;
+  let target = explicit ?? fromUA ?? 'base64';
+  // 自适应链接：目标客户端没绑模板时退回通用 base64，避免客户端直接报错
+  if (adaptive && target !== 'base64' && !(await pickConfigByCore(env, settings, target))) {
+    target = 'base64';
+  }
   const named = applyNaming(usable, settings.naming ?? {});
   const group = settings.groupName || 'PROXY';
 
@@ -482,8 +494,11 @@ export async function serveSubscription(
       target === 'surfboard' ? toSurfboard(named, group) : toQuantumult(named, group);
     if (!builtin) return textError(422, 'unsupported nodes for ' + target);
     const tplConfig = await pickConfigByCore(env, settings, target);
+    if (!tplConfig) {
+      return textError(409, `未绑定 ${LABEL[target] ?? target} 模板：请到「模板」页新建该类型的模板并开启绑定`);
+    }
     const blocks = clientBlocks(target, named, group);
-    const text = tplConfig ? renderClientTemplate(tplConfig.content, blocks) : builtin;
+    const text = renderClientTemplate(tplConfig.content, blocks);
     const ok = blocks.count;
     headers['x-subkit-nodes'] = String(ok);
     headers['x-subkit-skipped'] = String(named.length - ok);
@@ -493,7 +508,10 @@ export async function serveSubscription(
   }
 
   const config = await pickConfigByCore(env, settings, target);
-  const version = config?.version || settings.defaultVersion || '1.15';
+  if (!config) {
+    return textError(409, `未绑定 ${LABEL[target] ?? target} 模板：请到「模板」页新建该类型的模板并开启绑定`);
+  }
+  const version = config.version || '1.15';
   headers['x-subkit-version'] = version;
   const out = await build(buildInputFor(config, target, named, version));
   await recordRequest({ ...logBase, at: new Date().toISOString(), nodes: out.written, skipped: Math.max(0, named.length - out.written), ms: Date.now() - started }, env.KV);

@@ -66,7 +66,7 @@ test('限流阈值可配置', async () => {
   await handleRequest(req('/api/sources', { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ sources: ['ss://YWVzLTI1Ni1nY206cGFzczE@1.2.3.4:8388#A'] }) }), env as never);
   const item = (await (await handleRequest(req('/api/settings'), env as never)).json()).item;
   const codes: number[] = [];
-  for (let i = 0; i < 4; i += 1) codes.push((await handleRequest(new Request(`http://localhost/sub?token=${item.token}&sb`), env as never)).status);
+  for (let i = 0; i < 4; i += 1) codes.push((await handleRequest(new Request(`http://localhost/sub?token=${item.token}&sub`), env as never)).status);
   assert.deepEqual(codes, [200, 200, 429, 429]);
 });
 

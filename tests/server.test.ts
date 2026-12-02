@@ -3,6 +3,7 @@ import assert from 'node:assert';
 import { readFileSync } from 'node:fs';
 import { handleRequest, resetRateLimit } from '../src/server/router.ts';
 import { MemoryKV } from '../src/store/kv.ts';
+import { TEMPLATE_SKELETONS } from '../src/render/defaults.ts';
 
 let kv = new MemoryKV();
 const ADMIN = 'test-admin';
@@ -35,7 +36,41 @@ beforeEach(async () => {
     }),
     env,
   );
+  await bindAllTemplates();
 });
+
+/** 产品语义：没有绑定模板就不输出配置；测试里先绑好 7 类默认模板。 */
+async function bindAllTemplates() {
+  const kinds: Array<[string, string]> = [
+    ['singbox', SB_TEMPLATE],
+    ['mihomo', MH_TEMPLATE],
+    ['surge', TEMPLATE_SKELETONS.surge],
+    ['loon', TEMPLATE_SKELETONS.loon],
+    ['quanx', TEMPLATE_SKELETONS.quanx],
+    ['surfboard', TEMPLATE_SKELETONS.surfboard],
+    ['quantumult', TEMPLATE_SKELETONS.quantumult],
+  ];
+  const bindings: Record<string, string> = {};
+  for (const [kind, content] of kinds) {
+    const res = await handleRequest(
+      req('/api/configs', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ name: kind + '-tpl', core: kind, version: '1.15', content }),
+      }),
+      env,
+    );
+    bindings[kind] = (await res.json()).item.id;
+  }
+  await handleRequest(
+    req('/api/settings', {
+      method: 'PUT',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ bindings }),
+    }),
+    env,
+  );
+}
 
 async function createConfig(name = 'c1', content = SB_TEMPLATE, core = 'singbox') {
   const res = await handleRequest(
@@ -67,24 +102,39 @@ test('API 必须带面板 cookie', async () => {
 });
 
 test('默认没有任何配置', async () => {
-  const res = await handleRequest(req('/api/configs'), env);
+  const freshKV = new MemoryKV();
+  const freshEnv = { KV: freshKV, ADMIN_PATH: 'panel' };
+  const res = await handleRequest(new Request('http://localhost/api/configs', { headers: { cookie: 'subkit_panel=panel' } }), freshEnv);
   const data = await res.json();
   assert.deepEqual(data.items, []);
 });
 
-test('没有配置时用内置默认模板生成', async () => {
-  const res = await handleRequest(
-    req('/api/build', {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ sources: 'ss://YWVzLTI1Ni1nY206cGFzczE@1.2.3.4:8388#A' }),
+test('未绑定模板时不输出配置（409）', async () => {
+  await handleRequest(
+    req('/api/settings', {
+      method: 'PUT', headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        manualNodes: ['ss://YWVzLTI1Ni1nY206cGFzczE@1.2.3.4:8388#A'],
+        bindings: { singbox: '', surge: '', loon: '', quanx: '', surfboard: '', quantumult: '', mihomo: '' },
+      }),
     }),
     env,
   );
-  const data = await res.json();
-  assert.equal(data.ok, true);
-  assert.equal(data.nodeCount, 1);
-  assert.ok(String(data.output).includes('outbounds'));
+  const settings = await (await handleRequest(req('/api/settings'), env)).json();
+  const token = settings.item.token as string;
+
+  // 显式要某个客户端的完整配置 → 无模板时 409
+  const sb = await handleRequest(req('/sub?token=' + token + '&sb'), env);
+  assert.equal(sb.status, 409);
+  assert.match(await sb.text(), /未绑定/);
+
+  // 不带参数 = 自适应，UA 识别不出时退回 base64
+  const auto = await handleRequest(req('/sub?token=' + token), env);
+  assert.equal(auto.status, 200);
+  assert.ok((await auto.text()).length > 0);
+
+  const base = await handleRequest(req('/sub?token=' + token + '&sub'), env);
+  assert.equal(base.status, 200);
 });
 
 test('配置 CRUD 与生成', async () => {
