@@ -115,9 +115,13 @@ td.r{text-align:right;white-space:nowrap}
 .toast.show{opacity:1;transform:translate(-50%,0)}
 .toast.err{border-color:#5a2a26;color:#ff9a90}
 :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-.view{display:flex;flex-direction:column;flex:1;min-height:0;gap:14px}
+.view{display:flex;flex-direction:column;flex:1;min-height:0;gap:14px;overflow:auto;padding-right:2px}
+.view>.card{flex:none}
+#view-subs .panels{flex:none;min-height:300px}
 .view.hide{display:none}
 .panel.full{grid-column:1/-1}
+.table-wrap{max-height:360px;overflow:auto}
+.body.tight{padding:0}
 .search{background:var(--bg-2,#191a1d);border:1px solid var(--border);border-radius:7px;color:var(--text);
   padding:6px 10px;font-size:12.5px;outline:none;min-width:180px}
 .bind{display:grid;grid-template-columns:1fr 1fr;gap:12px;padding:12px}
@@ -154,10 +158,6 @@ td.r{text-align:right;white-space:nowrap}
       <button data-view="subs" class="on">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1.5 1.5"/><path d="M14 11a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l1.5-1.5"/></svg>
         订阅
-      </button>
-      <button data-view="nodes">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="6" cy="6" r="2.5"/><circle cx="18" cy="6" r="2.5"/><circle cx="12" cy="18" r="2.5"/><path d="M8.5 6h7M7 8.4l3.4 7.4M17 8.4l-3.4 7.4"/></svg>
-        节点
       </button>
       <button data-view="configs">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 7h6M14 7h6M4 17h10M18 17h2"/><circle cx="12" cy="7" r="2"/><circle cx="16" cy="17" r="2"/></svg>
@@ -211,29 +211,28 @@ td.r{text-align:right;white-space:nowrap}
           </div>
           <div class="body"><pre id="output" class="empty">—</pre></div>
         </section>
-        <section class="card panel full">
+      </div>
+
+      <section class="card panel full" id="node-panel">
+          <div class="card-head">
+            <span class="card-title">节点</span>
+            <span class="meta" id="node-count">0 / 0</span>
+            <span class="sp"></span>
+            <input type="search" id="node-search" placeholder="搜索名称/服务器/类型" class="search"/>
+            <select id="node-type"><option value="">全部协议</option></select>
+            <button class="btn link" id="node-enable-all">全部启用</button>
+            <button class="btn link" id="node-disable-all">全部禁用</button>
+          </div>
+          <div class="body tight"><div class="table-wrap"><table>
+            <thead><tr><th>名称</th><th>协议</th><th>服务器</th><th>端口</th><th>传输</th><th>来源</th><th class="r">启用</th></tr></thead>
+            <tbody id="node-body"><tr><td colspan="7" class="empty">加载中…</td></tr></tbody>
+          </table></div></div>
+        </section>
+
+      <section class="card panel full">
           <div class="card-head"><span class="card-title">最近请求</span></div>
           <div class="body"><pre id="log-body" class="empty">—</pre></div>
         </section>
-      </div>
-    </section>
-
-    <section id="view-nodes" class="view hide">
-      <header class="page">
-        <h1>节点</h1>
-        <span class="pill" id="node-count">0 / 0</span>
-        <span class="sp"></span>
-        <input type="search" id="node-search" placeholder="搜索名称/服务器/类型" class="search"/>
-        <select id="node-type"><option value="">全部协议</option></select>
-        <button class="btn" id="node-enable-all">全部启用</button>
-        <button class="btn" id="node-disable-all">全部禁用</button>
-      </header>
-      <div class="card fill">
-        <div class="fill"><table>
-          <thead><tr><th>名称</th><th>协议</th><th>服务器</th><th>端口</th><th>传输</th><th>来源</th><th class="r">启用</th></tr></thead>
-          <tbody id="node-body"><tr><td colspan="7" class="empty">加载中…</td></tr></tbody>
-        </table></div>
-      </div>
     </section>
 
     <section id="view-configs" class="view hide">
@@ -390,13 +389,12 @@ const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '
 let state = { configs: [], nodes: [], settings: { enabled: false, token: '', disabledNodes: [] }, editingId: null };
 
 function show(view) {
-  ['subs', 'nodes', 'configs', 'config-edit', 'settings'].forEach((v) => $('view-' + v).classList.toggle('hide', v !== view));
+  ['subs', 'configs', 'config-edit', 'settings'].forEach((v) => $('view-' + v).classList.toggle('hide', v !== view));
   document.querySelectorAll('aside nav button').forEach((b) => {
     b.classList.toggle('on', b.dataset.view === view || (view === 'config-edit' && b.dataset.view === 'configs'));
   });
   if (view === 'configs') loadConfigs();
   if (view === 'subs') loadSubs();
-  if (view === 'nodes') loadNodes();
   if (view === 'settings') loadSettings();
 }
 document.querySelectorAll('aside nav button').forEach((b) => b.addEventListener('click', () => show(b.dataset.view)));
@@ -763,6 +761,7 @@ document.getElementById('node-disable-all').addEventListener('click', async () =
 
 loadSubs();
 loadStatus();
+loadNodes();
 </script>
 </body></html>`;
 }
