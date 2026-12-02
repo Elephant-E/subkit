@@ -9,7 +9,7 @@ import type { Settings } from '../store/settings.ts';
 import { DEFAULT_SINGBOX, DEFAULT_MIHOMO } from '../render/defaults.ts';
 import { toSurge, toQuanX, toLoon, toSurfboard, toQuantumult, supportedCount } from '../render/clients.ts';
 import { applyNaming } from '../render/naming.ts';
-import type { Env } from './router.ts';
+import type { Env } from './env.ts';
 
 const EXT: Record<Target, string> = {
   singbox: 'json', mihomo: 'yaml', base64: 'txt',

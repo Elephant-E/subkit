@@ -149,7 +149,7 @@ export function parse(data: string): ParseResult | [ProxyNode, ProxyNode] {
     if (!m) return null;
     param = m[1];
     node.server = m[2];
-    node.server_port = m[3].split('&')[0];
+    node.server_port = toInt(m[3].split('&')[0]);
     let cred: string | null = null;
     try {
       cred = b64Decode(param);
@@ -172,7 +172,7 @@ export function parse(data: string): ParseResult | [ProxyNode, ProxyNode] {
     node.method = m[1];
     node.password = m[2];
     node.server = m[3];
-    node.server_port = m[4].split('&')[0];
+    node.server_port = toInt(m[4].split('&')[0]);
   }
 
   node.server = String(stripBrackets(String(node.server ?? '')));

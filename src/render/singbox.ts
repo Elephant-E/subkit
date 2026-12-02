@@ -174,8 +174,9 @@ export function adaptDns(config: AnyObj, version: SingboxVersion): void {
     if (item) typed.push(item);
   }
   dns.servers = typed.filter((x) => x && x.tag);
-  if (dns.final && !dns.servers.some((x) => x.tag === dns.final)) {
-    const first = dns.servers[0];
+  const typedServers = dns.servers as AnyObj[];
+  if (dns.final && !typedServers.some((x) => x.tag === dns.final)) {
+    const first = typedServers[0];
     if (first) dns.final = first.tag;
     else delete dns.final;
   }
@@ -268,7 +269,7 @@ export function buildSingbox(template: AnyObj, groups: GroupMap, options: BuildO
     }
 
     if (resolved.length === 0) {
-      const fallback = directItem?.tag ?? (group.outbounds ?? []).find((t) => t === 'DIRECT');
+      const fallback = directItem?.tag ?? ((group.outbounds ?? []) as unknown[]).find((t) => t === 'DIRECT') as string | undefined;
       if (fallback) {
         group.outbounds = [String(fallback)];
       } else {

@@ -1,4 +1,4 @@
-import type { Env } from './router.ts';
+import type { Env } from './env.ts';
 
 export const ADMIN_COOKIE = 'subkit_admin';
 

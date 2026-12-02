@@ -25,12 +25,12 @@ jobs:
           cache: npm
       - run: npm ci
       - name: Typecheck
-        run: npx -y typescript@5.6.3 tsc --noEmit
+        run: npm run typecheck
       - run: npm test
       - name: Coverage (report only)
         run: node --test --experimental-test-coverage tests/*.test.ts
       - name: Bundle dry-run
-        run: npx wrangler@4 deploy --dry-run --outdir dist
+        run: npx -y wrangler@4 deploy --dry-run --outdir dist
 
   deploy:
     needs: test

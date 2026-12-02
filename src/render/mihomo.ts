@@ -288,7 +288,10 @@ export function buildMihomo(template: MihomoTemplate, groups: Record<string, Pro
     seen.add(name);
     proxy.name = name;
     finalName.set(node, name);
-    if (typeof proxy.dialer === 'string' && finalName.has(proxy.dialer)) proxy.dialer = finalName.get(proxy.dialer);
+    if (typeof proxy.dialer === 'string') {
+      const mapped = [...finalName.entries()].find(([n]) => String(n.tag) === proxy.dialer)?.[1];
+      if (mapped) proxy.dialer = mapped;
+    }
     proxies.push(proxy);
   }
 

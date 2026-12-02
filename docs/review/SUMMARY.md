@@ -363,3 +363,16 @@
 - 抓取：5xx 会按重试次数退避重试；8MB 上限改按**字节**（UTF-8）计算
 - 新增 `tests/store-remote.test.ts`：`CloudflareKV` 委托与分页、`UpstashKV` SCAN 前缀隔离、非 2xx 抛错
 - 指标：测试 73/73、覆盖率 行 87.0% / 分支 65.9% / 函数 91.2%
+
+## 类型门禁真正打开（此前等于没有）
+
+- 发现 `npm run typecheck` 在本地/CI 都跑不起来：没有 `typescript` 与 `@types/node`，`tsconfig` 里 `types: []`
+- 已加 `devDependencies: typescript@5.6.3 / @types/node@22.9.0`，`tsconfig.types: ["node"]`，CI 改用 `npm run typecheck`
+- 首次真实运行暴露 **95 个类型错误**，全部修完（不是靠 `any` 糊过去）：
+  - `ProxyNode.server/server_port` 改为可选（wireguard/shadowtls 无此字段）
+  - `Transport` 补 `host`、`httpupgrade.headers`，vless 的 headers 取值加窄化
+  - `ss` 端口统一 `toInt`，`naming` 的规则改成 `readonly [RegExp, string]` 元组
+  - `mihomo` 的 `dialer` 重映射改用 tag 查找（原实现用 node 作键，类型不符）
+  - `dev-server` 重复的 `ADMIN_TOKEN` 键（真实 bug：对象字面量重复属性）
+  - `auth`/`subscribe` 的 `Env` 改从 `env.ts` 引入（`router.ts` 已不导出）
+- 结果：`tsc --noEmit` **0 error**，测试 73/73、对拍 20/20

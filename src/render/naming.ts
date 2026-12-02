@@ -1,6 +1,6 @@
 import type { ProxyNode } from '../parsers/types.ts';
 
-type Rule = { re: RegExp; flag: string };
+type Rule = readonly [RegExp, string];
 
 const NAME_RULES: Rule[] = [
   [/香港|hong ?kong|hk/i, '🇭🇰'],

@@ -86,8 +86,9 @@ export function parse(data: string): ParseResult {
     } else if (type === 'ws') {
       const host = q.host === undefined && asString(q.sni) === 'None' ? '' : asString(q.host, asString(q.sni));
       node.transport = buildWs(host);
-      if (node.tls && !node.tls.server_name && node.transport.headers?.Host) {
-        node.tls.server_name = node.transport.headers.Host;
+      const headers = (node.transport as { headers?: Record<string, string> }).headers;
+      if (node.tls && !node.tls.server_name && headers?.Host) {
+        node.tls.server_name = headers.Host;
       }
     } else if (type === 'grpc') {
       node.transport = { type: 'grpc', service_name: asString(q.serviceName) };
@@ -102,8 +103,9 @@ export function parse(data: string): ParseResult {
   } else if (obfs === 'websocket') {
     const host = q.obfsParam === undefined && asString(q.sni) === 'None' ? '' : asString(q.peer, asString(q.obfsParam));
     node.transport = buildWs(host);
-    if (node.tls && !node.tls.server_name && node.transport.headers?.Host) {
-      node.tls.server_name = node.transport.headers.Host;
+    const wsHeaders = (node.transport as { headers?: Record<string, string> }).headers;
+    if (node.tls && !node.tls.server_name && wsHeaders?.Host) {
+      node.tls.server_name = wsHeaders.Host;
     }
   }
 

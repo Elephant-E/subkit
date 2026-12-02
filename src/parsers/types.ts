@@ -19,11 +19,11 @@ export type Tls = {
 };
 
 export type Transport =
-  | { type: 'ws'; path?: string; headers?: Record<string, string>; early_data_header_name?: string; max_early_data?: number }
+  | { type: 'ws'; path?: string; host?: string; headers?: Record<string, string>; early_data_header_name?: string; max_early_data?: number }
   | { type: 'http'; host?: string | string[]; path?: string; method?: string; headers?: Record<string, string> }
   | { type: 'grpc'; service_name?: string }
   | { type: 'quic' }
-  | { type: 'httpupgrade'; host?: string; path?: string };
+  | { type: 'httpupgrade'; host?: string; path?: string; headers?: Record<string, string> };
 
 export type Multiplex = {
   enabled: boolean;
@@ -37,9 +37,10 @@ export type Multiplex = {
 export type ProxyNode = {
   tag: string;
   type: string;
-  server: string;
-  server_port: number;
+  server?: string;
+  server_port?: number;
   [key: string]: unknown;
+  detour?: string;
   tls?: Tls;
   transport?: Transport;
   multiplex?: Multiplex;
