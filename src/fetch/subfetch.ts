@@ -63,6 +63,7 @@ export async function fetchSubscription(url: string, options: FetchOptions = {})
   }
 
   const attempts: Attempt[] = [];
+  let attemptedSolve = false;
   let lastError: string | undefined;
   const deadline = Date.now() + (options.totalTimeoutMs ?? Math.max(timeoutMs, 20000));
 
@@ -120,9 +121,10 @@ export async function fetchSubscription(url: string, options: FetchOptions = {})
       attempts.push({ ua, status: resp.status, size: text.length, fmt: d.fmt });
 
       if (!USABLE.includes(d.fmt)) {
-        const challenge = parseChallenge(text);
+        const challenge = attemptedSolve ? null : parseChallenge(text);
         if (challenge) {
-          const solution = await solveChallenge(challenge);
+          attemptedSolve = true;
+          const solution = solveChallenge(challenge);
           if (solution) {
             const cookies = await passChallenge(url, challenge, solution, cookieHeaderFrom(resp), ua).catch(() => null);
             if (cookies) {

@@ -30,18 +30,18 @@ export function parseChallenge(html: string): AnubisChallenge | null {
   }
 }
 
-async function sha256Hex(text: string): Promise<string> {
-  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
-  return Array.from(new Uint8Array(digest))
-    .map((b) => b.toString(16).padStart(2, '0'))
-    .join('');
-}
+import { sha256Hex } from './sha256.ts';
 
-export async function solveChallenge(ch: AnubisChallenge, maxTries = 2_000_000): Promise<{ nonce: number; hash: string } | null> {
+const MAX_SOLVE_MS = 3000;
+
+export function solveChallenge(ch: AnubisChallenge, maxTries = 200_000): { nonce: number; hash: string } | null {
+  if (ch.difficulty > 5) return null; // 太难的不在 Worker 里硬算
   const prefix = '0'.repeat(Math.max(1, Math.min(8, ch.difficulty)));
+  const started = Date.now();
   for (let nonce = 0; nonce < maxTries; nonce += 1) {
-    const hash = await sha256Hex(`${ch.randomData}${nonce}`);
+    const hash = sha256Hex(`${ch.randomData}${nonce}`);
     if (hash.startsWith(prefix)) return { nonce, hash };
+    if ((nonce & 0x3ff) === 0 && Date.now() - started > MAX_SOLVE_MS) return null;
   }
   return null;
 }

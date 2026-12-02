@@ -15,14 +15,22 @@ test('解析 Anubis 挑战页', () => {
   assert.equal(parseChallenge('<script id="anubis_challenge" type="application/json">{bad}</script>'), null);
 });
 
-test('求解证明并校验前缀', async () => {
+test('求解证明并校验前缀', () => {
   const ch = parseChallenge(PAGE);
   assert.ok(ch);
-  const sol = await solveChallenge(ch as never, 100000);
+  const sol = solveChallenge(ch as never, 100000);
   assert.ok(sol);
   assert.ok(sol?.hash.startsWith('00'));
-  const again = await solveChallenge(ch as never, 5);
-  assert.equal(again, null);
+  assert.equal(solveChallenge(ch as never, 5), null);
+  assert.equal(solveChallenge({ ...ch, difficulty: 9 } as never), null);
+});
+
+test('同步 SHA-256 与 Node 实现一致', async () => {
+  const { sha256Hex } = await import('../src/fetch/sha256.ts');
+  const { createHash } = await import('node:crypto');
+  for (const input of ['', 'abc', 'x'.repeat(300)]) {
+    assert.equal(sha256Hex(input), createHash('sha256').update(input).digest('hex'));
+  }
 });
 
 test('Set-Cookie 归一化为请求头', () => {
