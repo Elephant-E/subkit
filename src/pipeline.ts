@@ -2,7 +2,7 @@ import { fetchSubscription, type FetchOptions } from './fetch/subfetch.ts';
 import { parseText } from './parsers/index.ts';
 import type { ProxyNode } from './parsers/types.ts';
 import { buildSingbox } from './render/singbox.ts';
-import { buildMihomo, DEFAULT_MIHOMO_TEMPLATE, type MihomoTemplate } from './render/mihomo.ts';
+import { buildMihomo, type MihomoTemplate } from './render/mihomo.ts';
 import { toYaml } from './render/yaml.ts';
 import { parseVersion, type SingboxVersion } from './render/version.ts';
 
@@ -57,7 +57,7 @@ export async function build(input: BuildInput, fetchOptions?: FetchOptions): Pro
   const groups = { [group]: nodes };
 
   if (input.core === 'mihomo') {
-    const config = buildMihomo(input.mihomoTemplate ?? DEFAULT_MIHOMO_TEMPLATE, groups);
+    const config = buildMihomo(input.mihomoTemplate as MihomoTemplate, groups);
     return { core: 'mihomo', nodes, written: (config.proxies ?? []).length, config, yaml: toYaml(config as never) };
   }
 

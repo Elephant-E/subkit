@@ -1,4 +1,3 @@
-import { DEFAULT_MIHOMO } from './defaults.ts';
 import type { ProxyNode } from '../parsers/types.ts';
 import type { Filter } from './singbox.ts';
 import { applyFilters } from './singbox.ts';
@@ -229,7 +228,6 @@ export type MihomoTemplate = {
   [key: string]: unknown;
 };
 
-export const DEFAULT_MIHOMO_TEMPLATE: MihomoTemplate = DEFAULT_MIHOMO as MihomoTemplate;
 
 function foldShadowTls(nodes: ProxyNode[]): ProxyNode[] {
   const byTag = new Map<string, ProxyNode>();

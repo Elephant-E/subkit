@@ -8,7 +8,7 @@ import { clientBlocks, renderClientTemplate, toSurge, toLoon, toQuanX, toSurfboa
 import { MemoryKV } from '../src/store/kv.ts';
 import { getSettings, putSettings } from '../src/store/settings.ts';
 import { saveConfig } from '../src/store/configs.ts';
-import { DEFAULT_SINGBOX, DEFAULT_MIHOMO } from '../src/render/defaults.ts';
+import { TEST_SINGBOX, TEST_MIHOMO } from './fixtures/templates.ts';
 import type { ProxyNode } from '../src/parsers/types.ts';
 
 const KEY16 = Buffer.alloc(16, 7).toString('base64');
@@ -51,7 +51,7 @@ test('真实机场形态：全部链接都能解析且名称已解码', () => {
 test('真实机场形态：五个 sing-box 版本都能产出结构合法的配置', () => {
   const nodes = buildAll();
   for (const version of ['1.11', '1.12', '1.13', '1.14', '1.15'] as const) {
-    const cfg = buildSingbox(structuredClone(DEFAULT_SINGBOX), { main: nodes }, { version });
+    const cfg = buildSingbox(structuredClone(TEST_SINGBOX), { main: nodes }, { version });
     const tags = new Set((cfg.outbounds as { tag: string }[]).map((o) => o.tag));
     const final = (cfg.route as { final?: string }).final;
     if (final) assert.ok(tags.has(final), `${version} 的 route.final 悬空`);
@@ -65,7 +65,7 @@ test('真实机场形态：五个 sing-box 版本都能产出结构合法的配�
 
 test('真实机场形态：mihomo 与文本客户端不出现编码名称、计数自洽', () => {
   const nodes = buildAll();
-  const mihomo = buildMihomo(structuredClone(DEFAULT_MIHOMO), { main: nodes });
+  const mihomo = buildMihomo(structuredClone(TEST_MIHOMO), { main: nodes });
   const names = (mihomo.proxies ?? []).map((p: { name: string }) => p.name);
   assert.equal(new Set(names).size, names.length, 'mihomo 代理名不应重复');
   for (const n of nodes) assert.ok(!n.tag.includes('%'));
@@ -90,7 +90,7 @@ test('ss2022 只在 sing-box/mihomo 输出，文本客户端跳过', () => {
   assert.ok(ss2022, '应解析出 ss2022 节点');
   assert.equal(supportedCount('surge', [ss2022]), 0);
   assert.equal(supportedCount('loon', [ss2022]), 0);
-  const cfg = buildSingbox(structuredClone(DEFAULT_SINGBOX), { main: [ss2022] }, { version: '1.15' });
+  const cfg = buildSingbox(structuredClone(TEST_SINGBOX), { main: [ss2022] }, { version: '1.15' });
   assert.ok((cfg.outbounds as { type: string }[]).some((o) => o.type === 'shadowsocks'));
 });
 
@@ -160,7 +160,7 @@ test('shadow-tls 节点在 sing-box / mihomo 输出里都合法', async () => {
   const parsed = parseLine(`ss://${userinfo}@1.2.3.4:8388?shadow-tls=${payload}#ST`);
   assert.equal(parsed.length, 2);
 
-  const sb = buildSingbox(DEFAULT_SINGBOX as never, { all: parsed } as never, { version: '1.15' }) as {
+  const sb = buildSingbox(TEST_SINGBOX as never, { all: parsed } as never, { version: '1.15' }) as {
     outbounds: Array<{ tag: string; type: string; detour?: string }>;
   };
   const ssOut = sb.outbounds.find((o) => o.tag === 'ST');

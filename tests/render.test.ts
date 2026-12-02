@@ -3,7 +3,8 @@ import assert from 'node:assert';
 import { readFileSync } from 'node:fs';
 import { parseText } from '../src/parsers/index.ts';
 import { buildSingbox } from '../src/render/singbox.ts';
-import { buildMihomo, DEFAULT_MIHOMO_TEMPLATE } from '../src/render/mihomo.ts';
+import { buildMihomo } from '../src/render/mihomo.ts';
+import { TEST_MIHOMO } from './fixtures/templates.ts';
 import { toYaml } from '../src/render/yaml.ts';
 
 const corpus = readFileSync(new URL('./corpus.txt', import.meta.url), 'utf8');
@@ -42,7 +43,7 @@ test('wireguard 在 1.11+ 走 endpoints', () => {
 });
 
 test('mihomo 输出可序列化且节点数匹配', () => {
-  const cfg = buildMihomo(DEFAULT_MIHOMO_TEMPLATE, { main: nodes });
+  const cfg = buildMihomo(TEST_MIHOMO, { main: nodes });
   const yaml = toYaml(cfg as never);
   assert.ok(yaml.includes('proxies:'));
   assert.ok((cfg.proxies ?? []).length === nodes.length);

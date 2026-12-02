@@ -333,7 +333,7 @@ async function route(request: Request, env: Env): Promise<Response> {
     }
   }
   if (mode === 'nginx') {
-    return new Response(maskPage(env, url), {
+    return new Response(maskPage(env), {
       headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' },
     });
   }

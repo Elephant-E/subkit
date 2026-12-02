@@ -5,7 +5,7 @@ import { buildSingbox } from '../src/render/singbox.ts';
 import { buildMihomo } from '../src/render/mihomo.ts';
 import { toSurge, toLoon, toQuanX, toSurfboard, toQuantumult, supportedCount } from '../src/render/clients.ts';
 import { toYaml } from '../src/render/yaml.ts';
-import { DEFAULT_SINGBOX, DEFAULT_MIHOMO } from '../src/render/defaults.ts';
+import { TEST_SINGBOX, TEST_MIHOMO } from '../tests/fixtures/templates.ts';
 import type { ProxyNode } from '../src/parsers/types.ts';
 
 // 模拟一份真实机场订阅：多协议、多地区、emoji 名称、含 gRPC/REALITY/WS
@@ -35,10 +35,10 @@ mkdirSync('out/scenario', { recursive: true });
 writeFileSync('out/scenario/nodes.json', JSON.stringify(named.map((n) => ({ tag: n.tag, type: n.type })), null, 2));
 
 for (const version of ['1.11', '1.12', '1.13', '1.14', '1.15'] as const) {
-  const cfg = buildSingbox(structuredClone(DEFAULT_SINGBOX), groups, { version });
+  const cfg = buildSingbox(structuredClone(TEST_SINGBOX), groups, { version });
   writeFileSync(`out/scenario/singbox-${version}.json`, JSON.stringify(cfg, null, 2));
 }
-writeFileSync('out/scenario/mihomo.yaml', toYaml(buildMihomo(structuredClone(DEFAULT_MIHOMO), groups) as never));
+writeFileSync('out/scenario/mihomo.yaml', toYaml(buildMihomo(structuredClone(TEST_MIHOMO), groups) as never));
 writeFileSync('out/scenario/surge.conf', toSurge(named, 'PROXY'));
 writeFileSync('out/scenario/loon.conf', toLoon(named, 'PROXY'));
 writeFileSync('out/scenario/quanx.conf', toQuanX(named, 'PROXY'));

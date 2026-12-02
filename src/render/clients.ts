@@ -391,6 +391,8 @@ function collect(nodes: ProxyNode[], fn: (n: ProxyNode) => string | null, format
   const sections: string[] = [];
   const usedNames = new Set<string>();
   for (const node of nodes) {
+    // 文本客户端没有 shadow-tls 表达方式，跳过（避免退化成连不通的普通 ss）
+    if (node.detour) continue;
     if (!transportAllowed(format, node)) continue;
     const raw = fn(node);
     if (!raw) continue;

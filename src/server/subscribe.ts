@@ -43,7 +43,7 @@ const MASK_CSP =
   "default-src 'none'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
 
 /** 伪装页：非订阅路径返回一个 nginx 欢迎页。 */
-export function maskPage(env: Env, _url: URL): string {
+export function maskPage(env: Env): string {
   const name = (env.SUB_NAME ?? 'subkit').replace(/[<>&"']/g, '');
   return `<!doctype html><html><head><meta charset="utf-8"/><title>Welcome to nginx!</title>
 <meta http-equiv="Content-Security-Policy" content="${MASK_CSP}"/></head>

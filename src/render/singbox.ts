@@ -28,7 +28,7 @@ function matches(node: ProxyNode, filter: Filter): boolean {
 }
 
 export function applyFilters(nodes: ProxyNode[], filters: Filter[] | undefined, group: string): ProxyNode[] {
-  if (!filters || filters.length === 0) return nodes;
+  if (!Array.isArray(filters) || filters.length === 0) return nodes;
   let current = nodes;
   for (const f of filters) {
     if (f.for && f.for.length > 0 && !f.for.includes(group)) continue;

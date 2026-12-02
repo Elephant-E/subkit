@@ -73,7 +73,7 @@ export function renderUi(nonce = ''): string {
     <section id="view-sources" class="view hide">
       <header class="page">
         <h1>源</h1>
-        <span class="meta">每行一个订阅，状态来自源站的 Subscription-Userinfo</span>
+        
         <span class="sp"></span>
         <button class="btn primary" id="add-source">添加</button>
         <button class="btn" id="pick">导入文件</button>
@@ -104,17 +104,17 @@ export function renderUi(nonce = ''): string {
         <button class="btn" id="node-disable-all">全部禁用</button>
       </header>
       <div class="card">
-        <div class="card-head"><span class="card-title">节点</span><span class="meta">每行一个节点链接，自动保存</span><span class="sp"></span>
+        <div class="card-head"><span class="card-title">节点</span><span class="sp"></span>
           <button class="btn" id="save-manual">保存</button>
         </div>
-        <div class="body tight"><textarea id="manual-nodes" placeholder="ss://…&#10;vmess://…&#10;也可以直接粘贴 base64 / Clash YAML / sing-box JSON"></textarea>
+        <div class="body tight"><textarea id="manual-nodes" placeholder="节点链接 / base64 / Clash YAML / sing-box JSON"></textarea>
         </div>
       </div>
       <div class="card">
         <div class="card-head"><span class="card-title">节点列表</span><span class="meta" id="node-meta"></span></div>
         <div class="table-wrap"><table>
           <thead><tr><th>名称</th><th>协议</th><th>服务器</th><th>端口</th><th>传输</th><th>来源</th><th class="r">启用</th></tr></thead>
-          <tbody id="node-body"><tr><td colspan="7" class="empty">加载中…</td></tr></tbody>
+          <tbody id="node-body"><tr><td colspan="7" class="empty">加载中</td></tr></tbody>
         </table></div>
       </div>
     </section>
@@ -125,7 +125,7 @@ export function renderUi(nonce = ''): string {
         <button class="btn primary" id="new-config">新建</button>
       </header>
       <div class="card fill">
-        <div class="card-head"><span class="card-title">模板列表</span><span class="meta">每个客户端各自的完整配置，绑定后该客户端按模板输出</span><span class="sp"></span><span class="meta" id="config-count"></span></div>
+        <div class="card-head"><span class="card-title">模板列表</span><span class="sp"></span><span class="meta" id="config-count"></span></div>
         <div class="fill" id="config-list"></div>
       </div>
     </section>
@@ -137,7 +137,7 @@ export function renderUi(nonce = ''): string {
       </header>
 
       <div class="card">
-        <div class="card-head"><span class="card-title">订阅</span><span class="meta">订阅地址、客户端拉取周期</span></div>
+        <div class="card-head"><span class="card-title">订阅</span></div>
         <div class="form">
           <label class="field"><span>订阅密钥</span>
             <div class="bar"><input type="text" id="set-token"/></div>
@@ -147,7 +147,7 @@ export function renderUi(nonce = ''): string {
       </div>
 
       <div class="card">
-        <div class="card-head"><span class="card-title">节点命名</span><span class="meta">影响节点在订阅里的显示名</span></div>
+        <div class="card-head"><span class="card-title">节点命名</span></div>
         <div class="form">
           <div class="bar bar-lg full">
             <label class="check"><input type="checkbox" id="set-emoji"/><span>国旗 emoji</span></label>
@@ -158,7 +158,7 @@ export function renderUi(nonce = ''): string {
       </div>
 
       <div class="card">
-        <div class="card-head"><span class="card-title">流量展示</span><span class="meta">会以 Subscription-Userinfo 返回给客户端，留空则显示源站数据</span></div>
+        <div class="card-head"><span class="card-title">流量展示</span></div>
         <div class="form">
           <label class="field"><span>总量（GB）</span><input type="text" id="set-total" placeholder="0"/></label>
           <label class="field"><span>已用（GB）</span><input type="text" id="set-used" placeholder="0"/></label>
@@ -167,14 +167,14 @@ export function renderUi(nonce = ''): string {
       </div>
 
       <div class="card">
-        <div class="card-head"><span class="card-title">抓取</span><span class="meta">来源被墙或启用 bot 防护时使用，留空直连</span></div>
+        <div class="card-head"><span class="card-title">抓取</span></div>
         <div class="form">
           <label class="field full"><span>代理地址</span><input type="text" id="set-fetch-proxy" placeholder="https://proxy/?url=（留空则直连）"/></label>
         </div>
       </div>
 
       <div class="card">
-        <div class="card-head"><span class="card-title">伪装</span><span class="meta">非订阅路径的响应方式，用于隐藏面板</span></div>
+        <div class="card-head"><span class="card-title">伪装</span></div>
         <div class="form">
           <label class="field"><span>模式</span>
             <select id="set-mask">

@@ -784,3 +784,12 @@
 
 - SSRF：IP 字面量不再走 DoH（`1.1.1.1` 这类公网 IP 之前会被空 Answer 误判），私网字面量仍拦
 - `SSRF_DNS_CHECK` 在 worker / api / dev-server 三个入口都透传
+
+## 清理（去补丁、去冗余文案）
+
+- 卡片/页面里所有说明性 meta 文案删除（订阅、节点命名、流量展示、抓取、伪装、模板列表、节点等），只留标题与计数
+- 空态文案精简为「没有源 / 没有节点 / 没有模板」；节点输入框 placeholder 收到一行；去掉整行复制的 title 提示
+- 删除 `docs/screenshots/`（11MB）与全部历史 review 报告，`docs/` 只留 SUMMARY
+- 生产不再内置任何默认模板：`DEFAULT_SINGBOX` / `DEFAULT_MIHOMO` 移除，`buildInputFor` 只接受已绑定模板；测试改用 `tests/fixtures/templates.ts`
+- 删除未使用 helper（`setOut`、`boundName`）、`maskPage` 冗余参数
+- 修两处「补丁式」行为：模板 `filter` 写成对象不再 500（非数组直接忽略）；文本客户端对 shadow-tls 节点跳过而不是退化成普通 ss

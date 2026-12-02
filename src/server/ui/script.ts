@@ -142,12 +142,6 @@ function show(view) {
 }
 document.querySelectorAll('aside nav button').forEach((b) => b.addEventListener('click', () => show(b.dataset.view)));
 
-function setOut(text, isErr) {
-  const pre = $('output');
-  pre.classList.toggle('err', !!isErr);
-  pre.classList.toggle('empty', !text);
-  pre.textContent = text || '—';
-}
 
 function fmtBytes(n) {
   if (!n) return '0';
@@ -174,7 +168,7 @@ function renderLinks() {
   const rows = TARGETS.map((t) => {
     const url = seg ? location.origin + '/sub?token=' + encodeURIComponent(seg) + (t[0] ? '&' + t[0] : '') : '';
     return '<div class="row"><span class="k">' + t[1] + '</span><span class="v">' +
-      (url || '（开启后生成）') + '</span><button class="btn link" aria-label="复制 ' + esc(t[1]) + ' 订阅链接" data-copy="' + t[0] + '" data-url="' + esc(url) + '">复制</button></div>';
+      (url || '—') + '</span><button class="btn link" aria-label="复制 ' + esc(t[1]) + ' 订阅链接" data-copy="' + t[0] + '" data-url="' + esc(url) + '">复制</button></div>';
   });
   host.innerHTML = rows.join('');
   const copyUrl = async (url, btn) => {
@@ -185,12 +179,11 @@ function renderLinks() {
       btn.textContent = '已复制';
       setTimeout(() => { btn.textContent = t; }, 1000);
     } else {
-      toast('已复制到剪贴板');
+      toast('已复制');
     }
   };
   host.querySelectorAll('.row').forEach((row) => {
     const btn = row.querySelector('[data-copy]');
-    row.setAttribute('title', '点击复制');
     row.addEventListener('click', (e) => {
       if (e.target === btn) return;
       copyUrl(btn.dataset.url, null);
@@ -212,7 +205,7 @@ async function loadOverview() {
   const matrix = CLIENTS.map((meta) => [meta.label, clients[meta.kind] || 0, meta.kind]);
   document.getElementById('client-total').textContent = '共 ' + (nodes.enabled || 0) + ' 个启用节点';
   if ((nodes.enabled || 0) === 0) {
-    document.getElementById('client-matrix').innerHTML = '<div class="empty">还没有节点，先去「源」页添加订阅</div>';
+    document.getElementById('client-matrix').innerHTML = '<div class="empty">没有节点</div>';
     document.getElementById('type-chips').innerHTML = '';
     document.getElementById('type-total').textContent = '';
     document.getElementById('ov-nodes').textContent = '0';
@@ -257,7 +250,7 @@ async function loadSources() {
   const tbody = document.getElementById('source-body');
   document.getElementById('src-count').textContent = items.length + ' 个';
   if (items.length === 0) {
-    tbody.innerHTML = '<tr><td colspan="7" class="empty">还没有源，点右上角「添加」</td></tr>';
+    tbody.innerHTML = '<tr><td colspan="7" class="empty">没有源</td></tr>';
     return;
   }
   tbody.innerHTML = items.map((url, i) => {
@@ -444,9 +437,6 @@ function isBound(c) {
   return (state.settings.bindings || {})[c.core] === c.id;
 }
 
-function boundName(c) {
-  return c.core === 'mihomo' ? 'mihomo' : c.core === 'singbox' ? 'sing-box' : c.core;
-}
 
 function useCell(c) {
   const on = isBound(c);
@@ -471,7 +461,7 @@ async function loadConfigs() {
   const list = $('config-list');
   const countEl = document.getElementById('config-count');
   if (countEl) countEl.textContent = state.configs.length + ' 个';
-  if (!state.configs.length) { list.innerHTML = '<div class="empty">还没有模板，点右上角「新建」</div>'; return; }
+  if (!state.configs.length) { list.innerHTML = '<div class="empty">没有模板</div>'; return; }
   const hasSingbox = state.configs.some((c) => c.core === 'singbox');
   const order = CLIENTS.map((m) => m.kind);
   const sortKey = (c) => {
