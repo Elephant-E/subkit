@@ -139,14 +139,21 @@ const PERSIST_INTERVAL_MS = 5000;
 const LOGS_KEY = 'status:logs';
 const logs: RequestLog[] = [];
 let lastPersist = 0;
+export const recordStats = { calls: 0, persisted: 0, lastError: '' };
 
 export async function recordRequest(entry: RequestLog, kv?: KV): Promise<void> {
+  recordStats.calls += 1;
   logs.unshift(entry);
   if (logs.length > MAX_LOGS) logs.length = MAX_LOGS;
   if (!kv) return;
   if (Date.now() - lastPersist < PERSIST_INTERVAL_MS) return;
   lastPersist = Date.now();
-  await persist(kv, entry);
+  try {
+    await persist(kv, entry);
+    recordStats.persisted += 1;
+  } catch (err) {
+    recordStats.lastError = (err as Error).message;
+  }
 }
 
 async function persist(kv: KV, entry: RequestLog): Promise<void> {

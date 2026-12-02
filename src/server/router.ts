@@ -1,5 +1,5 @@
 import { newId, type KV } from '../store/kv.ts';
-import { listSourceStatus, recentRequests } from './status.ts';
+import { listSourceStatus, recordStats, recentRequests } from './status.ts';
 import { renderUi } from './ui.ts';
 import type { Env } from './env.ts';
 import { handleBuild } from './routes/build.ts';
@@ -175,6 +175,7 @@ async function route(request: Request, env: Env): Promise<Response> {
       sourceStatus,
       traffic: settingsNow.traffic ?? null,
       logs: await recentRequests(env.KV, 40),
+      recordStats,
       sources: sources.length,
       enabled: settingsNow.enabled,
       updateInterval: settingsNow.updateInterval ?? 6,
@@ -220,6 +221,7 @@ async function route(request: Request, env: Env): Promise<Response> {
       sourceStatus,
       traffic: settingsNow.traffic ?? null,
       logs: await recentRequests(env.KV, 40),
+      recordStats,
       sources: sources.length,
       enabled: settingsNow.enabled,
       updateInterval: settingsNow.updateInterval ?? 6,
