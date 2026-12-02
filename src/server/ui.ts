@@ -32,7 +32,7 @@ aside nav button:hover{background:var(--hover);color:var(--text)}
 aside nav button.on{background:var(--card-2);color:var(--text);font-weight:550}
 aside nav button.on svg{opacity:1;color:var(--accent)}
 
-main{flex:1;min-width:0;display:flex;flex-direction:column;padding:16px 20px 18px;gap:14px}
+main{flex:1;min-width:0;display:flex;flex-direction:column;padding:18px 24px 22px;gap:16px}
 header.page{display:flex;align-items:center;gap:10px;flex:none}
 header.page h1{font-size:18px;font-weight:650;letter-spacing:-.02em}
 header.page .sp{flex:1}
@@ -65,9 +65,9 @@ header.page .sp{flex:1}
 .meta{color:var(--text-3);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 
 .urls{flex:none}
-.urls .row{display:flex;align-items:center;gap:12px;padding:0 12px;height:38px;border-bottom:1px solid var(--border)}
+.urls .row{display:flex;align-items:center;gap:14px;padding:11px 16px;border-bottom:1px solid var(--border)}
 .urls .row:last-child{border-bottom:0}
-.urls .k{width:118px;flex:none;font-size:12.5px;color:var(--text-2);white-space:nowrap}
+.urls .k{width:104px;flex:none;font-size:12.5px;color:var(--text-2);white-space:nowrap}
 .urls .v{flex:1;min-width:0;font-family:ui-monospace,"SF Mono",monospace;font-size:12px;color:var(--text-2);
   overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .urls .row.off .v{color:var(--text-3);opacity:.6}
@@ -473,8 +473,17 @@ function setOut(text, isErr) {
   pre.textContent = text || '—';
 }
 
+function fmtBytes(n) {
+  if (!n) return '0';
+  const units = ['B', 'KB', 'MB', 'GB', 'TB'];
+  let i = 0;
+  let v = n;
+  while (v >= 1024 && i < units.length - 1) { v /= 1024; i += 1; }
+  return v.toFixed(v >= 100 ? 0 : 1) + ' ' + units[i];
+}
+
 const TARGETS = [
-  ['clash', 'Clash / Mihomo'],
+  ['clash', 'Clash'],
   ['sb', 'sing-box'],
   ['surge', 'Surge'],
   ['loon', 'Loon'],
@@ -490,44 +499,21 @@ function renderLinks() {
   const host = document.getElementById('urls');
   const rows = TARGETS.map((t) => {
     const url = seg ? location.origin + '/sub?token=' + encodeURIComponent(seg) + '&' + t[0] : '';
-    return '<div class="row"><span class="k">' + t[1] + '</span><span class="v" id="link-' + t[0] + '">' +
-      (url || '（开启后生成）') + '</span><button class="btn link" data-copy="' + t[0] + '">复制</button></div>';
+    return '<div class="row"><span class="k">' + t[1] + '</span><span class="v">' +
+      (url || '（开启后生成）') + '</span><button class="btn link" data-copy="' + t[0] + '" data-url="' + esc(url) + '">复制</button></div>';
   });
   host.innerHTML = rows.join('');
   host.querySelectorAll('[data-copy]').forEach((b) => b.addEventListener('click', async () => {
-    const text = document.getElementById('link-' + b.dataset.copy).textContent;
-    if (!text || text.indexOf('http') !== 0) return;
-    await navigator.clipboard.writeText(text);
+    if (!b.dataset.url) { toast('订阅未开启', true); return; }
+    await navigator.clipboard.writeText(b.dataset.url);
     const t = b.textContent;
     b.textContent = '已复制';
-    setTimeout(() => { b.textContent = t; }, 1200);
+    setTimeout(() => { b.textContent = t; }, 1000);
   }));
   $('state').className = 'pill' + (s.enabled ? ' on' : '');
   $('state').innerHTML = '<span class="dot"></span>' + (s.enabled ? '已开启' : '未开启');
   $('enabled').checked = s.enabled;
   host.querySelectorAll('.row').forEach((el) => el.classList.toggle('off', !s.enabled));
-}
-
-function configOptions(selected, core) {
-  const head = '<option value=""' + (!selected ? ' selected' : '') + '>默认</option>';
-  const list = core ? state.configs.filter((c) => c.core === core) : state.configs;
-  const missing = selected && !state.configs.some((c) => c.id === selected);
-  if (!list.length) {
-    return missing ? head + '<option value="' + esc(selected) + '" selected>（已失效）</option>' : head;
-  }
-  return head + list.map((c) =>
-    '<option value="' + esc(c.id) + '"' + (c.id === selected ? ' selected' : '') + '>' +
-    esc(c.name) + (c.version ? ' · ' + esc(c.version) : '') + '</option>').join('') +
-    (missing ? '<option value="' + esc(selected) + '" selected>（已失效）</option>' : '');
-}
-
-function fmtBytes(n) {
-  if (!n) return '0';
-  const units = ['B', 'KB', 'MB', 'GB', 'TB'];
-  let i = 0;
-  let v = n;
-  while (v >= 1024 && i < units.length - 1) { v /= 1024; i += 1; }
-  return v.toFixed(v >= 100 ? 0 : 1) + ' ' + units[i];
 }
 
 async function loadOverview() {
