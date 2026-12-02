@@ -1,0 +1,170 @@
+mixed-port: 7890
+allow-lan: false
+mode: rule
+log-level: info
+proxy-groups:
+  - name: PROXY
+    type: select
+    proxies:
+      - AUTO
+  - name: AUTO
+    type: url-test
+    url: "https://www.gstatic.com/generate_204"
+    interval: 300
+    proxies:
+      - "🇭🇰 香港 01"
+      - "🇭🇰 香港 02"
+      - "🇸🇬 新加坡 01"
+      - "🇯🇵 日本 01"
+      - "🇯🇵 日本 02"
+      - "🇺🇸 美国 01"
+      - "🇺🇸 美国 02"
+      - "🇺🇸 美国 03"
+      - "🇩🇪 德国 01"
+      - "🇰🇷 韩国 01"
+      - "🇹🇼 台湾 01"
+      - "🇬🇧 英国 01"
+      - "🇫🇷 法国 01"
+      - "🇳🇱 荷兰 01"
+rules:
+  - "GEOIP,LAN,DIRECT,no-resolve"
+  - "GEOIP,CN,DIRECT"
+  - "MATCH,PROXY"
+proxies:
+  - name: "🇭🇰 香港 01"
+    type: ss
+    server: hk1.example.com
+    port: 8388
+    cipher: aes-256-gcm
+    password: pass1
+  - name: "🇭🇰 香港 02"
+    type: ss
+    server: hk2.example.com
+    port: 8388
+    cipher: aes-256-gcm
+    password: pass2
+    plugin: obfs
+    plugin-opts:
+      mode: http
+      host: cdn.example.com
+  - name: "🇸🇬 新加坡 01"
+    type: ss
+    server: sg1.example.com
+    port: 8389
+    cipher: 2022-blake3-aes-128-gcm
+    password: BwcHBwcHBwcHBwcHBwcHBw==
+  - name: "🇯🇵 日本 01"
+    type: vmess
+    server: jp1.example.com
+    port: 443
+    uuid: "11111111-1111-4111-8111-111111111111"
+    alterId: 0
+    cipher: auto
+    tls: true
+    servername: jp1.example.com
+    skip-cert-verify: true
+    network: ws
+    ws-opts:
+      path: /ws
+      headers:
+        Host: jp1.example.com
+  - name: "🇯🇵 日本 02"
+    type: vmess
+    server: jp2.example.com
+    port: 443
+    uuid: "22222222-2222-4222-8222-222222222222"
+    alterId: 0
+    cipher: auto
+    tls: true
+    servername: jp2.example.com
+    skip-cert-verify: true
+    network: grpc
+    grpc-opts:
+      grpc-service-name: grpc-svc
+  - name: "🇺🇸 美国 01"
+    type: vless
+    server: us1.example.com
+    port: 443
+    uuid: "33333333-3333-4333-8333-333333333333"
+    flow: xtls-rprx-vision
+    tls: true
+    servername: www.apple.com
+    client-fingerprint: chrome
+    reality-opts:
+      public-key: abcdefghijklmnopqrstuvwxyz0123456789ABCDEFG
+      short-id: "0123"
+  - name: "🇺🇸 美国 02"
+    type: vless
+    server: us2.example.com
+    port: 443
+    uuid: "44444444-4444-4444-8444-444444444444"
+    tls: true
+    servername: us2.example.com
+    network: grpc
+    grpc-opts:
+      grpc-service-name: svc
+  - name: "🇺🇸 美国 03"
+    type: vless
+    server: us3.example.com
+    port: 443
+    uuid: "55555555-5555-4555-8555-555555555555"
+    tls: true
+    network: ws
+    ws-opts:
+      v2ray-http-upgrade: true
+      path: /up
+      headers:
+        Host: us3.example.com
+  - name: "🇩🇪 德国 01"
+    type: trojan
+    server: de1.example.com
+    port: 443
+    password: pw-trojan
+    tls: true
+    servername: de1.example.com
+  - name: "🇰🇷 韩国 01"
+    type: hysteria2
+    server: kr1.example.com
+    port: 8443
+    password: pw-hy2
+    tls: true
+    servername: kr1.example.com
+    alpn:
+      - h3
+    sni: kr1.example.com
+    obfs: salamander
+    obfs-password: ob
+    up: "10"
+    down: "100"
+  - name: "🇹🇼 台湾 01"
+    type: tuic
+    server: tw1.example.com
+    port: 8443
+    uuid: "66666666-6666-4666-8666-666666666666"
+    password: pw-tuic
+    tls: true
+    servername: tw1.example.com
+    alpn:
+      - h3
+    sni: tw1.example.com
+    congestion-controller: bbr
+  - name: "🇬🇧 英国 01"
+    type: anytls
+    server: uk1.example.com
+    port: 443
+    password: pw-any
+    tls: true
+    servername: uk1.example.com
+    sni: uk1.example.com
+  - name: "🇫🇷 法国 01"
+    type: socks5
+    server: fr1.example.com
+    port: 1080
+    username: user
+    password: pass
+  - name: "🇳🇱 荷兰 01"
+    type: http
+    server: nl1.example.com
+    port: 8080
+    username: user
+    password: pass

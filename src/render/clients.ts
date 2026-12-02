@@ -24,6 +24,7 @@ function surgeProxy(node: ProxyNode): string | null {
 
   switch (node.type) {
     case 'shadowsocks': {
+      if (String(node.method ?? '').startsWith('2022-')) return null;
       let line = `${tag} = ss, ${server}, ${port}, encrypt-method=${n(node.method)}, password=${n(node.password)}`;
       if (node.plugin === 'obfs-local') {
         const opts = String(node.plugin_opts ?? '');
@@ -130,6 +131,7 @@ function quanxProxy(node: ProxyNode): string | null {
 
   switch (node.type) {
     case 'shadowsocks':
+      if (String(node.method ?? '').startsWith('2022-')) return null;
       return `shadowsocks=${host}, method=${n(node.method)}, password=${n(node.password)}, tag=${tag}`;
     case 'vmess': {
       const method = String((node as AnyObj).security ?? '').toLowerCase() === 'aes-128-gcm' ? 'aes-128-gcm' : 'chacha20-poly1305';
@@ -158,6 +160,7 @@ function quanxProxy(node: ProxyNode): string | null {
       return parts.join(', ');
     }
     case 'vless': {
+      if (s?.reality?.enabled) return null;
       const parts = [`vless=${host}`, 'method=none', `password=${n(node.uuid)}`];
       if (t?.type === 'ws') {
         parts.push(`obfs=${s?.enabled ? 'wss' : 'ws'}`, `obfs-uri=${n(t.path) || '/'}`);
@@ -191,6 +194,7 @@ function loonProxy(node: ProxyNode): string | null {
 
   switch (node.type) {
     case 'shadowsocks': {
+      if (String(node.method ?? '').startsWith('2022-')) return null;
       const parts = [`${tag} = Shadowsocks,${server},${port},${n(node.method)},"${n(node.password)}"`];
       if (node.plugin === 'obfs-local') {
         const opts = String(node.plugin_opts ?? '');
@@ -307,6 +311,7 @@ function quantumultProxy(node: ProxyNode): string | null {
 
   switch (node.type) {
     case 'shadowsocks':
+      if (String(node.method ?? '').startsWith('2022-')) return null;
       return `${tag} = shadowsocks, ${server}, ${port}, ${n(node.method)}, "${n(node.password)}"`;
     case 'vmess': {
       const parts = [`${tag} = vmess, ${server}, ${port}, chacha20-ietf-poly1305, "${n(node.uuid)}"`];

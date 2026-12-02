@@ -401,3 +401,15 @@
 - 500 兜底改用 `json()`（补 `nosniff`/`no-store`）
 - 新增 `tests/failure-paths.test.ts`：坏 settings 备份回落、KV 读/写失败 500、meta 损坏降级、限流阈值可配、Worker 入口健康检查、绑定缺失 404
 - 指标：测试 92/92，覆盖率 行 89.9% / 分支 70.0% / 函数 92.2%，`tsc` 0 error
+
+### 真实机场形态联调（第 15 批）
+
+用一份模拟真实机场的 14 节点订阅（ss / ss2022 / vmess ws+grpc / vless reality+grpc+httpupgrade / trojan / hysteria2 / tuic / anytls / socks / http）跑通全链路，发现并修复：
+
+- **ss 密码含 `%3D` 等百分号编码未解码** → 内核报 `illegal base64 data`（1.11~1.15 与 mihomo 全废）；现在解析时 `decodeURIComponent`
+- **http 代理只支持 base64 写法**，明文 `user:pass@host:port` 直接抛错 → 两种写法都支持，且不再抛
+- **http 节点名称未解码**（显示 `%E8%8D%B7%E5%85%B0`）→ 统一 `unquote`
+- **ss2022 方法在文本客户端输出**（Surge/Loon/QuanX/Surfboard/Quantumult 都不支持）→ 跳过并计入 skipped
+- **QuanX/Quantumult 把 REALITY 伪造成 `over-tls`** → 改为跳过（Surge/Loon 仍保留）
+- 新增 `scripts/scenario.ts`（生成 out/scenario/* 供人眼与内核校验）与 `tests/scenario.test.ts`（7 组断言：解码、最终 outbound 引用、名称无重复、计数自洽、ss2022/REALITY 的支持矩阵）
+- 实测：sing-box 1.11/1.14/1.15 `check` 通过、`mihomo -t` 通过；测试 97/97

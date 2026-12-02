@@ -207,6 +207,13 @@ export function parse(data: string): ParseResult | [ProxyNode, ProxyNode] {
     delete node.server_port;
   }
 
+  if (typeof node.password === 'string' && node.password.includes('%')) {
+    try {
+      node.password = decodeURIComponent(node.password);
+    } catch {
+      /* 保留原值 */
+    }
+  }
   if (node.method === 'chacha20-poly1305') node.method = 'chacha20-ietf-poly1305';
   else if (node.method === 'xchacha20-poly1305') node.method = 'xchacha20-ietf-poly1305';
 

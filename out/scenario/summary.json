@@ -1,0 +1,21 @@
+{
+  "nodes": 14,
+  "byType": {
+    "shadowsocks": 3,
+    "vmess": 2,
+    "vless": 3,
+    "trojan": 1,
+    "hysteria2": 1,
+    "tuic": 1,
+    "anytls": 1,
+    "socks": 1,
+    "http": 1
+  },
+  "supported": {
+    "surge": 12,
+    "loon": 8,
+    "quanx": 6,
+    "surfboard": 11,
+    "quantumult": 5
+  }
+}

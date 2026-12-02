@@ -1,0 +1,101 @@
+import { test } from 'node:test';
+import assert from 'node:assert';
+import { parseLine } from '../src/parsers/index.ts';
+import { applyNaming } from '../src/render/naming.ts';
+import { buildSingbox } from '../src/render/singbox.ts';
+import { buildMihomo } from '../src/render/mihomo.ts';
+import { toSurge, toLoon, toQuanX, toSurfboard, toQuantumult, supportedCount } from '../src/render/clients.ts';
+import { DEFAULT_SINGBOX, DEFAULT_MIHOMO } from '../src/render/defaults.ts';
+import type { ProxyNode } from '../src/parsers/types.ts';
+
+const KEY16 = Buffer.alloc(16, 7).toString('base64');
+const LINKS = [
+  'ss://YWVzLTI1Ni1nY206cGFzczE@hk1.example.com:8388#%F0%9F%87%AD%F0%9F%87%B0%20%E9%A6%99%E6%B8%AF%2001',
+  'ss://YWVzLTI1Ni1nY206cGFzczI@hk2.example.com:8388?plugin=obfs-local;obfs=http;obfs-host=cdn.example.com#%E9%A6%99%E6%B8%AF%2002',
+  `ss://2022-blake3-aes-128-gcm:${encodeURIComponent(KEY16)}@sg1.example.com:8389#%E6%96%B0%E5%8A%A0%E5%9D%A1%2001`,
+  'vmess://' + Buffer.from(JSON.stringify({ v: '2', ps: '日本 01', add: 'jp1.example.com', port: '443', id: '11111111-1111-4111-8111-111111111111', aid: '0', net: 'ws', path: '/ws', host: 'jp1.example.com', tls: 'tls', sni: 'jp1.example.com' })).toString('base64'),
+  'vmess://' + Buffer.from(JSON.stringify({ v: '2', ps: '日本 02', add: 'jp2.example.com', port: '443', id: '22222222-2222-4222-8222-222222222222', aid: '0', net: 'grpc', path: 'grpc-svc', tls: 'tls', sni: 'jp2.example.com' })).toString('base64'),
+  'vless://33333333-3333-4333-8333-333333333333@us1.example.com:443?encryption=none&security=reality&sni=www.apple.com&fp=chrome&pbk=abcdefghijklmnopqrstuvwxyz0123456789ABCDEFG&sid=0123&flow=xtls-rprx-vision#%E7%BE%8E%E5%9B%BD%2001',
+  'vless://44444444-4444-4444-8444-444444444444@us2.example.com:443?encryption=none&security=tls&sni=us2.example.com&type=grpc&serviceName=svc#%E7%BE%8E%E5%9B%BD%2002',
+  'vless://55555555-5555-4555-8555-555555555555@us3.example.com:443?encryption=none&security=tls&type=httpupgrade&path=%2Fup&host=us3.example.com#%E7%BE%8E%E5%9B%BD%2003',
+  'trojan://pw-trojan@de1.example.com:443?sni=de1.example.com#%E5%BE%B7%E5%9B%BD%2001',
+  'hysteria2://pw-hy2@kr1.example.com:8443?sni=kr1.example.com&obfs=salamander&obfs-password=ob#%E9%9F%A9%E5%9B%BD%2001',
+  'tuic://66666666-6666-4666-8666-666666666666:pw-tuic@tw1.example.com:8443?alpn=h3&sni=tw1.example.com#%E5%8F%B0%E6%B9%BE%2001',
+  'anytls://pw-any@uk1.example.com:443?sni=uk1.example.com#%E8%8B%B1%E5%9B%BD%2001',
+  'socks://dXNlcjpwYXNz@fr1.example.com:1080#%E6%B3%95%E5%9B%BD%2001',
+  'http://user:pass@nl1.example.com:8080#%E8%8D%B7%E5%85%B0%2001',
+];
+
+function buildAll(): ProxyNode[] {
+  const nodes: ProxyNode[] = [];
+  for (const link of LINKS) nodes.push(...parseLine(link));
+  return applyNaming(nodes, { emoji: true, prefix: false, mask: null });
+}
+
+test('真实机场形态：全部链接都能解析且名称已解码', () => {
+  const nodes = buildAll();
+  assert.equal(nodes.length, 14);
+  for (const n of nodes) {
+    assert.ok(!n.tag.includes('%'), `名称不应残留百分号编码: ${n.tag}`);
+    assert.ok(n.server && n.server_port, `${n.tag} 缺 server/port`);
+  }
+  const types = new Set(nodes.map((n) => n.type));
+  for (const t of ['shadowsocks', 'vmess', 'vless', 'trojan', 'hysteria2', 'tuic', 'anytls', 'socks', 'http']) {
+    assert.ok(types.has(t), `缺少协议 ${t}`);
+  }
+});
+
+test('真实机场形态：五个 sing-box 版本都能产出结构合法的配置', () => {
+  const nodes = buildAll();
+  for (const version of ['1.11', '1.12', '1.13', '1.14', '1.15'] as const) {
+    const cfg = buildSingbox(structuredClone(DEFAULT_SINGBOX), { main: nodes }, { version });
+    const tags = new Set((cfg.outbounds as { tag: string }[]).map((o) => o.tag));
+    const final = (cfg.route as { final?: string }).final;
+    if (final) assert.ok(tags.has(final), `${version} 的 route.final 悬空`);
+    for (const ob of cfg.outbounds as { tag: string; outbounds?: string[] }[]) {
+      for (const ref of ob.outbounds ?? []) {
+        assert.ok(tags.has(ref) || ['DIRECT', 'REJECT'].includes(ref), `${version}: ${ob.tag} 引用了不存在的 ${ref}`);
+      }
+    }
+  }
+});
+
+test('真实机场形态：mihomo 与文本客户端不出现编码名称、计数自洽', () => {
+  const nodes = buildAll();
+  const mihomo = buildMihomo(structuredClone(DEFAULT_MIHOMO), { main: nodes });
+  const names = (mihomo.proxies ?? []).map((p: { name: string }) => p.name);
+  assert.equal(new Set(names).size, names.length, 'mihomo 代理名不应重复');
+  for (const n of nodes) assert.ok(!n.tag.includes('%'));
+
+  const formats = [
+    ['surge', toSurge(nodes, 'PROXY')],
+    ['loon', toLoon(nodes, 'PROXY')],
+    ['quanx', toQuanX(nodes, 'PROXY')],
+    ['surfboard', toSurfboard(nodes, 'PROXY')],
+    ['quantumult', toQuantumult(nodes, 'PROXY')],
+  ] as const;
+  for (const [format, text] of formats) {
+    assert.ok(!text.includes('%E'), `${format} 输出含百分号编码名称`);
+    const count = supportedCount(format, nodes);
+    assert.ok(count > 0 && count <= nodes.length, `${format} 计数异常: ${count}`);
+  }
+});
+
+test('ss2022 只在 sing-box/mihomo 输出，文本客户端跳过', () => {
+  const nodes = buildAll();
+  const ss2022 = nodes.find((n) => String(n.method ?? '').startsWith('2022-'));
+  assert.ok(ss2022, '应解析出 ss2022 节点');
+  assert.equal(supportedCount('surge', [ss2022]), 0);
+  assert.equal(supportedCount('loon', [ss2022]), 0);
+  const cfg = buildSingbox(structuredClone(DEFAULT_SINGBOX), { main: [ss2022] }, { version: '1.15' });
+  assert.ok((cfg.outbounds as { type: string }[]).some((o) => o.type === 'shadowsocks'));
+});
+
+test('REALITY 节点在 QuanX 被跳过，在 Surge/Loon 保留', () => {
+  const nodes = buildAll();
+  const reality = nodes.find((n) => n.tls?.reality?.enabled);
+  assert.ok(reality);
+  assert.equal(supportedCount('quanx', [reality]), 0);
+  assert.equal(supportedCount('surge', [reality]), 1);
+  assert.equal(supportedCount('loon', [reality]), 1);
+});
