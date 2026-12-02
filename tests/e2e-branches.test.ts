@@ -1,0 +1,103 @@
+import { test, beforeEach } from 'node:test';
+import assert from 'node:assert';
+import { handleRequest, resetRateLimit } from '../src/server/router.ts';
+import { MemoryKV } from '../src/store/kv.ts';
+import { sha256Hex } from '../src/server/auth.ts';
+
+const ADMIN = 'admin-pass';
+const HASH = await sha256Hex(ADMIN);
+let kv = new MemoryKV();
+const env = { get KV() { return kv; }, ADMIN_TOKEN: ADMIN } as {
+  KV: MemoryKV; ADMIN_TOKEN: string; TRUST_PROXY?: string; SUB_NAME?: string; FETCH_PROXY?: string;
+};
+
+function req(path: string, init?: RequestInit) {
+  const headers = new Headers(init?.headers ?? {});
+  if (!headers.has('cookie')) headers.set('cookie', `subkit_admin=${HASH}`);
+  return new Request(`http://localhost${path}`, { ...init, headers });
+}
+
+async function setting(patch: Record<string, unknown>) {
+  return handleRequest(
+    req('/api/settings', { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify(patch) }),
+    env,
+  );
+}
+
+beforeEach(async () => {
+  kv = new MemoryKV();
+  resetRateLimit();
+  await setting({ enabled: true });
+});
+
+test('伪装三种模式', async () => {
+  await setting({ mask: { mode: 'nginx' } });
+  const nginx = await handleRequest(new Request('http://localhost/whatever'), env);
+  assert.equal(nginx.status, 200);
+  assert.ok((await nginx.text()).includes('nginx'));
+
+  await setting({ mask: { mode: 'redirect', target: 'https://example.com/' } });
+  const redirect = await handleRequest(new Request('http://localhost/whatever'), env);
+  assert.equal(redirect.status, 302);
+  assert.equal(redirect.headers.get('location'), 'https://example.com/');
+
+  await setting({ mask: { mode: 'redirect', target: '' } });
+  assert.equal((await handleRequest(new Request('http://localhost/x'), env)).status, 404);
+
+  // 内网目标会被 settings 校验拦下，这里直接写 KV 模拟历史数据
+  const cur = (await (await handleRequest(req('/api/settings'), env)).json()).item;
+  await kv.put('settings', JSON.stringify({ ...cur, mask: { mode: 'proxy', target: 'http://169.254.169.254' } }));
+  assert.equal((await handleRequest(new Request('http://localhost/x'), env)).status, 502);
+
+  await setting({ mask: { mode: 'off' } });
+  assert.equal((await handleRequest(new Request('http://localhost/x'), env)).status, 404);
+});
+
+test('订阅：无节点 422、关闭 403、错误 token 404、HEAD 可用', async () => {
+  const item = (await (await handleRequest(req('/api/settings'), env)).json()).item;
+  assert.equal((await handleRequest(new Request(`http://localhost/${item.token}?sb`), env)).status, 422);
+
+  await setting({ enabled: false });
+  assert.equal((await handleRequest(new Request(`http://localhost/${item.token}?sb`), env)).status, 403);
+  await setting({ enabled: true });
+
+  assert.equal((await handleRequest(new Request('http://localhost/wrong-token?sb'), env)).status, 404);
+
+  await handleRequest(req('/api/sources', { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ sources: ['ss://YWVzLTI1Ni1nY206cGFzczE@1.2.3.4:8388#A'] }) }), env);
+  const head = await handleRequest(new Request(`http://localhost/${item.token}?clash`, { method: 'HEAD' }), env);
+  assert.equal(head.status, 200);
+  assert.equal((await handleRequest(new Request(`http://localhost/${item.token}?clash`, { method: 'POST' }), env)).status, 405);
+});
+
+test('限流：订阅 60/分、登录 10/分', async () => {
+  const item = (await (await handleRequest(req('/api/settings'), env)).json()).item;
+  await handleRequest(req('/api/sources', { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ sources: ['ss://YWVzLTI1Ni1nY206cGFzczE@1.2.3.4:8388#A'] }) }), env);
+  let last = 0;
+  for (let i = 0; i < 62; i += 1) last = (await handleRequest(new Request(`http://localhost/${item.token}?sb`), env)).status;
+  assert.equal(last, 429);
+
+  resetRateLimit();
+  let login = 0;
+  for (let i = 0; i < 12; i += 1) login = (await handleRequest(new Request(`http://localhost/?token=bad${i}`), env)).status;
+  assert.equal(login, 429);
+});
+
+test('配置：404/409/400 与坏数据', async () => {
+  assert.equal((await handleRequest(req('/api/configs/nope'), env)).status, 404);
+  assert.equal((await handleRequest(req('/api/configs/nope', { method: 'DELETE' }), env)).status, 404);
+
+  const made = await (await handleRequest(req('/api/configs', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name: 'x', core: 'singbox', content: '{"outbounds":[]}' }) }), env)).json();
+  assert.equal((await handleRequest(req(`/api/configs/${made.item.id}`, { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name: 'y', core: 'singbox', content: 'null' }) }), env)).status, 400);
+
+  await kv.put(`config:bad`, '{not json');
+  const bad = await handleRequest(req('/api/configs/bad'), env);
+  assert.equal(bad.status, 404);
+});
+
+test('构建：configId 缺失 / 内联 YAML / 非法 core', async () => {
+  const post = (body: unknown) => handleRequest(req('/api/build', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }), env);
+  assert.equal((await post({ configId: 'missing', sources: 'ss://YWVzLTI1Ni1nY206cGFzczE@1.2.3.4:8388#A' })).status, 404);
+  const inline = await post({ core: 'mihomo', content: 'mixed-port: 7890\nproxy-groups:\n  - name: P\n    type: select\n    proxies: ["{all}"]\n', sources: 'ss://YWVzLTI1Ni1nY206cGFzczE@1.2.3.4:8388#A' });
+  assert.equal(inline.status, 200);
+  assert.equal((await post({ core: 'bogus', sources: '' })).status, 400);
+});

@@ -18,6 +18,7 @@ export async function handleConfigs(request: Request, env: Env, id?: string): Pr
     return item ? json({ ok: true, item }) : json({ ok: false, message: '不存在' }, 404);
   }
   if (request.method === 'DELETE' && id) {
+    if (!(await getConfig(env.KV, id))) return json({ ok: false, message: '不存在' }, 404);
     await deleteConfig(env.KV, id);
     return json({ ok: true });
   }

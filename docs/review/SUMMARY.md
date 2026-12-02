@@ -376,3 +376,10 @@
   - `dev-server` 重复的 `ADMIN_TOKEN` 键（真实 bug：对象字面量重复属性）
   - `auth`/`subscribe` 的 `Env` 改从 `env.ts` 引入（`router.ts` 已不导出）
 - 结果：`tsc --noEmit` **0 error**，测试 73/73、对拍 20/20
+
+### 覆盖率补强（第 13 批）
+
+- 新增 `tests/e2e-branches.test.ts`：伪装四模式（nginx/302/空目标/反代内网→502）、订阅 422/403/404、HEAD/POST 方法、订阅与登录限流、配置 404/坏数据、构建 configId 缺失/内联 YAML/非法 core
+- 新增 `tests/render-branches.test.ts`：版本能力表、DNS 双向迁移（quic 端口、fakeip、dhcp 降级）、1.11 裁剪 anytls/shadowtls、空分组回退 DIRECT、未知占位符、wireguard endpoints、mihomo 保留名与重名、客户端不支持计数、命名规则
+- 顺带修：`DELETE /api/configs/<不存在>` 之前返回 200，现在 404
+- 指标：测试 85/85，覆盖率 行 89.5% / 分支 69.2% / 函数 91.7%，`tsc --noEmit` 0 error
