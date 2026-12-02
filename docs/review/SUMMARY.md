@@ -656,3 +656,10 @@
 ### 链接列表顺序
 
 - 「通用 / Base64」改名为「通用」，并移到第一行；其余顺序不变（Clash、sing-box、Surge、Loon、Quantumult X、Surfboard、Quantumult）
+
+### 自建下拉组件（替换系统 select）
+
+- 新增 `.sel` 组件：`sel-btn`（当前值 + 旋转箭头）+ `sel-pop`（深色浮层、选中项高亮、最大 264px 可滚），原 `<select>` 保留在 DOM 里仅作取值
+- 运行时自动增强全部 6 处：伪装模式、默认版本、模板弹窗的内核 / 版本、节点页的协议 / 来源筛选；动态选项（协议/来源）用 `refreshSelects()` 重建
+- 交互：点按钮开合、点选项写入 `value` 并派发 `change`（原逻辑全部复用）、点外面 / Esc 关闭
+- 实测：伪装模式 4 项可选中并回写 `redirect`；默认版本 5 项；节点协议下拉随数据刷新；模板切 mihomo 后版本字段自动隐藏

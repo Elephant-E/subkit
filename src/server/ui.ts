@@ -200,6 +200,24 @@ th.r{text-align:left}
 .field{display:flex;flex-direction:column;gap:6px;min-width:0}
 .field>.bar{display:flex;align-items:center;gap:8px}
 .field>.bar input{flex:1;min-width:0}
+.sel{position:relative;display:block;min-width:0}
+.sel>select{position:absolute;width:0;height:0;opacity:0;pointer-events:none}
+.sel-btn{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;height:30px;padding:0 10px;
+  background:var(--card-2);border:1px solid var(--border-2);border-radius:8px;color:var(--text);
+  font-size:13px;font-family:inherit;cursor:pointer;transition:.12s}
+.sel-btn:hover{border-color:#3d3e45}
+.sel-btn .sel-label{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sel-btn svg{width:12px;height:12px;flex:none;color:var(--text-3);transition:transform .12s}
+.sel.open .sel-btn{border-color:var(--accent-border)}
+.sel.open .sel-btn svg{transform:rotate(180deg)}
+.sel-pop{position:absolute;z-index:70;top:calc(100% + 6px);left:0;min-width:100%;max-height:264px;overflow:auto;
+  background:var(--card);border:1px solid var(--border-2);border-radius:10px;padding:4px;
+  box-shadow:0 18px 44px rgba(0,0,0,.55)}
+.sel-opt{display:block;width:100%;text-align:left;background:none;border:0;color:var(--text-2);font-size:13px;
+  font-family:inherit;padding:7px 10px;border-radius:6px;cursor:pointer;white-space:nowrap;transition:.1s}
+.sel-opt:hover{background:var(--hover);color:var(--text)}
+.sel-opt.on{color:var(--accent);background:var(--accent-soft)}
+.bar .sel{min-width:118px}
 input[type=checkbox]{accent-color:var(--accent);width:15px;height:15px;margin:0;cursor:pointer}
 label.check{display:inline-flex;align-items:center;gap:8px;font-size:13px;color:var(--text-2);cursor:pointer}
 .field>span{font-size:11.5px;color:var(--text-3)}
@@ -460,6 +478,76 @@ label.check{display:inline-flex;align-items:center;gap:8px;font-size:13px;color:
 const $ = (id) => document.getElementById(id);
 const NL = String.fromCharCode(10);
 
+const SEL_CHEVRON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 9l6 6 6-6"/></svg>';
+
+function closeAllSelects(except) {
+  document.querySelectorAll('.sel.open').forEach((el) => {
+    if (el !== except) {
+      el.classList.remove('open');
+      const pop = el.querySelector('.sel-pop');
+      if (pop) pop.classList.add('hide');
+    }
+  });
+}
+
+function enhanceSelect(sel) {
+  if (!sel || sel.dataset.enhanced) return;
+  sel.dataset.enhanced = '1';
+  const wrap = document.createElement('div');
+  wrap.className = 'sel';
+  sel.parentNode.insertBefore(wrap, sel);
+  wrap.appendChild(sel);
+  const btn = document.createElement('button');
+  btn.type = 'button';
+  btn.className = 'sel-btn';
+  btn.setAttribute('aria-haspopup', 'listbox');
+  const label = document.createElement('span');
+  label.className = 'sel-label';
+  btn.innerHTML = SEL_CHEVRON;
+  btn.insertBefore(label, btn.firstChild);
+  const pop = document.createElement('div');
+  pop.className = 'sel-pop hide';
+  pop.setAttribute('role', 'listbox');
+  wrap.appendChild(btn);
+  wrap.appendChild(pop);
+
+  const rebuild = () => {
+    pop.innerHTML = Array.from(sel.options).map((o, i) =>
+      '<button type="button" role="option" class="sel-opt' + (o.selected ? ' on' : '') + '" data-i="' + i + '">' + esc(o.textContent) + '</button>').join('');
+    const cur = sel.options[sel.selectedIndex];
+    label.textContent = cur ? cur.textContent : '';
+  };
+  rebuild();
+  sel.refreshCustom = rebuild;
+
+  btn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    const isOpen = wrap.classList.contains('open');
+    closeAllSelects(wrap);
+    wrap.classList.toggle('open', !isOpen);
+    pop.classList.toggle('hide', isOpen);
+  });
+  pop.addEventListener('click', (e) => {
+    const opt = e.target.closest('.sel-opt');
+    if (!opt) return;
+    sel.selectedIndex = Number(opt.dataset.i);
+    sel.dispatchEvent(new Event('change', { bubbles: true }));
+    wrap.classList.remove('open');
+    pop.classList.add('hide');
+    rebuild();
+    btn.focus();
+  });
+  sel.addEventListener('change', rebuild);
+}
+
+function enhanceAllSelects() {
+  document.querySelectorAll('select:not([data-enhanced])').forEach(enhanceSelect);
+}
+
+function refreshSelects() {
+  document.querySelectorAll('select[data-enhanced]').forEach((sel) => { if (sel.refreshCustom) sel.refreshCustom(); });
+}
+
 function toast(msg, isErr) {
   let el = document.getElementById('toast');
   if (!el) {
@@ -705,8 +793,10 @@ document.getElementById('add-modal').addEventListener('click', (e) => {
 document.getElementById('edit-modal').addEventListener('click', (e) => {
   if (e.target && e.target.id === 'edit-modal') closeEditModal();
 });
+document.addEventListener('click', () => closeAllSelects());
 document.addEventListener('keydown', (e) => {
   if (e.key !== 'Escape') return;
+  closeAllSelects();
   closeAddModal();
   const em = document.getElementById('edit-modal');
   if (em && !em.classList.contains('hide')) closeEditModal();
@@ -908,6 +998,7 @@ async function openEditor(id) {
   const mainEl = document.querySelector('main');
   if (mainEl) mainEl.setAttribute('inert', '');
   document.getElementById('edit-modal').classList.remove('hide');
+  enhanceAllSelects();
   document.getElementById('edit-name').focus();
 }
 
@@ -973,6 +1064,7 @@ async function loadNodes() {
   const cur = sel.value;
   sel.innerHTML = '<option value="">全部协议</option>' + types.map((t) => '<option value="' + esc(t) + '">' + esc(t) + '</option>').join('');
   sel.value = cur;
+  refreshSelects();
   renderNodes();
 }
 
@@ -1068,6 +1160,7 @@ document.getElementById('node-disable-all').addEventListener('click', async () =
   if (item) { (state.nodes || []).forEach((n) => { n.disabled = true; }); renderNodes(); toast('已全部禁用'); }
 });
 
+enhanceAllSelects();
 loadSubs();
 loadSources();
 loadOverview();
