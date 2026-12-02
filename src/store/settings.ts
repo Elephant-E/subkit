@@ -1,9 +1,12 @@
 import type { KV } from './kv.ts';
-import { newId } from './kv.ts';
+import { newId, withLock } from './kv.ts';
 
 export type Settings = {
   enabled: boolean;
   token: string;
+  adminTokenHash?: string;
+  adminPath?: string;
+  version?: number;
   guestToken?: string;
   singboxConfigId?: string;
   mihomoConfigId?: string;
@@ -11,7 +14,7 @@ export type Settings = {
   mask?: { mode: 'off' | 'nginx' | 'redirect' | 'proxy'; target?: string };
   naming?: { emoji?: boolean; prefix?: boolean; sort?: boolean };
   traffic?: { total?: number; used?: number; expire?: number };
-  subapi?: string;
+  defaultVersion?: string;
 };
 
 const SETTINGS_KEY = 'settings';
@@ -25,6 +28,12 @@ export async function getSettings(kv: KV): Promise<Settings> {
   try {
     return { ...DEFAULT_SETTINGS, ...(JSON.parse(raw) as Settings) };
   } catch {
+    // 坏数据先备份，避免后续写入把原 token 永久覆盖
+    try {
+      await kv.put(`${SETTINGS_KEY}:corrupt:${Date.now()}`, raw);
+    } catch {
+      /* 备份失败不阻断 */
+    }
     return { ...DEFAULT_SETTINGS };
   }
 }
@@ -35,12 +44,43 @@ function str(v: unknown, max = 200): string | undefined {
   return t.length > max ? t.slice(0, max) : t;
 }
 
+function httpUrl(v: unknown): string | undefined {
+  if (typeof v !== 'string') return undefined;
+  const t = v.trim();
+  if (!t) return '';
+  try {
+    const u = new URL(t);
+    return /^https?:$/.test(u.protocol) ? t.slice(0, 300) : '';
+  } catch {
+    return '';
+  }
+}
+
+function plain(v: unknown, max = 60): string | undefined {
+  if (typeof v !== 'string') return undefined;
+  return v.replace(/[<>\u0000-\u001f]/g, '').trim().slice(0, max);
+}
+
 function num(v: unknown): number | undefined {
   const n = Number(v);
   return Number.isFinite(n) && n >= 0 ? Math.min(n, 1e9) : undefined;
 }
 
 export async function putSettings(kv: KV, input: Partial<Settings>): Promise<Settings> {
+  return withLock('settings', () => writeSettings(kv, input));
+}
+
+const RETRIES = 3;
+
+async function writeSettings(kv: KV, input: Partial<Settings>): Promise<Settings> {
+  for (let attempt = 0; attempt < RETRIES; attempt += 1) {
+    const result = await mergeWrite(kv, input);
+    if (result) return result;
+  }
+  throw new Error('设置写入冲突，请重试');
+}
+
+async function mergeWrite(kv: KV, input: Partial<Settings>): Promise<Settings | null> {
   const cur = await getSettings(kv);
   const maskMode = ['off', 'nginx', 'redirect', 'proxy'].includes(String((input.mask as Settings['mask'])?.mode))
     ? ((input.mask ?? {}) as { mode?: string }).mode as 'off' | 'nginx' | 'redirect' | 'proxy'
@@ -50,11 +90,21 @@ export async function putSettings(kv: KV, input: Partial<Settings>): Promise<Set
   const next: Settings = {
     enabled: typeof input.enabled === 'boolean' ? input.enabled : cur.enabled,
     token: str(input.token) ?? cur.token,
+    adminTokenHash: input.adminTokenHash !== undefined ? str(input.adminTokenHash, 128) : cur.adminTokenHash,
+    adminPath: (() => {
+      const raw = str(input.adminPath, 32);
+      if (raw === undefined) return cur.adminPath ?? 'admin';
+      const cleaned = raw.replace(/[^A-Za-z0-9_-]/g, '');
+      return cleaned.length >= 2 ? cleaned : cur.adminPath ?? 'admin';
+    })(),
     guestToken: str(input.guestToken) ?? cur.guestToken,
     singboxConfigId: input.singboxConfigId !== undefined ? str(input.singboxConfigId) : cur.singboxConfigId,
     mihomoConfigId: input.mihomoConfigId !== undefined ? str(input.mihomoConfigId) : cur.mihomoConfigId,
-    groupName: str(input.groupName, 60) ?? cur.groupName,
-    mask: { mode: maskMode as 'off' | 'nginx' | 'redirect' | 'proxy', target: str((input.mask as Settings['mask'])?.target, 300) ?? cur.mask?.target ?? '' },
+    groupName: plain(input.groupName, 60) ?? cur.groupName,
+    mask: {
+      mode: maskMode as 'off' | 'nginx' | 'redirect' | 'proxy',
+      target: httpUrl((input.mask as Settings['mask'])?.target) ?? cur.mask?.target ?? '',
+    },
     naming: {
       emoji: typeof naming?.emoji === 'boolean' ? naming.emoji : cur.naming?.emoji ?? false,
       prefix: typeof naming?.prefix === 'boolean' ? naming.prefix : cur.naming?.prefix ?? false,
@@ -65,11 +115,19 @@ export async function putSettings(kv: KV, input: Partial<Settings>): Promise<Set
       used: num(trafficIn?.used) ?? cur.traffic?.used ?? 0,
       expire: num(trafficIn?.expire) ?? cur.traffic?.expire ?? 0,
     },
-    subapi: str(input.subapi, 300) ?? cur.subapi,
+    defaultVersion: ['1.11', '1.12', '1.13', '1.14', '1.15'].includes(String(input.defaultVersion))
+      ? String(input.defaultVersion)
+      : cur.defaultVersion ?? '1.15',
   };
   if (next.enabled && !next.token) next.token = newId(12);
   if (next.enabled && !next.guestToken) next.guestToken = newId(10);
+
+  next.version = (cur.version ?? 0) + 1;
   await kv.put(SETTINGS_KEY, JSON.stringify(next));
+
+  // 读回校验：版本被别的实例改动则重试
+  const back = await getSettings(kv);
+  if (back.version !== next.version) return null;
   return next;
 }
 
@@ -85,6 +143,8 @@ export async function getSources(kv: KV): Promise<string[]> {
 }
 
 export async function putSources(kv: KV, sources: string[]): Promise<string[]> {
-  await kv.put(SOURCES_KEY, JSON.stringify({ sources }));
-  return sources;
+  return withLock('sources', async () => {
+    await kv.put(SOURCES_KEY, JSON.stringify({ sources }));
+    return sources;
+  });
 }

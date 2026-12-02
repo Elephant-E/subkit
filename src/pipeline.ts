@@ -8,6 +8,8 @@ import { parseVersion, type SingboxVersion } from './render/version.ts';
 
 export type Core = 'singbox' | 'mihomo';
 
+export const MAX_NODES = 500;
+
 export type BuildInput = {
   nodes?: ProxyNode[];
   url?: string;

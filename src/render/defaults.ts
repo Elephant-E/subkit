@@ -40,5 +40,5 @@ export const DEFAULT_MIHOMO: Record<string, unknown> = {
     { name: 'PROXY', type: 'select', proxies: ['AUTO'] },
     { name: 'AUTO', type: 'url-test', url: 'https://www.gstatic.com/generate_204', interval: 300, proxies: ['{all}'] },
   ],
-  rules: ['MATCH,PROXY'],
+  rules: ['GEOIP,LAN,DIRECT,no-resolve', 'GEOIP,CN,DIRECT', 'MATCH,PROXY'],
 };

@@ -113,7 +113,8 @@ export function detect(text: string, depth = 0): Detected {
     const decoded = tryBase64(body);
     if (decoded) {
       const inner = detect(decoded, depth + 1);
-      if (USABLE.includes(inner.fmt)) {
+      const usable = USABLE.includes(inner.fmt) && (inner.fmt === FMT_URI || inner.nodes.length > 0);
+      if (usable) {
         return { fmt: FMT_BASE64, text: decoded, nodes: inner.nodes };
       }
     }

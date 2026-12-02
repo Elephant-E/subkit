@@ -14,8 +14,6 @@ const TABLE: Record<SingboxVersion, Capability> = {
   '1.15': { dnsFormat: 'typed', wireguardEndpoint: true, tunAddressField: 'address' },
 };
 
-export const SINGBOX_VERSIONS = Object.keys(TABLE) as SingboxVersion[];
-
 export function capability(v: SingboxVersion): Capability {
   return TABLE[v] ?? TABLE['1.15'];
 }
@@ -29,7 +27,6 @@ export function parseVersion(input: string | undefined): SingboxVersion {
 const TYPE_MIN: Record<string, SingboxVersion> = {
   shadowtls: '1.11',
   anytls: '1.12',
-  tailcat: '1.15',
 };
 
 export function isTypeSupported(type: string, version: SingboxVersion): boolean {

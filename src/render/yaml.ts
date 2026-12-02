@@ -1,7 +1,7 @@
 type Scalar = string | number | boolean | null;
 type Value = Scalar | Value[] | { [k: string]: Value };
 
-const NEEDS_QUOTE = /[\s:#,\[\]{}&*!|>'\"%@`]|^$|^(?:true|false|null|~|-?\d+(?:\.\d+)?(?:[eE][-+]?\d+)?|0x[0-9a-f]+)$/i;
+const NEEDS_QUOTE = /[\s:#,\[\]{}&*!|>'\"%@`\x00-\x1f\x7f]|^$|^(?:y|yes|n|no|on|off|true|false|null|~|[+-]?\.inf|\.nan|-?0b[01]+|-?0x[0-9a-f]+|-?\d[\d_]*(?:\.\d+)?(?:[eE][-+]?\d+)?)$/i;
 
 function scalar(v: Scalar): string {
   if (v === null) return 'null';

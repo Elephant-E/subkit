@@ -94,12 +94,20 @@ function surgeProxy(node: ProxyNode): string | null {
         const host = g(t as AnyObj, 'headers')?.Host;
         if (host) parts.push(`ws-headers=Host:${host}`);
       }
+      if (t?.type === 'grpc') {
+        parts.push('grpc=true', `grpc-service-name=${n(t.service_name)}`);
+      }
+      if (t?.type === 'httpupgrade') {
+        parts.push('ws=true', 'ws-http-upgrade=true', `ws-path=${n(t.path) || '/'}`);
+      }
       return parts.join(', ');
     }
     case 'tuic': {
-      const parts = [`${tag} = tuic, ${server}, ${port}, token=${n(node.password)}`];
-      if (node.alpn) parts.push(`alpn=${[].concat(node.alpn as never).join(',')}`);
+      const parts = [`${tag} = tuic-v5, ${server}, ${port}, uuid=${n(node.uuid)}, password=${n(node.password)}`];
+      const alpn = s?.alpn ?? (node as AnyObj).alpn;
+      if (alpn) parts.push(`alpn=${[].concat(alpn as never).join(',')}`);
       if (s?.server_name) parts.push(`sni=${n(s.server_name)}`);
+      if (s?.insecure) parts.push('skip-cert-verify=true');
       return parts.join(', ');
     }
     case 'anytls': {
@@ -124,15 +132,16 @@ function quanxProxy(node: ProxyNode): string | null {
     case 'shadowsocks':
       return `shadowsocks=${host}, method=${n(node.method)}, password=${n(node.password)}, tag=${tag}`;
     case 'vmess': {
-      const parts = [`vmess=${host}`, 'method=chacha20-poly1305', `password=${n(node.uuid)}`];
+      const method = String((node as AnyObj).security ?? '').toLowerCase() === 'aes-128-gcm' ? 'aes-128-gcm' : 'chacha20-poly1305';
+      const parts = [`vmess=${host}`, `method=${method}`, `password=${n(node.uuid)}`, 'udp-relay=true'];
       if (t?.type === 'ws') {
-        parts.push('obfs=ws', `obfs-uri=${n(t.path) || '/'}`);
+        parts.push(s?.enabled ? 'obfs=wss' : 'obfs=ws', `obfs-uri=${n(t.path) || '/'}`);
         const h = g(t as AnyObj, 'headers')?.Host;
         if (h) parts.push(`obfs-host=${h}`);
+      } else if (s?.enabled) {
+        parts.push('obfs=over-tls', `obfs-host=${n(s.server_name)}`);
       }
-      if (s?.enabled) {
-        parts.push('obfs=over-tls', `obfs-host=${n(s.server_name)}`, 'tls-verification=true');
-      }
+      if (s?.enabled) parts.push('tls-verification=true');
       parts.push('fast-open=false', `tag=${tag}`);
       return parts.join(', ');
     }
@@ -160,13 +169,6 @@ function quanxProxy(node: ProxyNode): string | null {
       parts.push('fast-open=false', `tag=${tag}`);
       return parts.join(', ');
     }
-    case 'hysteria2': {
-      const parts = [`hysteria2=${host}`, `password=${n(node.password)}`, 'udp-relay=true'];
-      const obfs = node.obfs as AnyObj | undefined;
-      if (obfs?.password) parts.push(`salamander-password=${n(obfs.password)}`);
-      parts.push(`tag=${tag}`);
-      return parts.join(', ');
-    }
     case 'http': {
       const parts = [`${s?.enabled ? 'https' : 'http'}=${host}`];
       if (g(node, 'username')) parts.push(`username=${n(g(node, 'username'))}`);
@@ -188,8 +190,17 @@ function loonProxy(node: ProxyNode): string | null {
   const s = tls(node);
 
   switch (node.type) {
-    case 'shadowsocks':
-      return `${tag} = Shadowsocks,${server},${port},${n(node.method)},"${n(node.password)}"`;
+    case 'shadowsocks': {
+      const parts = [`${tag} = Shadowsocks,${server},${port},${n(node.method)},"${n(node.password)}"`];
+      if (node.plugin === 'obfs-local') {
+        const opts = String(node.plugin_opts ?? '');
+        const mode = /obfs=([^;]+)/.exec(opts)?.[1];
+        const host = /obfs-host=([^;]+)/.exec(opts)?.[1];
+        if (mode) parts.push(`obfs-name=${mode}`);
+        if (host) parts.push(`obfs-host=${host}`);
+      }
+      return parts.join(',');
+    }
     case 'vmess': {
       const parts = [`${tag} = vmess,${server},${port},aes-128-gcm,"${n(node.uuid)}"`];
       if (t?.type === 'ws') {
@@ -246,7 +257,27 @@ function loonProxy(node: ProxyNode): string | null {
     }
     case 'trojan': {
       const parts = [`${tag} = trojan,${server},${port},"${n(node.password)}"`, 'over-tls=true'];
-      if (s?.server_name) parts.push(`tls-name=${n(s.server_name)}`);
+      if (s?.server_name) parts.push(`sni=${n(s.server_name)}`);
+      if (t?.type === 'ws') {
+        parts.push('transport=ws', `path=${n(t.path) || '/'}`);
+        const h = g(t as AnyObj, 'headers')?.Host;
+        if (h) parts.push(`host=${h}`);
+      }
+      return parts.join(',');
+    }
+    case 'wireguard': {
+      const peers = (node.peers ?? []) as AnyObj[];
+      const peer = peers[0] ?? {};
+      const addrs = Array.isArray(node.address) ? (node.address as string[]) : [];
+      const v4 = addrs.find((a) => !a.includes(':')) ?? addrs[0] ?? '';
+      if (!v4) return null;
+      const parts = [
+        `${tag} = wireguard,${n(peer.address)},${n(peer.port) || 51820}`,
+        `self-ip=${v4.split('/')[0]}`,
+        `private-key=${n(node.private_key)}`,
+        `peer-public-key=${n(peer.public_key)}`,
+        `mtu=${n(node.mtu) || 1280}`,
+      ];
       return parts.join(',');
     }
     case 'socks': {
@@ -306,26 +337,56 @@ function wgSection(node: ProxyNode): string {
   const lines = [`[WireGuard ${tag}]`, `private-key = ${n(node.private_key)}`, `self-ip = ${v4.split('/')[0]}`];
   if (v6) lines.push(`self-ip-v6 = ${v6.split('/')[0]}`);
   lines.push(`mtu = ${n(node.mtu) || 1280}`);
-  const parts = [
-    `public-key = ${n(peer.public_key)}`,
-    'allowed-ips = "0.0.0.0/0, ::/0"',
-    `endpoint = ${n(peer.address)}:${n(peer.port)}`,
-  ];
-  if (peer['pre_shared_key']) parts.push(`preshared-key = ${n(peer['pre_shared_key'])}`);
-  lines.push(`peer = (${parts.join(', ')})`, '');
+  lines.push('dns-server = 1.1.1.1, 8.8.8.8');
+  for (const p of peers) {
+    const parts = [
+      `public-key = ${n(p.public_key)}`,
+      'allowed-ips = "0.0.0.0/0, ::/0"',
+      `endpoint = ${n(p.address)}:${n(p.port)}`,
+    ];
+    if (p['pre_shared_key']) parts.push(`preshared-key = ${n(p['pre_shared_key'])}`);
+    lines.push(`peer = (${parts.join(', ')})`);
+  }
+  lines.push('');
   return lines.join('\n');
+}
+
+const TRANSPORT_BY_FORMAT: Record<Format, string[]> = {
+  surge: ['ws', 'grpc', 'http', 'httpupgrade'],
+  surfboard: ['ws', 'http', 'httpupgrade'],
+  quanx: ['ws'],
+  loon: ['ws'],
+  quantumult: ['ws'],
+};
+
+function transportAllowed(format: Format, node: ProxyNode): boolean {
+  const t = (node.transport as { type?: string } | undefined)?.type;
+  if (!t) return true;
+  if (format === 'surge' && t === 'grpc' && node.type !== 'vless') return false;
+  return TRANSPORT_BY_FORMAT[format].includes(t);
 }
 
 function build(nodes: ProxyNode[], group: string, fn: (n: ProxyNode) => string | null, format: Format): string {
   const lines: string[] = [];
   const names: string[] = [];
   const sections: string[] = [];
+  const usedNames = new Set<string>();
   for (const node of nodes) {
-    const line = fn(node);
-    if (!line) continue;
+    if (!transportAllowed(format, node)) continue;
+    const raw = fn(node);
+    if (!raw) continue;
+    const baseName = safeName(node.tag);
+    let finalName = baseName;
+    let i = 2;
+    while (usedNames.has(finalName)) {
+      finalName = `${baseName} ${i}`;
+      i += 1;
+    }
+    usedNames.add(finalName);
+    const line = finalName === baseName ? raw : raw.replace(baseName, finalName);
     lines.push(line);
-    names.push(safeName(node.tag));
-    if (node.type === 'wireguard') sections.push(wgSection(node));
+    names.push(finalName);
+    if (node.type === 'wireguard') sections.push(wgSection({ ...node, tag: finalName }));
   }
   if (names.length === 0) return '';
 
@@ -392,7 +453,7 @@ const RENDERERS: Record<Format, (n: ProxyNode) => string | null> = {
 };
 
 export function supportedCount(format: Format, nodes: ProxyNode[]): number {
-  return nodes.filter((n) => RENDERERS[format](n) !== null).length;
+  return nodes.filter((n) => RENDERERS[format](n) !== null && transportAllowed(format, n)).length;
 }
 
 export function toSurge(nodes: ProxyNode[], group = 'PROXY'): string {

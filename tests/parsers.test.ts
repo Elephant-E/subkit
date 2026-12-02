@@ -32,3 +32,8 @@ test('shadow-tls 返回两个节点', () => {
   assert.equal(nodes.length, 2);
   assert.equal(nodes[1].type, 'shadowtls');
 });
+
+test('vless reality 公钥去掉 padding', () => {
+  const node = parseLine('vless://u@a.com:443?security=reality&pbk=abcdefghijklmnopqrstuvwxyz0123456789ABCDEFG%3D&sid=ab#R')[0];
+  assert.equal(node.tls?.reality?.public_key, 'abcdefghijklmnopqrstuvwxyz0123456789ABCDEFG');
+});

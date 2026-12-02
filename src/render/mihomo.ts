@@ -1,3 +1,4 @@
+import { DEFAULT_MIHOMO } from './defaults.ts';
 import type { ProxyNode } from '../parsers/types.ts';
 import type { Filter } from './singbox.ts';
 import { applyFilters } from './singbox.ts';
@@ -13,6 +14,10 @@ function transportToMihomo(node: ProxyNode, out: AnyObj): void {
     if (t.path) wsOpts.path = t.path;
     const headers = t.headers as Record<string, string> | undefined;
     if (headers && headers.Host) wsOpts.headers = { Host: headers.Host };
+    if (t.max_early_data) {
+      wsOpts['max-early-data'] = t.max_early_data;
+      wsOpts['early-data-header-name'] = t.early_data_header_name ?? 'Sec-WebSocket-Protocol';
+    }
     if (Object.keys(wsOpts).length > 0) out['ws-opts'] = wsOpts;
   } else if (t.type === 'grpc') {
     out.network = 'grpc';
@@ -32,6 +37,10 @@ function transportToMihomo(node: ProxyNode, out: AnyObj): void {
     out['ws-opts'] = up;
   } else if (t.type === 'quic') {
     out.network = 'quic';
+    const q: AnyObj = {};
+    if (t.security) q.security = t.security;
+    if (t.key) q.key = t.key;
+    if (Object.keys(q).length > 0) out['quic-opts'] = q;
   }
 }
 
@@ -55,9 +64,14 @@ function tlsToMihomo(node: ProxyNode, out: AnyObj): void {
 function ssPluginOpts(raw: string): AnyObj {
   const out: AnyObj = {};
   for (const seg of raw.split(';')) {
-    const i = seg.indexOf('=');
-    if (i <= 0) continue;
-    out[seg.slice(0, i)] = seg.slice(i + 1);
+    const item = seg.trim();
+    if (!item) continue;
+    const i = item.indexOf('=');
+    if (i < 0) {
+      out[item] = true;
+      continue;
+    }
+    out[item.slice(0, i)] = item.slice(i + 1);
   }
   return out;
 }
@@ -107,11 +121,9 @@ export function toMihomoProxy(node: ProxyNode): AnyObj | null {
         base.plugin = 'v2ray-plugin';
         const raw = ssPluginOpts(String(node.plugin_opts ?? ''));
         const opts: AnyObj = { ...raw };
-        if ('tls' in opts) {
-          opts.tls = true;
-          delete opts[''];
-        }
-        if (typeof opts.mode === 'string') opts.mode = opts.mode;
+        if ('tls' in opts) opts.tls = opts.tls === true || opts.tls === 'true';
+        if ('mux' in opts) opts.mux = Number(opts.mux) > 0;
+        delete opts[''];
         base['plugin-opts'] = opts;
       }
       return base;
@@ -135,6 +147,8 @@ export function toMihomoProxy(node: ProxyNode): AnyObj | null {
         base.obfs = obfs.type;
         base['obfs-password'] = obfs.password;
       }
+      const ports = (node as AnyObj).server_ports;
+      if (Array.isArray(ports) && ports.length > 0) base.ports = String(ports[0]);
       if (node.up_mbps) base.up = String(node.up_mbps);
       if (node.down_mbps) base.down = String(node.down_mbps);
       return base;
@@ -162,8 +176,16 @@ export function toMihomoProxy(node: ProxyNode): AnyObj | null {
       tlsToMihomo(node, base);
       return base;
     }
-    case 'http':
     case 'https': {
+      base.type = 'http';
+      if (node.username) base.username = node.username;
+      if (node.password) base.password = node.password;
+      base.tls = true;
+      if (node.tls?.server_name) base.servername = node.tls.server_name;
+      if (node.tls?.insecure) base['skip-cert-verify'] = true;
+      return base;
+    }
+    case 'http': {
       if (node.username) base.username = node.username;
       if (node.password) base.password = node.password;
       tlsToMihomo(node, base);
@@ -199,17 +221,7 @@ export type MihomoTemplate = {
   [key: string]: unknown;
 };
 
-export const DEFAULT_MIHOMO_TEMPLATE: MihomoTemplate = {
-  'mixed-port': 7890,
-  'allow-lan': false,
-  mode: 'rule',
-  'log-level': 'info',
-  'proxy-groups': [
-    { name: 'PROXY', type: 'select', proxies: ['{all}'] },
-    { name: 'AUTO', type: 'url-test', url: 'https://www.gstatic.com/generate_204', interval: 300, proxies: ['{all}'] },
-  ],
-  rules: ['GEOIP,LAN,DIRECT,no-resolve', 'GEOIP,CN,DIRECT', 'MATCH,PROXY'],
-};
+export const DEFAULT_MIHOMO_TEMPLATE: MihomoTemplate = DEFAULT_MIHOMO as MihomoTemplate;
 
 export function buildMihomo(template: MihomoTemplate, groups: Record<string, ProxyNode[]>, version?: string): MihomoTemplate {
   void version;
@@ -217,8 +229,10 @@ export function buildMihomo(template: MihomoTemplate, groups: Record<string, Pro
   const groupTpl0 = (config['proxy-groups'] ?? []) as AnyObj[];
   const nodes = Object.values(groups).flat();
   const proxies: AnyObj[] = [];
-  const finalName = new Map<string, string>();
+  const finalName = new Map<ProxyNode, string>();
+  const templateProxies = (config.proxies ?? []) as AnyObj[];
   const seen = new Set<string>(groupTpl0.map((g) => String(g.name ?? '')));
+  for (const p of templateProxies) seen.add(String(p.name ?? ''));
   for (const node of nodes) {
     const proxy = toMihomoProxy(node);
     if (!proxy) continue;
@@ -230,7 +244,7 @@ export function buildMihomo(template: MihomoTemplate, groups: Record<string, Pro
     }
     seen.add(name);
     proxy.name = name;
-    finalName.set(String(node.tag), name);
+    finalName.set(node, name);
     if (typeof proxy.dialer === 'string' && finalName.has(proxy.dialer)) proxy.dialer = finalName.get(proxy.dialer);
     proxies.push(proxy);
   }
@@ -243,11 +257,16 @@ export function buildMihomo(template: MihomoTemplate, groups: Record<string, Pro
     for (const entry of list) {
       if (typeof entry === 'string' && entry.startsWith('{') && entry.endsWith('}')) {
         const key = entry.slice(1, -1);
+        const known = key === 'all' || key in groups;
+        if (!known) {
+          if (seen.has(key)) resolved.push(key);
+          continue;
+        }
         const bucketKeys = key === 'all' ? Object.keys(groups) : [key];
         for (const k of bucketKeys) {
           const filtered = applyFilters(groups[k] ?? [], group.filter as Filter[], k);
           for (const node of filtered) {
-            const final = finalName.get(String(node.tag));
+            const final = finalName.get(node);
             if (final) resolved.push(final);
           }
         }

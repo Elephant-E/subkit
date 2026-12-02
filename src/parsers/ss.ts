@@ -1,6 +1,6 @@
 import type { ParseResult, ProxyNode } from './types.ts';
 import { b64Decode, genName, parseQuery, toInt, unquote } from './util.ts';
-import { splitUri, firstInt, stripBrackets } from './uri.ts';
+import { firstInt, stripBrackets } from './uri.ts';
 
 function parsePluginDict(raw: string): Record<string, string> {
   const dict: Record<string, string> = {};
@@ -176,6 +176,7 @@ export function parse(data: string): ParseResult | [ProxyNode, ProxyNode] {
   }
 
   node.server = String(stripBrackets(String(node.server ?? '')));
+  node.server = String(stripBrackets(String(node.server ?? '')));
   node.server_port = firstInt(String(node.server_port));
 
   let shadowTls: ProxyNode | null = null;
@@ -183,8 +184,12 @@ export function parse(data: string): ParseResult | [ProxyNode, ProxyNode] {
     const start = dataTail.indexOf('shadow-tls');
     const amp = dataTail.indexOf('&', start);
     const seg = amp > -1 ? dataTail.slice(start + 11, amp) : dataTail.slice(start + 11);
-    const raw = b64Decode(seg.split('#')[0]);
-    const pd = parseShadowTls(raw);
+    let pd: Record<string, string> = {};
+    try {
+      pd = parseShadowTls(b64Decode(seg.split('#')[0]));
+    } catch {
+      return node;
+    }
     node.detour = `${node.tag}_shadowtls`;
     shadowTls = {
       tag: String(node.detour),

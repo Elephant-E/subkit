@@ -2,9 +2,18 @@ import type { ProxyNode } from '../parsers/types.ts';
 
 type AnyObj = Record<string, unknown>;
 
-function toTls(p: AnyObj): ProxyNode['tls'] | undefined {
-  if (!p.tls) return undefined;
-  const tls: NonNullable<ProxyNode['tls']> = { enabled: true };
+function toTls(p: AnyObj, assumeTls = false): ProxyNode['tls'] | undefined {
+  const hasTlsFields =
+    p.tls !== undefined ||
+    p.servername !== undefined ||
+    p.sni !== undefined ||
+    p['server-name'] !== undefined ||
+    p.alpn !== undefined ||
+    p['skip-cert-verify'] !== undefined ||
+    p['client-fingerprint'] !== undefined ||
+    p['reality-opts'] !== undefined;
+  if (!hasTlsFields && !assumeTls) return undefined;
+  const tls: NonNullable<ProxyNode['tls']> = { enabled: assumeTls ? p.tls !== false : Boolean(p.tls) || p['reality-opts'] !== undefined };
   const sni = (p.servername ?? p.sni ?? p['server-name']) as string | undefined;
   if (sni) tls.server_name = sni;
   if (p['skip-cert-verify']) tls.insecure = true;
@@ -64,7 +73,7 @@ export function fromMihomoProxy(p: AnyObj): ProxyNode | null {
     server: String(p.server ?? ''),
     server_port: Number(p.port ?? 0),
   };
-  if (!base.server || !base.server_port) return null;
+  if (type !== 'wireguard' && (!base.server || !base.server_port)) return null;
 
   switch (type) {
     case 'ss': {
@@ -109,15 +118,26 @@ export function fromMihomoProxy(p: AnyObj): ProxyNode | null {
     }
     case 'trojan': {
       base.password = p.password;
-      const tls = toTls(p) ?? { enabled: true };
+      const tls = toTls(p, true) ?? { enabled: true };
       base.tls = tls;
       const tr = toTransport(p);
       if (tr) base.transport = tr;
       return base;
     }
+    case 'hysteria': {
+      base.type = 'hysteria';
+      base.password = p['auth-str'] ?? p['auth_str'] ?? p.password;
+      const obfsH = String(p.obfs ?? '');
+      if (obfsH) base.obfs = obfsH === 'xplus' ? { type: 'xplus' } : { type: obfsH };
+      if (p.up) base.up_mbps = Number(p.up);
+      if (p.down) base.down_mbps = Number(p.down);
+      const tls = toTls(p, true);
+      if (tls) base.tls = tls;
+      return base;
+    }
     case 'hysteria2': {
       base.password = p.password;
-      const tls = toTls(p) ?? { enabled: true };
+      const tls = toTls(p, true) ?? { enabled: true };
       base.tls = tls;
       if (p.obfs) base.obfs = { type: p.obfs, password: p['obfs-password'] };
       if (p.up) base.up_mbps = Number(p.up);
@@ -127,7 +147,7 @@ export function fromMihomoProxy(p: AnyObj): ProxyNode | null {
     case 'tuic': {
       base.uuid = p.uuid;
       base.password = p.password;
-      const tls = toTls(p) ?? { enabled: true };
+      const tls = toTls(p, true) ?? { enabled: true };
       base.tls = tls;
       if (p['congestion-controller']) base.congestion_control = p['congestion-controller'];
       if (p['udp-relay-mode']) base.udp_relay_mode = p['udp-relay-mode'];
@@ -135,7 +155,7 @@ export function fromMihomoProxy(p: AnyObj): ProxyNode | null {
     }
     case 'anytls': {
       base.password = p.password;
-      base.tls = toTls(p) ?? { enabled: true };
+      base.tls = toTls(p, true) ?? { enabled: true };
       return base;
     }
     case 'socks5':
@@ -158,6 +178,9 @@ export function fromMihomoProxy(p: AnyObj): ProxyNode | null {
     case 'wireguard': {
       base.private_key = p['private-key'];
       const rawPeers = (p.peers ?? []) as AnyObj[];
+      if (rawPeers.length === 0 && (p.server || base.server)) {
+        rawPeers.push({ server: p.server, port: p.port, 'public-key': p['public-key'] });
+      }
       base.peers = rawPeers.map((peer) => {
         const server = String(peer.server ?? p.server ?? '');
         const port = Number(peer.port ?? p.port ?? 51820);
@@ -168,7 +191,10 @@ export function fromMihomoProxy(p: AnyObj): ProxyNode | null {
         return out;
       });
       const ip = p.ip ?? p['self-ip'];
-      if (ip) base.address = Array.isArray(ip) ? ip : [String(ip)];
+      if (ip) {
+        const list = Array.isArray(ip) ? (ip as string[]) : [String(ip)];
+        base.address = list.map((x) => (x.includes('/') ? x : `${x}/32`));
+      }
       if (p.mtu) base.mtu = p.mtu;
       return base;
     }

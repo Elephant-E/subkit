@@ -39,7 +39,15 @@ export function getParser(uri: string): Parser | null {
 function isValid(node: ProxyNode): boolean {
   if (node.detour) return true;
   const port = Number(node.server_port);
-  if (node.type === 'wireguard') return Array.isArray(node.peers) && node.peers.length > 0;
+  if (node.type === 'wireguard') {
+    const peers = node.peers as { address?: string; port?: number; public_key?: string }[] | undefined;
+    if (!Array.isArray(peers) || peers.length === 0) return false;
+    if (!node.private_key) return false;
+    return peers.every((peer) => {
+      const port = Number(peer.port);
+      return !!peer.address && !!peer.public_key && Number.isInteger(port) && port > 0 && port <= 65535;
+    });
+  }
   if (node.type === 'shadowtls') return true;
   if (!node.server || String(node.server).trim() === '') return false;
   if (!Number.isInteger(port) || port < 1 || port > 65535) return false;

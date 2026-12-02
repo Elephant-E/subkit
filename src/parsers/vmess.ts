@@ -132,6 +132,13 @@ export function parse(data: string): ParseResult {
     node.transport = { type: 'quic' };
   } else if (net === 'grpc') {
     node.transport = { type: 'grpc', service_name: String(item.path ?? '') };
+  } else if (net === 'httpupgrade') {
+    const host = item.host ? String(item.host) : '';
+    node.transport = {
+      type: 'httpupgrade',
+      path: item.path ? String(item.path) : '/',
+      headers: host ? { Host: host } : {},
+    };
   }
 
   const proto = String(item.protocol ?? '');

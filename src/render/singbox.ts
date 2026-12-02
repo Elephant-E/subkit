@@ -12,7 +12,6 @@ export type Filter = {
 
 export type BuildOptions = {
   version?: SingboxVersion | string;
-  keepFilter?: boolean;
 };
 
 type AnyObj = Record<string, unknown>;
@@ -76,28 +75,92 @@ function toLegacyAddress(server: AnyObj): AnyObj | null {
   return { ...out, address: addr };
 }
 
+function toTypedServer(server: AnyObj, fakeip: AnyObj | undefined): AnyObj | null {
+  if (server.type) return server;
+  const address = String(server.address ?? '');
+  if (!address) return null;
+  const out: AnyObj = { tag: server.tag };
+  if (address === 'local') return { ...out, type: 'local' };
+  if (address === 'fakeip') {
+    const v4 = (server.inet4_range as string | undefined) ?? (fakeip?.inet4_range as string | undefined);
+    const v6 = (server.inet6_range as string | undefined) ?? (fakeip?.inet6_range as string | undefined);
+    return {
+      ...out,
+      type: 'fakeip',
+      ...(v4 ? { inet4_range: v4 } : {}),
+      ...(v6 ? { inet6_range: v6 } : {}),
+    };
+  }
+  const m = /^([a-z0-9]+):\/\/(.*)$/i.exec(address);
+  const kind = m ? m[1].toLowerCase() : 'udp';
+  const rest = m ? m[2] : address;
+  const [host, ...pathParts] = rest.split('/');
+  out.type = kind === 'tcp' || kind === 'tls' || kind === 'https' || kind === 'quic' || kind === 'h3' ? kind : 'udp';
+  out.server = host;
+  if (pathParts.length > 0 && (kind === 'https' || kind === 'h3')) out.path = '/' + pathParts.join('/');
+  if (server.detour) out.detour = server.detour;
+  return out;
+}
+
 export function adaptDns(config: AnyObj, version: SingboxVersion): void {
   const cap = capability(version);
   const dns = config.dns as AnyObj | undefined;
   if (!dns) return;
   const servers = dns.servers as AnyObj[] | undefined;
   if (!Array.isArray(servers)) return;
+
   if (cap.dnsFormat === 'legacy') {
+    const fakeip: AnyObj = {};
     const converted: AnyObj[] = [];
     const resolverTag = servers.find((s) => s.tag)?.tag;
     for (const s of servers) {
-      if (s.type === 'local' || s.type === 'fakeip') {
-        converted.push(toLegacyAddress(s) ?? s);
+      if (!s.type && s.address) {
+        if (s.address === 'fakeip') {
+          if (s.inet4_range) fakeip.inet4_range = s.inet4_range;
+          if (s.inet6_range) fakeip.inet6_range = s.inet6_range;
+          converted.push({ tag: s.tag, address: 'fakeip' });
+        } else {
+          converted.push(s);
+        }
         continue;
       }
-      let item = toLegacyAddress(s);
+      if (s.type === 'fakeip') {
+        if (s.inet4_range) fakeip.inet4_range = s.inet4_range;
+        if (s.inet6_range) fakeip.inet6_range = s.inet6_range;
+        converted.push({ tag: s.tag, address: 'fakeip' });
+        continue;
+      }
+      const item = toLegacyAddress(s);
       if (!item) continue;
-      if (resolverTag && s.tag !== resolverTag) item.address_resolver = resolverTag;
+      if (resolverTag && s.tag !== resolverTag && item.address !== 'local') item.address_resolver = resolverTag;
       converted.push(item);
     }
     dns.servers = converted;
-    delete dns.final;
+    if (Object.keys(fakeip).length > 0) dns.fakeip = { enabled: true, ...fakeip };
+    return;
   }
+
+  const rules = dns.rules as AnyObj[] | undefined;
+  if (Array.isArray(rules)) {
+    const migrated: AnyObj[] = [];
+    for (const rule of rules) {
+      const next = { ...rule };
+      delete next.outbound;
+      delete next.disable_cache;
+      if (Object.keys(next).length > 0) migrated.push(next);
+    }
+    if (migrated.length > 0) dns.rules = migrated;
+    else delete dns.rules;
+  }
+
+  const fakeipCfg = dns.fakeip as AnyObj | undefined;
+  const typed: AnyObj[] = [];
+  for (const s of servers) {
+    const item = toTypedServer(s, fakeipCfg);
+    if (item) typed.push(item);
+  }
+  dns.servers = typed;
+  if (fakeipCfg && dns.fakeip) delete dns.fakeip;
 }
 
 export function buildSingbox(template: AnyObj, groups: GroupMap, options: BuildOptions = {}): AnyObj {
@@ -110,6 +173,7 @@ export function buildSingbox(template: AnyObj, groups: GroupMap, options: BuildO
   const directItem = templateOutbounds.find((o) => o.type === 'direct');
   const reserved = new Set(templateOutbounds.map((o) => String(o.tag ?? '')));
   const resolvedGroups: GroupMap = {};
+  const dropGroups: AnyObj[] = [];
   const used = new Set(reserved);
   for (const [key, list] of Object.entries(groups)) {
     const supportable = list.filter((node) => isTypeSupported(String(node.type), version));
@@ -148,6 +212,16 @@ export function buildSingbox(template: AnyObj, groups: GroupMap, options: BuildO
     for (const entry of list) {
       if (typeof entry === 'string' && entry.startsWith('{') && entry.endsWith('}')) {
         const key = entry.slice(1, -1);
+        const known = key === 'all' || key in resolvedGroups;
+        if (!known) {
+          if (reserved.has(key)) {
+            if (!seen.has(key)) {
+              seen.add(key);
+              resolved.push(key);
+            }
+          }
+          continue;
+        }
         const bucket = key === 'all' ? Object.keys(resolvedGroups) : [key];
         for (const k of bucket) {
           const nodes = applyFilters(resolvedGroups[k] ?? [], group.filter as Filter[], k);
@@ -167,25 +241,56 @@ export function buildSingbox(template: AnyObj, groups: GroupMap, options: BuildO
     }
 
     if (resolved.length === 0) {
-      const fallback = directItem?.tag ?? templateOutbounds.find((o) => o.tag !== group.tag)?.tag;
-      group.outbounds = fallback ? [String(fallback)] : resolved;
+      const fallback = directItem?.tag ?? templateOutbounds.find((o) => o !== group && o.tag)?.tag;
+      if (fallback) {
+        group.outbounds = [String(fallback)];
+      } else {
+        dropGroups.push(group);
+        group.outbounds = [];
+      }
     } else {
       group.outbounds = resolved;
     }
-    if (!options.keepFilter) delete group.filter;
+    delete group.filter;
   }
 
-  config.outbounds = [...templateOutbounds, ...allNodes];
+  const droppedTags = new Set(dropGroups.map((g) => String(g.tag)));
+  const keptOutbounds = templateOutbounds
+    .filter((o) => !dropGroups.includes(o))
+    .map((o) => {
+      if (!Array.isArray(o.outbounds)) return o;
+      const filtered = (o.outbounds as unknown[]).filter((t) => typeof t !== 'string' || !droppedTags.has(t));
+      return filtered.length === (o.outbounds as unknown[]).length ? o : { ...o, outbounds: filtered };
+    });
+  config.outbounds = [...keptOutbounds, ...allNodes];
+
+  const route = config.route as AnyObj | undefined;
+  if (route && cap.dnsFormat === 'typed' && !route.default_domain_resolver) {
+    const first = (config.dns as AnyObj | undefined)?.servers as AnyObj[] | undefined;
+    const tag = first?.find((x) => typeof x.tag === 'string')?.tag;
+    if (tag) route.default_domain_resolver = tag;
+  }
+  if (route && typeof route.final === 'string' && droppedTags.has(route.final)) {
+    const direct = keptOutbounds.find((o) => o.type === 'direct') ?? keptOutbounds[0];
+    if (direct) route.final = String(direct.tag);
+    else delete route.final;
+  }
 
   if (cap.wireguardEndpoint) {
     const wg = (config.outbounds as AnyObj[]).filter((o) => o.type === 'wireguard');
     if (wg.length > 0) {
-      const endpoints = wg.map((item) => {
+      const endpoints: AnyObj[] = [];
+      for (const item of wg) {
         const ep = { ...item } as AnyObj;
         if ('local_address' in ep) {
           ep.address = ep.local_address;
           delete ep.local_address;
         }
+        const legacyServer = ep.server;
+        const legacyPort = ep.server_port ?? 51820;
+        delete ep.server;
+        delete ep.server_port;
+
         const peers = (ep.peers ?? []) as AnyObj[];
         ep.peers = peers.map((p) => {
           const np = { ...p };
@@ -199,8 +304,23 @@ export function buildSingbox(template: AnyObj, groups: GroupMap, options: BuildO
           }
           return np;
         });
-        return ep;
-      });
+
+        if ((ep.peers as AnyObj[]).length === 0 && legacyServer) {
+          ep.peers = [
+            {
+              address: legacyServer,
+              port: legacyPort,
+              public_key: ep.public_key ?? '',
+            },
+          ];
+        }
+        ep.peers = (ep.peers as AnyObj[]).map((peer) =>
+          peer.allowed_ips ? peer : { ...peer, allowed_ips: ['0.0.0.0/0', '::/0'] },
+        );
+        delete ep.public_key;
+        if ((ep.peers as AnyObj[]).length === 0) continue;
+        endpoints.push(ep);
+      }
       const next: AnyObj = {};
       for (const [k, v] of Object.entries(config)) {
         if (k === 'outbounds') {

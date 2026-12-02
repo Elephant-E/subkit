@@ -112,3 +112,88 @@ test('http 不强制 TLS，https 才开', async () => {
   assert.equal(parseLine(`http://${b('u:p@1.2.3.4:8080')}`)[0].tls, undefined);
   assert.equal(parseLine(`https://${b('u:p@1.2.3.4:8443')}`)[0].tls?.enabled, true);
 });
+
+test('naming：不误判小写单词、支持 CN、去重不撞名', async () => {
+  const { applyNaming } = await import('../src/render/naming.ts');
+  const out = applyNaming(
+    [{ tag: 'my node' }, { tag: 'China CH' }, { tag: 'HK-01' }, { tag: 'A' }, { tag: 'A' }, { tag: 'A' }] as never[],
+    { emoji: true },
+  ).map((n) => n.tag);
+  assert.equal(out[0], 'my node');
+  assert.ok(out[1].startsWith('🇨🇳'));
+  assert.ok(out[2].startsWith('🇭🇰'));
+  assert.equal(new Set(out.slice(3)).size, 3);
+});
+
+test('YAML：控制字符转义后可往返', async () => {
+  const { toYaml } = await import('../src/render/yaml.ts');
+  const { parse } = await import('yaml');
+  const text = toYaml({ name: 'a\u0001b', note: 'x #y' } as never);
+  const back = parse(text) as { name: string; note: string };
+  assert.equal(back.name, 'a\u0001b');
+  assert.equal(back.note, 'x #y');
+});
+
+test('sing-box：单组被过滤清空时整组移除而不是留空数组', async () => {
+  const { buildSingbox } = await import('../src/render/singbox.ts');
+  const cfg = buildSingbox(
+    { outbounds: [{ type: 'selector', tag: 'P', outbounds: ['{all}'], filter: [{ action: 'include', keywords: ['none'] }] }] } as never,
+    { main: [{ tag: 'A', type: 'shadowsocks', server: '1.1.1.1', server_port: 1 }] } as never,
+  );
+  const tags = (cfg.outbounds as { tag: string }[]).map((o) => o.tag);
+  assert.ok(!tags.includes('P'));
+});
+
+test('DNS 双向适配：旧式模板 → 1.11 与 1.15 都合法', async () => {
+  const { buildSingbox } = await import('../src/render/singbox.ts');
+  const tpl = {
+    dns: { servers: [{ tag: 'd', address: 'local' }, { tag: 'f', address: 'fakeip', inet4_range: '198.18.0.0/15' }], final: 'd' },
+    route: { final: 'P' },
+    outbounds: [
+      { type: 'selector', tag: 'P', outbounds: ['{all}', 'DIRECT'] },
+      { type: 'direct', tag: 'DIRECT' },
+    ],
+  } as never;
+  const nodes = [{ tag: 'A', type: 'shadowsocks', server: '1.2.3.4', server_port: 8388, method: 'aes-256-gcm', password: 'p' }] as never[];
+
+  const v11 = buildSingbox(tpl, { main: nodes }, { version: '1.11' });
+  const servers11 = (v11.dns as { servers: { address?: string }[] }).servers;
+  assert.ok(servers11.every((s) => typeof s.address === 'string'));
+  assert.ok((v11.dns as { fakeip?: { inet4_range?: string } }).fakeip?.inet4_range);
+
+  const v15 = buildSingbox(tpl, { main: nodes }, { version: '1.15' });
+  const servers15 = (v15.dns as { servers: { type?: string }[] }).servers;
+  assert.ok(servers15.every((s) => typeof s.type === 'string'));
+  assert.equal((v15.route as { default_domain_resolver?: string }).default_domain_resolver, 'd');
+});
+
+test('mihomo：https 映射为 http+tls，模板代理不与之重名', async () => {
+  const { buildMihomo } = await import('../src/render/mihomo.ts');
+  const out = buildMihomo(
+    { proxies: [{ name: 'HK', type: 'ss', server: '9.9.9.9', port: 8388, cipher: 'aes-256-gcm', password: 'p' }], 'proxy-groups': [{ name: 'P', type: 'select', proxies: ['{all}'] }], rules: ['MATCH,P'] } as never,
+    { main: [{ tag: 'HK', type: 'shadowsocks', server: '1.1.1.1', server_port: 8388, method: 'aes-256-gcm', password: 'p' }] } as never,
+  );
+  const names = (out.proxies as { name: string }[]).map((p) => p.name);
+  assert.equal(new Set(names).size, names.length);
+  assert.ok(names.includes('HK 2'));
+});
+
+test('YAML：布尔与特殊数值按字符串输出', async () => {
+  const { toYaml } = await import('../src/render/yaml.ts');
+  const { parse } = await import('yaml');
+  for (const v of ['yes', 'Y', '.inf', '.nan', '0b101', '1_000', '1e21']) {
+    assert.equal(parse(toYaml({ k: v } as never)).k, v);
+  }
+});
+
+test('文本客户端：重名节点自动加序号', async () => {
+  const { toSurge, toQuanX } = await import('../src/render/clients.ts');
+  const dup = [
+    { type: 'shadowsocks', tag: 'HK', server: '1.1.1.1', server_port: 8388, method: 'aes-256-gcm', password: 'p' },
+    { type: 'shadowsocks', tag: 'HK', server: '2.2.2.2', server_port: 8388, method: 'aes-256-gcm', password: 'p' },
+  ] as never[];
+  const s = toSurge(dup);
+  assert.ok(s.includes('HK 2 = ss, 2.2.2.2'));
+  assert.ok(s.includes('select, HK, HK 2'));
+  assert.ok(toQuanX(dup).includes('tag=HK 2'));
+});

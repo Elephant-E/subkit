@@ -7,6 +7,7 @@ export function parse(data: string): ParseResult {
   if (!p) return null;
 
   const q = parseQuery(p.query);
+  if (!p.netloc.includes('@') && !asString(q.auth)) return null;
   const afterAt = p.netloc.split('@').slice(-1)[0];
   const node: ProxyNode = {
     tag: unquote(p.fragment) || `${genName()}_anytls`,

@@ -48,7 +48,8 @@ export function parse(data: string): ParseResult {
     node.tls.server_name = asString(q.sni) || asString(q.peer);
     if (node.tls.server_name === 'None') node.tls.server_name = '';
     if (security === 'reality' || asString(q.pbk)) {
-      node.tls.reality = { enabled: true, public_key: asString(q.pbk) };
+      const pbk = asString(q.pbk).replace(/=+$/, '');
+      node.tls.reality = { enabled: true, public_key: pbk };
       const sid = q.sid;
       if (typeof sid === 'string' && sid.trim().toLowerCase() !== 'none') {
         node.tls.reality.short_id = sid;
@@ -90,6 +91,13 @@ export function parse(data: string): ParseResult {
       }
     } else if (type === 'grpc') {
       node.transport = { type: 'grpc', service_name: asString(q.serviceName) };
+    } else if (type === 'httpupgrade') {
+      const host = asString(q.host, asString(q.sni));
+      node.transport = {
+        type: 'httpupgrade',
+        path: asString(q.path, '/') || '/',
+        headers: host ? { Host: host } : {},
+      };
     }
   } else if (obfs === 'websocket') {
     const host = q.obfsParam === undefined && asString(q.sni) === 'None' ? '' : asString(q.peer, asString(q.obfsParam));

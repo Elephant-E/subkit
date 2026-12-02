@@ -1,12 +1,14 @@
 import type { ParseResult, ProxyNode } from './types.ts';
 import { genName, parseQuery, asString, unquote } from './util.ts';
 import { splitUri, splitList, firstInt, stripBrackets } from './uri.ts';
+import { firstPort } from './util.ts';
 
 export function parse(data: string): ParseResult {
   const p = splitUri(data);
   if (!p) return null;
 
   const q = parseQuery(p.query);
+  if (!p.netloc.includes('@') && !asString(q.auth)) return null;
   const netloc = p.path ? p.netloc + p.path : p.netloc;
   const portsMatch = netloc.match(/,(\d+-\d+)/);
 
@@ -20,7 +22,7 @@ export function parse(data: string): ParseResult {
     tag: unquote(p.fragment) || `${genName()}_hysteria2`,
     type: 'hysteria2',
     server: stripBrackets(afterAt.split(/:(?=[^:]*$)/)[0]),
-    server_port: firstInt(afterAt.split(/:(?=[^:]*$)/).slice(-1)[0].split(',')[0]),
+    server_port: firstPort(afterAt.split(/:(?=[^:]*$)/).slice(-1)[0].split(',')[0]) ?? 0,
     password: asString(q.auth) || netloc.split('@')[0].split(/:(?=[^:]*$)/).slice(-1)[0],
     up_mbps: firstInt(asString(q.upmbps, '10') || '10'),
     down_mbps: firstInt(asString(q.downmbps, '100') || '100'),

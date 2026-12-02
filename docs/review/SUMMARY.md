@@ -83,3 +83,217 @@
 - presets 死代码整块移除：`/api/presets`、`/s/:code`、`/sub/:id`、`store/presets.ts`，`newId` 迁到 `store/kv.ts`
 - ss 明文 userinfo 含 `/` 时不再整行丢弃
 - 回归用例新增 3 条（mihomo 模板代理合并、Surfboard wireguard 段、http 不强制 TLS）
+
+## 第四轮重构（本地未提交）
+
+- Surge：`tuic` → `tuic-v5, uuid=…, password=…`；VLESS 补 gRPC（`grpc=true, grpc-service-name=`）
+- mihomo：补 `quic-opts`、WS `max-early-data` / `early-data-header-name`；模板自带 proxies 合并（前一轮）
+- YAML：控制字符转义；sing-box 单组被过滤清空时整组移除
+- 命名：双字母码改为独立大写词块匹配（`my node` 不再误判），新增 CN 规则，重名去重改集合判重
+- 解析：scheme 大小写归一（`VLESS://`/`HY2://`）、tuic tag 解码与端口校验、hysteria/hysteria2 端口校验、ss 明文 userinfo 含 `/`、ss shadow-tls 参数非法时退化为普通 ss
+- 渲染：未知占位符 `{typo}` 不再静默退化成 DIRECT；移除 `keepFilter` 与 `tailcat` 死条目
+- 存储：`putSettings` 进程内串行锁；新增 store 测试
+- 测试：从 26 → 52 条；覆盖率 行 86% / 分支 66% / 函数 88%
+
+## 第五轮 review ↔ 重构（本地未提交）
+
+报告：`r5-parsers-fetch.md`（12）、`r5-render.md`（12）、`r5-server.md`（12）、`r5-store-eng.md`（12）。
+
+### 已修
+- **P0** `from-mihomo.toTls` 对隐式 TLS 协议丢参数 → trojan/hysteria/hysteria2/tuic/anytls 现在完整带上 sni/alpn/skip-cert-verify
+- **P0** `mask=proxy` 绕过（`localhost.`、`[::ffff:7f00:1]`）→ 尾点归一、IPv4 映射地址与十进制 IP 解析
+- **P1** `adaptDns` 单向 → 双向（旧模板喂 1.15 也合法）；1.11 fakeip 字段迁到 `dns.fakeip`；1.12+ 自动补 `route.default_domain_resolver`
+- **P1** 空数据源导致 `route.final` 悬空 → 丢弃分组时同步修正引用与 final
+- **P1** 订阅代理响应可被同源利用 → CSP sandbox + `no-store` + `nosniff`
+- **P1** SUBAPI 用请求 Host 拼 `/raw` 泄露主 token → 必须显式配置 `SUB_PUBLIC_URL` 才启用
+- **P1** `redirect` 允许 `javascript:` → 只允许 http(s)
+- **P1** 非 JSON body → 400；`sources` 非数组 → 400（不再静默清空）
+- **P1** mihomo `type: https` 原样输出 → 映射为 http+tls；模板自带代理参与去重
+- **P1** 文本客户端重名节点 → 自动加序号，分组引用同步
+- **P1** 双层 base64 返回 `ok` 但 0 节点 → 内层不可用则判 unknown
+- **P1** anytls/hysteria2 缺凭据时把端口当密码 → 直接丢弃
+- **P1** wireguard 出口校验（端口范围、公钥必填）
+- **P1** body 体积只信 content-length → 读后二次校验
+- **P1** FileKV 键归一化撞键 / list 返回非原键 → base64url 文件名 + tmp+rename 原子写
+- **P1** settings 坏数据被静默覆盖 → 先备份 `settings:corrupt:<ts>`；CAS 冲突改为抛错而非假成功
+- **P1** `saveConfig` 无锁、PUT 未知 id 静默新建 → 加锁 + 404/409
+- **P1** CI 门禁是假的 → 去掉 `continue-on-error`，typecheck 用 `npx -y typescript@5.6.3`
+- **P2** YAML 布尔/特殊数值（yes/Y/.inf/.nan/0b101/1_000/1e21）按字符串输出；命名去控制字符；三字母代码（USA/KOR/JPN/HKG/SGP）识别；QuanX vmess 双 `obfs` 键
+
+### 仍待处理
+- Loon/Surge 对 httpupgrade/gRPC 的传输表达（官方文档缺依据）
+- `supportedCount` 仍是"能出多少行"而非"客户端真能导入多少"
+- 覆盖率 86% 行 / 66% 分支，`CloudflareKV`、`UpstashKV` 仍无测试桩
+
+## 第六轮（端到端 + 部署）— 本地未提交
+
+报告：`r6-deploy.md`（13 条）、`r6-e2e.md`（进行中）。
+
+### 已修
+- **P0** `SUB_PUBLIC_URL` 未进 `Env` 类型、三个入口都没透传 → SUBAPI 是死代码；现已贯通（并作为启用外部转换的前提）
+- **P0** Vercel 缺 `vercel.json` → 所有路径 404；已补重写规则；`api/index.ts` 补 GET/HEAD 无 body 保护与 2MB 上限
+- **P0** Docker 以 root 跑 dev-server、无 `.dockerignore`、compose 没 `ADMIN_TOKEN`（每次重启换 token）→ 非 root 用户、`.dockerignore`、`ADMIN_TOKEN` 必填、HEALTHCHECK、`SIGTERM` 优雅退出
+- **P1** `nodejs_compat` 仅为 `process.env.SB_DET` 与 FileKV 而存在 → 拆出 `store/file-kv.ts`、`SB_DET` 改 `globalThis`，实测去掉 `compatibility_flags` 仍可打包
+- **P1** Workers CPU/subrequest 预算 → 节点数上限 500（超出截断并回 `x-subkit-truncated`）
+- **P1** `/api/health` 在鉴权门后，容器探针拿不到 → 改为免鉴权（仅返回 `{ok:true}`）
+- **P2** `concurrency.cancel-in-progress` 会杀掉正在进行的发布 → 仅 PR 取消；`tsconfig` 覆盖 `api/`、`scripts/`；`wrangler.toml` 开 `[observability]`
+
+### r6-e2e 追加修复
+- `/raw` 补 `enabled` 闸门（关闭时 403）
+- 伪装对根路径 `/` 生效（原先在 mask 逻辑之前就 404 了）
+- 畸形 cookie 不再 500（`decodeURIComponent` 容错）
+- `/api/*` 未匹配方法统一 405 JSON，不再落进伪装分支；`POST /api/build` 非 JSON → 400
+- 限流移到鉴权之后；代理透传 `Location`；配置列表不再回传模板正文（改为 `size` 摘要）
+
+## 第七轮（修复回归 + UI/UX）— 本地未提交
+
+报告：`r7-regress.md`（12 条）、`r7-ui.md`（12 条）。
+
+### 回归验证结果（r7-regress）
+11 项确认修好；4 项「修出新问题」已全部处理：
+- **P1** Clash 形态 wireguard → sing-box endpoints 残留 `server`/`server_port`、`peers: []` → 已改为先用旧字段构造 peer，再清理顶层字段，空 peer 直接丢弃；实测 1.14 `check` 通过
+- **P1** 文本客户端 wireguard 段头仍用原始 tag（`[WireGuard WG #1, 主]`）导致 `section-name` 引用断裂 → 段头改用与代理行一致的最终名
+- **P2** `x-subkit-truncated` 恰好 500 个节点时误报 → 改为 `> MAX_NODES` 才标记，并返回 `truncated` 布尔
+- **P2** `validateYamlConfig` 误杀 `mixed-port + rules` 这类合法 mihomo 模板 → 放宽为「可解析且顶层是对象」
+- **P3** `-.inf` / `+.inf` 未加引号 → 补正
+
+### UI/UX（r7-ui）
+- **P1** 全站 `fetch` 无错误处理（失败零反馈）→ 统一 `api()` 包装 + 底部 toast；开关失败自动回滚
+- **P1** 删除「使用中」的模板留下悬空绑定 → 删除前提示后果，删除后自动解绑
+- **P1** 清空主密码会静默轮换 token → 二次确认 + 保存后回填 + 明确提示旧地址失效
+- **P1** 保存反馈写进预览面板、部分源失败被吞 → 改为 toast，预览里显示「失败源 N」
+- **P2** 术语混乱（配置/模板、保存节点/订阅源）→ 导航与按钮统一
+- **P2** 失效绑定显示成「默认」→ 下拉里显示「（已失效）」
+- **P2** 危险操作确认过弱 → 删除模板/取消编辑/清空密码都有明确文案
+- **P2** 访客链接无处可取 → 订阅卡片新增「访客」一行
+- **P2** 390px 横向溢出、触控区过小 → `.bind` 单列、移动端隐藏次要列、提高 `--text-3` 对比度、加 `:focus-visible` 环
+- 复核结论：XSS 防护有效（`<img onerror>`、`"><svg onload>` 均被转义），残留风险是 CSP 的 `unsafe-inline`
+
+## 第八轮（进行中）
+
+- **安全**：CSP 脚本改用 per-request nonce（`script-src 'nonce-…'`），样式保留 `unsafe-inline`（页面大量 style 属性）
+- **限流**：`X-Forwarded-For` 不再无条件信任，只有 `TRUST_PROXY=1` 时才读 `x-real-ip`/`x-forwarded-for`；`cf-connecting-ip` 优先
+- **功能**：新增「默认版本」设置，未绑定 sing-box 模板时按它生成（实测选 1.11 → legacy DNS → 1.11 内核 check 通过）
+
+### r8-proto 修复
+- **P1** QuanX 输出不存在的 `hysteria2=` → 直接不输出（计入 skipped）；QuanX 也不输出 wireguard
+- **P1** vless REALITY 公钥带 padding 会让 sing-box 报 `illegal base64` → 解析时去 padding（与 mihomo 渲染一致），对拍加公钥归一
+- **P1** mihomo 的 `plugin-opts` 丢裸标志（`tls`/`mux`）→ 现在支持 `key` 与 `key=value` 两种写法，`tls`/`mux` 转布尔
+- **P1** 传输层不支持时静默降级（vmess+gRPC 在 Surge、vless+gRPC 在 Loon、httpupgrade 在 QuanX）→ 改为跳过节点，`supportedCount` 与输出同源
+- **P1** mihomo 重名去重错位（按 tag 做键）→ 改用节点对象做键，实测 `dup/dup 2` 组内引用正确、无孤儿
+- **P2** Loon：ss 用 `obfs-name=`、trojan 支持 ws、新增 wireguard 单行形式；Surge wireguard 段补 `dns-server` 且支持多 peer；mihomo hysteria2 补 `ports`
+
+### r8-api 修复
+- **P1** FileKV 固定 `.tmp` 名导致并发写互相覆盖（实测 20 并发 → 5 成功 95 次 500）→ 改为随机后缀；`putSources` 加锁；实测 50 并发写同一批键无异常
+- **P1** mask 反代可用 `//host` 拼接跳出目标域（SSRF）→ 拒绝 `//`、`://` 与 `..`，并按 origin 校验
+- **P1** `ADMIN_TOKEN` 可走 `?token=` 调 `/api/*`（密钥进日志）→ 该通道仅限 `/admin`，`/api/*` 必须 cookie
+- **P1** 转发头可伪造绕过限流 → 默认不信任任何转发头，`TRUST_PROXY=1` 才读 `cf-connecting-ip`/`x-real-ip`/`xff`
+- **P1** 方法矩阵混乱 → `POST /admin` 405、`/api/unknown` 404、`settings/sources` 405 带 `Allow`
+- **P2** inline mihomo 模板被当成 JSON 校验 → 按内核选 YAML 校验；`core` 非法值 400；`content` 非字符串 400
+- **P2** 登录页/nginx 伪装页缺安全头 → 统一补 `no-store`/`nosniff`/`XFO`/`no-referrer`
+- **P2** `x-subkit-truncated` 原为上限值 → 改为实际丢弃数量
+
+### r8-api 追加修复
+- **P1** `/api/configs` 列表 O(n) 逐条读（101 条配置 = 101 次 KV 读，Workers 免费层直接超 subrequest）→ 新增 `config-index` 摘要索引，增删时维护，缺失时回退全量扫描并重建；实测列表只读 ≤2 次
+- **P1** 坏数据配置 `GET /api/configs/:id` 500 → `getConfig` 解析失败返回 null → 404
+- **P2** `x-subkit-nodes/skipped` 只覆盖 5 种文本格式 → base64/sing-box/mihomo 也统一返回（sing-box/mihomo 按实际写出节点数计）
+
+### r9-data 修复
+- **P0** 配置索引并发丢条目（20 并发新建只剩 1 条）→ `writeIndex` 加锁、新建也走 `config:new` 锁；实测 20 并发后索引 20 条
+- **P1** 截断不可观测（501 与 800 输出相同、`truncated` 恒 0）→ `collectNodes` 返回 `dropped`，头里写实际丢弃数（实测 800 节点 → `x-subkit-truncated: 300`），base64 链接也按上限截断（解码后 500 行）
+- **P1** 去重键过粗会合并不同凭据/不同 ws path 的节点 → 指纹加入 uuid/password/method/transport/SNI/reality key；实测不同密码保留、完全重复才合并
+- **P1** 版本三源不一致且无版本响应头 → 新增 `x-subkit-version`
+- **P1** Upstash `KEYS` 把前缀当 glob → 改 `SCAN MATCH COUNT` 分页
+- **P2** `/api/configs/`（尾斜杠）返回全量列表 → 归一为列表端点；`getConfig` 坏数据返回 404 而非 500
+
+### r9-sec 修复（复核结论：无 P0/P1，只有 P2/P3）
+- 订阅三入口（`/sub`、`/<token>`、`/raw`）非 GET/HEAD → 405 + `Allow`
+- `/admin?token=` 登录后 **302 到干净 URL**（token 不再留在地址栏/日志）
+- 私有网段判定扩展：`198.18/15`、`192.0.2/24`、`198.51.100/24`、`203.0.113/24`、`240/4`、NAT64 `64:ff9b::/96`、6to4 `2002::/16`，并拦截 `nip.io`/`xip.io`/`sslip.io` 等通配 DNS
+- mask `redirect` 目标增加公网校验；`mask.target`/`subapi` 一律只接受公网 http(s)（`javascript:`、`file://`、`169.254.169.254` 均 400）
+- `POST /api/build` 的 `content`/`sources` 类型与 `core` 枚举校验 → 400（不再 500 或静默按 singbox）
+- 429 返回 `Retry-After`；TG 通知不再带请求路径（避免主 token 进消息）
+- UI「已失效」选项补 `esc()`
+
+
+## 交互调整：改为「首次访问设置口令」
+
+- `/admin` 首次访问 → 设置口令页（≥4 位），`POST /api/setup` 写进 KV 并下发 cookie；之后免密进入，无 cookie 才显示登录页
+- `ADMIN_TOKEN` 环境变量仍可用，且优先于 KV 口令（便于 CI/运维）
+- dev-server 不再自动生成临时口令（之前会覆盖首次设置流程）
+- 回归：69/69；实测全新数据目录：首次 200 设置页 → 设置成功 → 带 cookie 200 / 无 cookie 401
+
+## 结构重构（第 10 轮起）
+
+- `src/server/router.ts` 889 行 → 拆分：
+  - `src/server/auth.ts`：cookie 解析、管理口令（env 优先 / KV 其次）、登录页、首次设置页
+  - `src/server/subscribe.ts`：格式协商、抓取聚合、去重、命名、渲染分发、响应头、mask 页
+  - `router.ts` 只保留：路由分发、配置/设置/节点 API、限流、ui 渲染
+- 首次访问改为「设置口令」流程（不再依赖环境变量）
+- 回归：69/69、对拍 20/20、sing-box 1.14 check 通过、mihomo -t 通过、8 种格式输出正常
+
+### r10-struct 修复（拆分引入的问题）
+- **P0** 拆分后 `subscribe.ts` 引用了仍在 router 的 `WILDCARD_DNS` / `URI_RE` / `textError` → 运行时 ReferenceError：`isPrivateHost` 对任何域名抛错（subapi/mask.target 存不进去）、base64 订阅 500。已抽 `src/server/http.ts`（json/textError/methodNotAllowed），常量随函数迁移
+- **P0** 类型门禁形同虚设：`Target` 重复声明、`templateOf` 用了未 import 的 `parseYaml`（死代码）→ 已删
+- **P1** Clash 形态 wireguard 缺 `allowed_ips` 与公钥（`sing-box` 报 `missing allowed ips`）→ endpoints 补默认 `0.0.0.0/0, ::/0`，`ip` 自动补 `/32`；`fromMihomoProxy` 允许无顶层 server/port（用 peers 或顶层字段补齐）；mihomo `peers:` 形态不再被早退丢弃
+- **P1** legacy `dns.rules[].outbound` 未迁移 → 1.12+ 删除该字段（空规则整条移除），1.14 check 通过
+- **P1** 解析器丢弃 `httpupgrade` → vless `type=httpupgrade` 与 vmess `net=httpupgrade` 现产出 transport
+- **P2** base64 输出未按节点去重（头 17 / 正文 19）→ links 去重后再截断
+
+### r10 收敛轮：最后三项 P1 修复
+- **P1 全局可变状态**：`subfetch` 的模块级 `fetchProxy` 改为 `fetchSubscription(url, { proxy })` 显式参数，`collectNodes(sources, proxy)` 从 `env.FETCH_PROXY` 传入；并发请求不再互相清空前缀
+- **P1 `TRUST_PROXY` 未接线**：worker / api / dev-server 三入口透传，`wrangler.toml [vars]` 设 `TRUST_PROXY = "1"`（Workers 天然在 CF 后），限流键按真实 IP 分桶
+- **P1 默认 mihomo 模板两份且分叉**：`mihomo.ts` 不再自带模板，统一 `DEFAULT_MIHOMO`（补回 GEOIP 规则），`/sub?clash` 与 `build({core:'mihomo'})` 输出一致
+- **P1** `/api/configs/` 因 `const path` 被重新赋值导致 500 → 改 `let`，实测 200
+- **P2** 405 统一走 `http.ts::methodNotAllowed()`（带 `Allow`）、`/raw` 返回 `x-subkit-truncated`、`data-edit` 值转义
+
+### 收敛判定（第 10 轮）
+- 两份第 10 轮报告：`r10-struct.md`（2 P0 / 3 P1）、`r10-regress.md`（0 P0 / 1 P1）→ **全部修复并复核**
+- 复核基线：`node --test` 69/69、对拍 20/20、`sing-box 1.14 check` 通过、`mihomo -t` 通过、8 种订阅格式输出正常、`/api/configs/` 200、405 带 `Allow`、限流按 IP 分桶
+- 结论：**P0/P1 已清零**；剩余为 P2/P3（CSP 仍允许 inline 样式、cookie 存明文口令、token 比较非常量时间、DNS 解析型 SSRF、`/api/*` 部分方法头、覆盖率约 85%）
+
+## 收尾：P2/P3 清理（全部修复）
+
+- **CSP 去掉 inline 样式**：UI 的 9 处 `style="…"` 改为工具类（`.fill/.scroll/.sec/.bar-lg`），`style-src` 改为 per-request nonce；登录页/首次设置页同样使用 nonce
+- **管理口令不再明文**：KV 存 `adminTokenHash`（SHA-256），cookie 存哈希，token 比较改为常量时间比较（`timingSafeEqual`）
+- **SSRF 增加 DNS 解析检查**：mask/subapi 目标用 DoH 解析 A 记录并比對私有网段，结果缓存 10 分钟（首次 ~1s，命中 ~25ms）
+- **方法矩阵统一**：`/api/*`、`/sub`、`/raw`、`/admin` 的 405 全部走 `methodNotAllowed()`，带 `Allow`
+- **测试**：新增 `tests/auth.test.ts`（哈希、常量时间比较、口令优先级、响应助手、SSRF 判定），共 **73 例**；`auth.ts`/`http.ts` 覆盖 100%
+
+## 交互再次调整：默认不需要密码
+
+- `/admin` 与 `/api/*` **默认直接可访问**，不再有首次设置口令页、不再有登录页
+- 保护改为**可选开关**：只有部署时设置了 `ADMIN_TOKEN` 才启用登录（哈希存储 + 常量时间比较 + cookie），未设置时全开放
+- 删除了 `POST /api/setup`、`setupPage()`、`adminTokenHash` 字段
+- 实测：无 `ADMIN_TOKEN` → `/admin` 200、`/api/settings` 200、`/api/setup` 404；设 `ADMIN_TOKEN=secret1` → 无 cookie 401、`?token=` 302
+
+## 根路径订阅（对齐原项目）
+
+- `GET /?token=<主密钥|访客码>&clash|sb|sub|…` 现在直接返回订阅（之前根路径只会 404 或走伪装）
+- `/` 未带正确 token 时按「伪装」设置处理（默认 404，可设 nginx / 302 / 反代），与原项目一致
+- `/<token>` 保留；`/sub?token=` 别名已删除（去除兼容层）
+
+## 去兼容层（第 11 批）
+
+- 删除 `/sub?token=` 别名（订阅只保留 `/?token=` 与 `/<token>`）
+- 删除 `ACCESS_TOKEN` 环境变量（三入口 + Env 类型）
+- 删除未使用导出：`mergePathIntoNetloc`、`tryB64Decode`、`SINGBOX_VERSIONS`
+- 简化 `adminOk(request, env, url, allowQuery)`（去掉无用 settings 参数）
+- 清理 9 处未使用 import（ss/tuic/wg/router）
+- 实测：`/?token=&clash` 200 yaml、`/<token>?sb` 200 json、`/sub?token=` 404、`/admin` 200
+
+## 管理入口改为「自定义路径 + 首次访问必设口令」
+
+- 管理路径存于 `settings.adminPath`（默认 `admin`），可自定义（字母/数字/`-`/`_`，≥2 位）
+- 首次访问（未设口令）访问 `/admin` 或自定义路径 → **必须设置口令**（≥4 位，同时可指定路径），口令以 SHA-256 存 KV、cookie 存哈希
+- 设置完成后：旧 `/admin` 立即 404，只有自定义路径可用；无 cookie 401，`?token=` 登录后 302 剥离
+- `/api/*` 同样要求鉴权（cookie 或 env `ADMIN_TOKEN`）
+- 设置页新增「管理路径」字段，改完需用新地址访问
+- 实测：setup 返回 `{"ok":true,"path":"/my-panel"}` → `/admin` 404、`/my-panel` 无 cookie 401 / 带 cookie 200、`/api/configs` 无 cookie 401
+
+## 去掉外部订阅转换
+
+- 删除 `/raw` 路由与 `viaConverter()`（不再把 `url=…/raw?token=<主密钥>` 交给第三方）
+- 删除 `settings.subapi`、设置页「外部订阅转换」区块、`SUB_PUBLIC_URL`（Env + 三个入口）
+- 渲染全部走内置（sing-box / mihomo / 5 种文本客户端），不再有回退分支
+- 回归：72/72、对拍 20/20

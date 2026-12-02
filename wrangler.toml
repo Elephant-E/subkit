@@ -1,12 +1,15 @@
 name = "subkit"
 main = "src/worker.ts"
 compatibility_date = "2026-07-09"
-compatibility_flags = ["nodejs_compat"]
 
 [[kv_namespaces]]
 binding = "SUBKIT_KV"
 id = "00000000000000000000000000000000"
 
 [vars]
+TRUST_PROXY = "1"
 # 可选：拉取订阅的转发前缀，例如 "https://your-proxy.example.com/?url="
 # FETCH_PROXY = ""
+
+[observability]
+enabled = true

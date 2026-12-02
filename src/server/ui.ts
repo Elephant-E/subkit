@@ -1,15 +1,16 @@
-export function renderUi(): string {
+export function renderUi(nonce = ''): string {
+  const n = nonce ? ` nonce="${nonce}"` : '';
   return `<!doctype html>
 <html lang="zh-CN"><head><meta charset="utf-8"/>
 <meta name="viewport" content="width=device-width,initial-scale=1"/>
 <title>subkit</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='8' fill='%23161618'/><path d='M9 16h14M16 9v14' stroke='%23f2f2f4' stroke-width='2.4' stroke-linecap='round'/></svg>"/>
-<style>
+<style${n}>
 *{margin:0;padding:0;box-sizing:border-box}
 :root{
   --bg:#0c0c0e;--side:#0f0f11;--card:#151517;--card-2:#191a1d;--hover:#1f2023;
   --border:#26262a;--border-2:#33343a;
-  --text:#f0f0f2;--text-2:#a2a2ab;--text-3:#71717a;
+  --text:#f0f0f2;--text-2:#a2a2ab;--text-3:#8f8f9a;
   --accent:#7aa2ff;--accent-soft:#1b2740;--accent-border:#2f4370;
   --ok:#4ade80;--ok-soft:#122a1c;
   --code:#101012;
@@ -103,8 +104,28 @@ td.r{text-align:right;white-space:nowrap}
   background:var(--accent-soft);color:var(--accent);border:1px solid var(--accent-border)}
 .empty{padding:26px 12px;text-align:center;color:var(--text-3);font-size:12.5px}
 .hide{display:none}
+.fill{flex:1;min-height:0;overflow:auto}
+.scroll{overflow:auto}
+.sec{border-top:1px solid var(--border)}
+.bar-lg{gap:18px}
+.toast{position:fixed;left:50%;bottom:24px;transform:translate(-50%,20px);opacity:0;pointer-events:none;
+  background:#1f2024;border:1px solid #33343a;color:var(--text);padding:8px 14px;border-radius:8px;
+  font-size:12.5px;transition:.18s;z-index:50}
+.toast.show{opacity:1;transform:translate(-50%,0)}
+.toast.err{border-color:#5a2a26;color:#ff9a90}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .view{display:flex;flex-direction:column;flex:1;min-height:0;gap:14px}
 .view.hide{display:none}
+.fill{flex:1;min-height:0;overflow:auto}
+.scroll{overflow:auto}
+.sec{border-top:1px solid var(--border)}
+.bar-lg{gap:18px}
+.toast{position:fixed;left:50%;bottom:24px;transform:translate(-50%,20px);opacity:0;pointer-events:none;
+  background:#1f2024;border:1px solid #33343a;color:var(--text);padding:8px 14px;border-radius:8px;
+  font-size:12.5px;transition:.18s;z-index:50}
+.toast.show{opacity:1;transform:translate(-50%,0)}
+.toast.err{border-color:#5a2a26;color:#ff9a90}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .bind{display:grid;grid-template-columns:1fr 1fr;gap:12px;padding:12px}
 .field{display:flex;flex-direction:column;gap:5px}
 .field>span{font-size:11.5px;color:var(--text-3)}
@@ -113,6 +134,10 @@ td.r{text-align:right;white-space:nowrap}
 .grid2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
 .check{display:flex;align-items:center;gap:7px;color:var(--text-2);font-size:12.5px;cursor:pointer}
 .check input{width:14px;height:14px;accent-color:#7aa2ff}
+@media(max-width:520px){
+  th:nth-child(3),td:nth-child(3),th:nth-child(4),td:nth-child(4){display:none}
+  .card-head .meta{display:none}
+}
 @media(max-width:860px){
   .app{flex-direction:column;height:auto}
   aside{width:auto;flex-direction:row;align-items:center;gap:8px;border-right:0;border-bottom:1px solid var(--border);padding:10px 12px;overflow-x:auto}
@@ -123,7 +148,8 @@ td.r{text-align:right;white-space:nowrap}
   .panel .body{height:260px}
   .urls .row{height:auto;padding:8px 12px;flex-wrap:wrap}
   .urls .k{width:56px}
-  .grid2{grid-template-columns:1fr}
+  .grid2,.bind{grid-template-columns:1fr}
+  .urls .row{flex-wrap:wrap}
 }
 </style></head>
 <body>
@@ -151,15 +177,16 @@ td.r{text-align:right;white-space:nowrap}
       <header class="page">
         <h1>订阅</h1>
         <span class="pill" id="state"><span class="dot"></span>未开启</span>
-        <label class="switch" title="开启后外部可访问"><input type="checkbox" id="enabled"/><span class="track"></span></label>
+        <label class="switch" title="开启后外部可访问"><input type="checkbox" id="enabled" aria-label="订阅开关"/><span class="track"></span></label>
         <span class="sp"></span>
-        <button class="btn primary" id="save">保存节点</button>
+        <button class="btn primary" id="save">保存订阅源</button>
       </header>
 
       <div class="card urls" id="urls">
         <div class="row"><span class="k">Clash</span><span class="v" id="link-clash"></span><button class="btn link" data-copy="clash">复制</button></div>
         <div class="row"><span class="k">sing-box</span><span class="v" id="link-sb"></span><button class="btn link" data-copy="sb">复制</button></div>
         <div class="row"><span class="k">通用</span><span class="v" id="link-sub"></span><button class="btn link" data-copy="sub">复制</button></div>
+            <div class="row"><span class="k">访客</span><span class="v" id="link-guest"></span><button class="btn link" data-copy="guest">复制</button></div>
 
       </div>
 
@@ -187,7 +214,7 @@ td.r{text-align:right;white-space:nowrap}
 
     <section id="view-configs" class="view hide">
       <header class="page">
-        <h1>配置</h1><span class="sp"></span>
+        <h1>模板</h1><span class="sp"></span>
         <button class="btn primary" id="new-config">新建</button>
       </header>
       <div class="card">
@@ -199,7 +226,7 @@ td.r{text-align:right;white-space:nowrap}
           <label class="field"><span>mihomo</span><select id="bind-mihomo"></select></label>
         </div>
       </div>
-      <div class="card" style="flex:1;min-height:0;overflow:auto"><div id="config-list"></div></div>
+      <div class="card" class="card fill"><div id="config-list"></div></div>
     </section>
 
     <section id="view-config-edit" class="view hide">
@@ -208,7 +235,7 @@ td.r{text-align:right;white-space:nowrap}
         <button class="btn" id="edit-cancel">取消</button>
         <button class="btn primary" id="edit-save">保存</button>
       </header>
-      <div class="card" style="flex:1;min-height:0;overflow:auto">
+      <div class="card" class="card fill">
         <div class="form">
           <label class="field"><span>名称</span><input type="text" id="edit-name"/></label>
           <div class="grid2">
@@ -235,7 +262,7 @@ td.r{text-align:right;white-space:nowrap}
         <button class="btn primary" id="save-settings">保存</button>
       </header>
 
-      <div class="card" style="overflow:auto">
+      <div class="card" class="card scroll">
         <div class="card-head"><span class="card-title">访问</span></div>
         <div class="form">
           <div class="grid2">
@@ -243,18 +270,19 @@ td.r{text-align:right;white-space:nowrap}
             <label class="field"><span>访客密码（只读订阅）</span><input type="text" id="set-guest"/></label>
           </div>
           <label class="field"><span>分组名</span><input type="text" id="set-group" placeholder="PROXY"/></label>
+          <label class="field"><span>管理路径（改完需用新地址访问）</span><input type="text" id="set-admin-path" placeholder="admin"/></label>
         </div>
 
-        <div class="card-head" style="border-top:1px solid var(--border)"><span class="card-title">节点命名</span></div>
+        <div class="card-head sec"><span class="card-title">节点命名</span></div>
         <div class="form">
-          <div class="bar" style="gap:18px">
+          <div class="bar bar-lg">
             <label class="check"><input type="checkbox" id="set-emoji"/><span>国旗 emoji</span></label>
             <label class="check"><input type="checkbox" id="set-prefix"/><span>序号前缀</span></label>
             <label class="check"><input type="checkbox" id="set-sort"/><span>按名称排序</span></label>
           </div>
         </div>
 
-        <div class="card-head" style="border-top:1px solid var(--border)"><span class="card-title">流量显示</span></div>
+        <div class="card-head sec"><span class="card-title">流量显示</span></div>
         <div class="form">
           <div class="grid2">
             <label class="field"><span>总量 GB</span><input type="text" id="set-total" placeholder="0"/></label>
@@ -263,7 +291,7 @@ td.r{text-align:right;white-space:nowrap}
           </div>
         </div>
 
-        <div class="card-head" style="border-top:1px solid var(--border)"><span class="card-title">伪装</span></div>
+        <div class="card-head sec"><span class="card-title">伪装</span></div>
         <div class="form">
           <div class="grid2">
             <label class="field"><span>模式</span>
@@ -278,17 +306,51 @@ td.r{text-align:right;white-space:nowrap}
           </div>
         </div>
 
-        <div class="card-head" style="border-top:1px solid var(--border)"><span class="card-title">外部订阅转换</span></div>
+        <div class="card-head sec"><span class="card-title">默认版本</span></div>
         <div class="form">
-          <label class="field"><span>SUBAPI 地址（留空则用内置渲染）</span><input type="text" id="set-subapi" placeholder="https://sub.example.com"/></label>
+          <label class="field"><span>未绑定 sing-box 模板时使用的版本</span>
+            <select id="set-version">
+              <option value="1.15">1.15</option><option value="1.14">1.14</option>
+              <option value="1.13">1.13</option><option value="1.12">1.12</option><option value="1.11">1.11</option>
+            </select>
+          </label>
         </div>
+
       </div>
     </section>
   </main>
 </div>
-<script>
+<script${n}>
 const $ = (id) => document.getElementById(id);
 const NL = String.fromCharCode(10);
+
+function toast(msg, isErr) {
+  let el = document.getElementById('toast');
+  if (!el) {
+    el = document.createElement('div');
+    el.id = 'toast';
+    document.body.appendChild(el);
+  }
+  el.textContent = msg;
+  el.className = 'toast show' + (isErr ? ' err' : '');
+  clearTimeout(el.__t);
+  el.__t = setTimeout(() => { el.className = 'toast'; }, 2600);
+}
+
+async function api(path, init) {
+  try {
+    const res = await fetch(path, init);
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok || data.ok === false) {
+      toast(data.message || ('请求失败 ' + res.status), true);
+      return null;
+    }
+    return data;
+  } catch (err) {
+    toast('网络错误：' + (err && err.message ? err.message : '未知'), true);
+    return null;
+  }
+}
 const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 let state = { configs: [], settings: { enabled: false, token: '' }, editingId: null };
 
@@ -317,6 +379,11 @@ function renderLinks() {
   $('link-clash').textContent = base + 'clash';
   $('link-sb').textContent = base + 'sb';
   $('link-sub').textContent = base + 'sub';
+  const guestEl = $('link-guest');
+  if (guestEl) {
+    const guestBase = s.guestToken ? location.origin + '/' + encodeURIComponent(s.guestToken) + '?' : '';
+    guestEl.textContent = guestBase ? guestBase + 'clash' : '（开启后生成）';
+  }
   $('state').className = 'pill' + (s.enabled ? ' on' : '');
   $('state').innerHTML = '<span class="dot"></span>' + (s.enabled ? '已开启' : '未开启');
   $('enabled').checked = s.enabled;
@@ -333,10 +400,14 @@ document.querySelectorAll('[data-copy]').forEach((b) => b.addEventListener('clic
 function configOptions(selected, core) {
   const head = '<option value=""' + (!selected ? ' selected' : '') + '>默认</option>';
   const list = core ? state.configs.filter((c) => c.core === core) : state.configs;
-  if (!list.length) return head;
+  const missing = selected && !state.configs.some((c) => c.id === selected);
+  if (!list.length) {
+    return missing ? head + '<option value="' + esc(selected) + '" selected>（已失效）</option>' : head;
+  }
   return head + list.map((c) =>
     '<option value="' + esc(c.id) + '"' + (c.id === selected ? ' selected' : '') + '>' +
-    esc(c.name) + (c.version ? ' · ' + esc(c.version) : '') + '</option>').join('');
+    esc(c.name) + (c.version ? ' · ' + esc(c.version) : '') + '</option>').join('') +
+    (missing ? '<option value="' + esc(selected) + '" selected>（已失效）</option>' : '');
 }
 
 async function loadSubs() {
@@ -348,20 +419,22 @@ async function loadSubs() {
 
 $('save').addEventListener('click', async () => {
   const sources = $('sources').value.split(NL).map((x) => x.trim()).filter(Boolean);
-  const res = await fetch('/api/sources', {
+  const data = await api('/api/sources', {
     method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ sources }),
   });
-  const data = await res.json();
-  setOut(data.ok ? '已保存 ' + sources.length + ' 条节点' : (data.message || '失败'), !data.ok);
+  if (!data) return;
+  toast('已保存 ' + sources.length + ' 条订阅源');
 });
 
 $('enabled').addEventListener('change', async () => {
-  const res = await fetch('/api/settings', {
+  const data = await api('/api/settings', {
     method: 'PUT', headers: { 'content-type': 'application/json' },
     body: JSON.stringify({ enabled: $('enabled').checked }),
   });
-  state.settings = (await res.json()).item;
+  if (!data) { $('enabled').checked = state.settings.enabled; return; }
+  state.settings = data.item;
   renderLinks();
+  toast(state.settings.enabled ? '已开启订阅' : '已关闭订阅');
 });
 
 $('preview').addEventListener('click', async () => {
@@ -396,6 +469,7 @@ async function loadSettings() {
   $('set-token').value = s.token || '';
   $('set-guest').value = s.guestToken || '';
   $('set-group').value = s.groupName || '';
+  $('set-admin-path').value = s.adminPath || 'admin';
   $('set-emoji').checked = !!(s.naming && s.naming.emoji);
   $('set-prefix').checked = !!(s.naming && s.naming.prefix);
   $('set-sort').checked = !!(s.naming && s.naming.sort);
@@ -404,7 +478,7 @@ async function loadSettings() {
   $('set-expire').value = s.traffic && s.traffic.expire ? String(s.traffic.expire) : '';
   $('set-mask').value = (s.mask && s.mask.mode) || 'off';
   $('set-mask-target').value = (s.mask && s.mask.target) || '';
-  $('set-subapi').value = s.subapi || '';
+  $('set-version').value = s.defaultVersion || '1.15';
 }
 
 $('save-settings').addEventListener('click', async () => {
@@ -413,10 +487,11 @@ $('save-settings').addEventListener('click', async () => {
     token: $('set-token').value.trim(),
     guestToken: $('set-guest').value.trim(),
     groupName: $('set-group').value.trim(),
+    adminPath: $('set-admin-path').value.trim(),
     naming: { emoji: $('set-emoji').checked, prefix: $('set-prefix').checked, sort: $('set-sort').checked },
     traffic: { total: num($('set-total').value), used: num($('set-used').value), expire: num($('set-expire').value) },
     mask: { mode: $('set-mask').value, target: $('set-mask-target').value.trim() },
-    subapi: $('set-subapi').value.trim(),
+    defaultVersion: $('set-version').value,
   };
   const res = await fetch('/api/settings', {
     method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body),
@@ -446,21 +521,40 @@ async function loadConfigs() {
     ).join('') + '</tbody></table>';
   list.querySelectorAll('[data-edit]').forEach((b) => b.addEventListener('click', () => openEditor(b.dataset.edit)));
   list.querySelectorAll('[data-del]').forEach((b) => b.addEventListener('click', async () => {
-    if (!confirm('删除？')) return;
-    await fetch('/api/configs/' + b.dataset.del, { method: 'DELETE' });
+    const id = b.dataset.del;
+    const bound = state.settings.singboxConfigId === id || state.settings.mihomoConfigId === id;
+    const label = b.dataset.name || '该模板';
+    const ask = bound ? '「' + label + '」正在使用中，删除后订阅会失效，继续？' : '删除「' + label + '」？';
+    if (!confirm(ask)) return;
+    const ok = await api('/api/configs/' + id, { method: 'DELETE' });
+    if (!ok) return;
+    if (bound) {
+      await api('/api/settings', {
+        method: 'PUT', headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({
+          singboxConfigId: state.settings.singboxConfigId === id ? '' : state.settings.singboxConfigId,
+          mihomoConfigId: state.settings.mihomoConfigId === id ? '' : state.settings.mihomoConfigId,
+        }),
+      });
+      toast('已删除并解除绑定');
+    } else {
+      toast('已删除');
+    }
     loadConfigs();
   }));
 }
 
 $('save-bind').addEventListener('click', async () => {
-  const res = await fetch('/api/settings', {
+  const data = await api('/api/settings', {
     method: 'PUT', headers: { 'content-type': 'application/json' },
     body: JSON.stringify({
       singboxConfigId: $('bind-singbox').value || '',
       mihomoConfigId: $('bind-mihomo').value || '',
     }),
   });
-  state.settings = (await res.json()).item;
+  if (!data) return;
+  state.settings = data.item;
+  toast('已保存绑定');
   loadConfigs();
 });
 
@@ -485,7 +579,9 @@ function syncVersionField() {
 
 $('new-config').addEventListener('click', () => openEditor(null));
 $('edit-core').addEventListener('change', syncVersionField);
-$('edit-cancel').addEventListener('click', () => show('configs'));
+$('edit-cancel').addEventListener('click', () => {
+  if (confirm('放弃未保存的修改？')) show('configs');
+});
 $('edit-import').addEventListener('click', () => $('edit-file').click());
 $('edit-file').addEventListener('change', async (e) => {
   const f = e.target.files && e.target.files[0];
@@ -495,12 +591,12 @@ $('edit-save').addEventListener('click', async () => {
   const payload = { name: $('edit-name').value.trim(), core: $('edit-core').value,
     version: $('edit-version').value, content: $('edit-content').value };
   if (!payload.name) { alert('缺名称'); return; }
-  const res = await fetch(state.editingId ? '/api/configs/' + state.editingId : '/api/configs', {
+  const data = await api(state.editingId ? '/api/configs/' + state.editingId : '/api/configs', {
     method: state.editingId ? 'PUT' : 'POST',
     headers: { 'content-type': 'application/json' }, body: JSON.stringify(payload),
   });
-  const data = await res.json();
-  if (!data.ok) { alert(data.message || '保存失败'); return; }
+  if (!data) return;
+  toast('模板已保存');
   show('configs');
 });
 

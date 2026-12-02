@@ -1,6 +1,6 @@
 import type { ParseResult, ProxyNode } from './types.ts';
-import { genName, parseQuery, asString, toInt } from './util.ts';
-import { splitUri, splitList, firstInt, stripBrackets } from './uri.ts';
+import { genName, parseQuery, asString, unquote, firstPort } from './util.ts';
+import { splitUri, splitList, stripBrackets } from './uri.ts';
 
 export function parse(data: string): ParseResult {
   const p = splitUri(data);
@@ -17,11 +17,13 @@ export function parse(data: string): ParseResult {
   if (hostPort.length < 2) return null;
 
   const credParts = cred.split(':');
+  const port = firstPort(hostPort[1]);
+  if (!port) return null;
   const node: ProxyNode = {
-    tag: p.fragment || `${genName()}_tuic`,
+    tag: unquote(p.fragment) || `${genName()}_tuic`,
     type: 'tuic',
     server: stripBrackets(hostPort[0]),
-    server_port: firstInt(hostPort[1]),
+    server_port: port,
     uuid: credParts[0],
     password: credParts.length > 1 ? credParts[1] : asString(q.password),
     congestion_control: asString(q.congestion_control, 'bbr') || 'bbr',

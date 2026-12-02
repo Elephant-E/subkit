@@ -15,19 +15,31 @@ function store(): KV {
 export default async function handler(req: any, res: any): Promise<void> {
   const proto = req.headers['x-forwarded-proto'] ?? 'https';
   const url = new URL(req.url, `${proto}://${req.headers.host ?? 'localhost'}`);
+  const noBody = req.method === 'GET' || req.method === 'HEAD';
   const chunks: Buffer[] = [];
-  try {
-    for await (const chunk of req) chunks.push(chunk as Buffer);
-  } catch {
-    res.statusCode = 400;
-    res.end('bad request body');
-    return;
+  if (!noBody) {
+    try {
+      let size = 0;
+      for await (const chunk of req) {
+        size += (chunk as Buffer).length;
+        if (size > 2 * 1024 * 1024) {
+          res.statusCode = 413;
+          res.end('payload too large');
+          return;
+        }
+        chunks.push(chunk as Buffer);
+      }
+    } catch {
+      res.statusCode = 400;
+      res.end('bad request body');
+      return;
+    }
   }
 
   const request = new Request(url.toString(), {
     method: req.method,
     headers: req.headers as Record<string, string>,
-    body: chunks.length > 0 ? Buffer.concat(chunks) : undefined,
+    body: !noBody && chunks.length > 0 ? Buffer.concat(chunks) : undefined,
   });
 
   const response = await handleRequest(request, {
@@ -38,6 +50,7 @@ export default async function handler(req: any, res: any): Promise<void> {
     SUB_NAME: process.env.SUB_NAME,
     TG_TOKEN: process.env.TG_TOKEN,
     TG_ID: process.env.TG_ID,
+    TRUST_PROXY: process.env.TRUST_PROXY,
   });
   res.statusCode = response.status;
   response.headers.forEach((v, k) => res.setHeader(k, v));

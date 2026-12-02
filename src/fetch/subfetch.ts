@@ -26,17 +26,13 @@ export type FetchResult = {
 };
 
 const uaCache = new Map<string, string>();
-let fetchProxy: string | null = null;
-
-export function setFetchProxy(prefix?: string | null): void {
-  fetchProxy = prefix && prefix.trim() ? prefix.trim() : null;
-}
-
-function targetOf(url: string): string {
-  return fetchProxy ? fetchProxy + encodeURIComponent(url) : url;
+function targetOf(url: string, proxy?: string | null): string {
+  const prefix = proxy && proxy.trim() ? proxy.trim() : '';
+  return prefix ? prefix + encodeURIComponent(url) : url;
 }
 
 export type FetchOptions = {
+  proxy?: string | null;
   timeoutMs?: number;
   retries?: number;
   uaList?: string[];
@@ -76,7 +72,7 @@ export async function fetchSubscription(url: string, options: FetchOptions = {})
       let text: string | undefined;
       let userinfo: string | null = null;
       try {
-        resp = await fetch(targetOf(url), { headers: { 'User-Agent': ua }, signal: controller.signal });
+        resp = await fetch(targetOf(url, options.proxy), { headers: { 'User-Agent': ua }, signal: controller.signal });
         if (resp.status === 200) {
           const len = Number(resp.headers.get('content-length') ?? 0);
           if (len && len > MAX_BODY) {
@@ -85,6 +81,11 @@ export async function fetchSubscription(url: string, options: FetchOptions = {})
           }
           userinfo = resp.headers.get('subscription-userinfo');
           text = await resp.text();
+          if (text.length > MAX_BODY) {
+            lastError = `body too large: ${text.length}`;
+            attempts.push({ ua, status: resp.status, size: text.length, fmt: 'too-large' });
+            break;
+          }
         }
       } catch (err) {
         lastError = `${(err as Error).name}: ${(err as Error).message}`;

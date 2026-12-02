@@ -35,7 +35,16 @@ export class UpstashKV implements KV {
   }
 
   async list(prefix: string): Promise<string[]> {
-    const r = (await this.command(['KEYS', `${prefix}*`])) as string[] | null;
-    return Array.isArray(r) ? r.sort() : [];
+    const out: string[] = [];
+    let cursor = '0';
+    for (let i = 0; i < 50; i += 1) {
+      const res = (await this.command(['SCAN', cursor, 'MATCH', `${prefix}*`, 'COUNT', 200])) as [string, string[]] | null;
+      if (!Array.isArray(res)) break;
+      const [next, keys] = res;
+      for (const k of keys ?? []) out.push(k);
+      cursor = next;
+      if (!cursor || cursor === '0') break;
+    }
+    return out.sort();
   }
 }

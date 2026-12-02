@@ -29,7 +29,11 @@ type KVNamespaceLike = {
   get(key: string): Promise<string | null>;
   put(key: string, value: string): Promise<void>;
   delete(key: string): Promise<void>;
-  list(options?: { prefix?: string }): Promise<{ keys: { name: string }[] }>;
+  list(options?: { prefix?: string; cursor?: string }): Promise<{
+    keys: { name: string }[];
+    list_complete?: boolean;
+    cursor?: string;
+  }>;
 };
 
 export class CloudflareKV implements KV {
@@ -52,63 +56,16 @@ export class CloudflareKV implements KV {
   }
 
   async list(prefix: string) {
-    const res = await this.ns.list({ prefix });
-    return res.keys.map((k) => k.name).sort();
-  }
-}
-
-export class FileKV implements KV {
-  private dir: string;
-
-  constructor(dir: string) {
-    this.dir = dir;
-  }
-
-  private async fs() {
-    return import('node:fs/promises');
-  }
-
-  private path(key: string) {
-    const safe = key.replace(/[^a-zA-Z0-9._-]/g, '_');
-    return `${this.dir}/${safe}.json`;
-  }
-
-  async get(key: string): Promise<string | null> {
-    const fs = await this.fs();
-    try {
-      return await fs.readFile(this.path(key), 'utf8');
-    } catch {
-      return null;
+    const out: string[] = [];
+    let cursor: string | undefined;
+    for (let i = 0; i < 20; i += 1) {
+      const res = await this.ns.list({ prefix, cursor });
+      for (const k of res.keys) out.push(k.name);
+      if (res.list_complete !== false) break;
+      cursor = res.cursor;
+      if (!cursor) break;
     }
-  }
-
-  async put(key: string, value: string): Promise<void> {
-    const fs = await this.fs();
-    await fs.mkdir(this.dir, { recursive: true });
-    await fs.writeFile(this.path(key), value, 'utf8');
-  }
-
-  async delete(key: string): Promise<void> {
-    const fs = await this.fs();
-    try {
-      await fs.unlink(this.path(key));
-    } catch {
-      /* ignore */
-    }
-  }
-
-  async list(prefix: string): Promise<string[]> {
-    const fs = await this.fs();
-    try {
-      const files = await fs.readdir(this.dir);
-      return files
-        .filter((f) => f.endsWith('.json'))
-        .map((f) => f.slice(0, -5))
-        .filter((k) => k.startsWith(prefix.replace(/[^a-zA-Z0-9._-]/g, '_')))
-        .sort();
-    } catch {
-      return [];
-    }
+    return out.sort();
   }
 }
 
@@ -119,4 +76,16 @@ export function newId(length = 8): string {
   let out = '';
   for (const b of bytes) out += alphabet[b % alphabet.length];
   return out;
+}
+
+const locks = new Map<string, Promise<unknown>>();
+
+export async function withLock<T>(key: string, fn: () => Promise<T>): Promise<T> {
+  const prev = locks.get(key) ?? Promise.resolve();
+  const run = prev.then(fn, fn);
+  const tail = run.catch(() => undefined).then(() => {
+    if (locks.get(key) === tail) locks.delete(key);
+  });
+  locks.set(key, tail);
+  return run;
 }

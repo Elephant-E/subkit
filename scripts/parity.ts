@@ -24,6 +24,7 @@ function canon(v: unknown, key = ''): unknown {
     return out;
   }
   if (key === 'tag' && typeof v === 'string' && GEN.test(v)) return '<<gen>>';
+  if (key === 'public_key' && typeof v === 'string') return v.replace(/=+$/, '').replace(/\+/g, '-').replace(/\//g, '_');
   return v;
 }
 

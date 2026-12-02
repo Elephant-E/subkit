@@ -28,6 +28,3 @@ export function stripBrackets(s: string): string {
   return s.replace(/[[\]]/g, '');
 }
 
-export function mergePathIntoNetloc(parts: UriParts): string {
-  return parts.path ? parts.netloc + parts.path : parts.netloc;
-}

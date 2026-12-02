@@ -2,7 +2,7 @@ const ALNUM = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';
 
 let seq = 0;
 export function genName(length = 8): string {
-  if (process.env.SB_DET) {
+  if ((globalThis as { __SB_DET?: boolean }).__SB_DET) {
     seq += 1;
     return `det${String(seq).padStart(5, '0')}`.slice(0, length);
   }
@@ -19,6 +19,13 @@ export function unquote(s: string): string {
   } catch {
     return s;
   }
+}
+
+export function firstPort(v: unknown): number | null {
+  const head = String(v ?? '').split(/[,\/]/)[0].trim();
+  const m = head.match(/^(\d{1,5})/);
+  if (!m) return null;
+  return parsePort(m[1]);
 }
 
 export function parsePort(v: unknown): number | null {
@@ -39,15 +46,6 @@ export function b64Decode(input: string): string {
   const bin = atob(padded);
   const bytes = Uint8Array.from(bin, (c) => c.charCodeAt(0));
   return new TextDecoder('utf-8', { fatal: true }).decode(bytes);
-}
-
-export function tryB64Decode(input: string): string {
-  try {
-    const out = b64Decode(input);
-    return out;
-  } catch {
-    return input;
-  }
 }
 
 export function parseQuery(query: string): Record<string, string | string[]> {
@@ -81,7 +79,7 @@ const PROTOCOL_ALIAS: Record<string, string> = {
 export function getProtocol(uri: string): string | null {
   const m = uri.match(/^(.+?):\/\//);
   if (!m) return null;
-  const raw = m[1];
+  const raw = m[1].toLowerCase();
   return PROTOCOL_ALIAS[raw] ?? raw;
 }
 

@@ -1,0 +1,372 @@
+import { parse as parseYaml } from 'yaml';
+import { build, MAX_NODES } from '../pipeline.ts';
+import { textError } from './http.ts';
+import { fetchSubscription } from '../fetch/subfetch.ts';
+import { parseText } from '../parsers/index.ts';
+import type { ProxyNode } from '../parsers/types.ts';
+import { getConfig, type ConfigEntry } from '../store/configs.ts';
+import type { Settings } from '../store/settings.ts';
+import { DEFAULT_SINGBOX, DEFAULT_MIHOMO } from '../render/defaults.ts';
+import { toSurge, toQuanX, toLoon, toSurfboard, toQuantumult, supportedCount } from '../render/clients.ts';
+import { applyNaming } from '../render/naming.ts';
+import type { Env } from './router.ts';
+
+const EXT: Record<Target, string> = {
+  singbox: 'json', mihomo: 'yaml', base64: 'txt',
+  surge: 'conf', quanx: 'conf', loon: 'conf',
+  surfboard: 'conf', quantumult: 'conf',
+};
+
+const FILE_BASE: Partial<Record<Target, string>> = {
+  surge: 'surge', quanx: 'quantumult-x', loon: 'loon',
+  surfboard: 'surfboard', quantumult: 'quantumult',
+};
+
+const WILDCARD_DNS = /(nip\.io|xip\.io|sslip\.io|traefik\.me|localtest\.me)$/i;
+const URI_RE = /^[a-z][a-z0-9+.-]*:\/\//i;
+const CLASH_UA = /clash|mihomo|stash|verge|flclash|clashx|clashmi/i;
+const SINGBOX_UA = /sing-?box|sfa|sfi|sfm|karing|hiddify/i;
+
+const DNS_JSON = 'https://cloudflare-dns.com/dns-query';
+
+const dnsCache = new Map<string, { private: boolean; ts: number }>();
+const DNS_TTL = 10 * 60 * 1000;
+
+async function resolvesPrivate(hostname: string): Promise<boolean> {
+  if (/^\d{1,3}(\.\d{1,3}){3}$/.test(hostname) || hostname.includes(':')) return false;
+  const hit = dnsCache.get(hostname);
+  if (hit && Date.now() - hit.ts < DNS_TTL) return hit.private;
+  try {
+    const res = await fetch(`${DNS_JSON}?name=${encodeURIComponent(hostname)}&type=A`, {
+      headers: { accept: 'application/dns-json' },
+      signal: AbortSignal.timeout(3000),
+    });
+    if (!res.ok) return false;
+    const data = (await res.json()) as { Answer?: { data?: string }[] };
+    const answers = data.Answer ?? [];
+    const priv = answers.some((a) => typeof a.data === 'string' && isPrivateHost(a.data));
+    if (dnsCache.size > 500) dnsCache.clear();
+    dnsCache.set(hostname, { private: priv, ts: Date.now() });
+    return priv;
+  } catch {
+    return false;
+  }
+}
+
+export async function assertPublicTarget(rawUrl: string): Promise<boolean> {
+  try {
+    const u = new URL(rawUrl);
+    if (!/^https?:$/.test(u.protocol)) return false;
+    if (isPrivateHost(u.hostname)) return false;
+    if (await resolvesPrivate(u.hostname)) return false;
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export function maskPage(env: Env, url: URL): string {
+  const name = env.SUB_NAME ?? 'subkit';
+  return `<!doctype html><html><head><meta charset="utf-8"/><title>Welcome to nginx!</title>
+<style>body{width:35em;margin:0 auto;font-family:Tahoma,Verdana,Arial,sans-serif}hr{color:#fff}</style></head>
+<body><h1>Welcome to nginx!</h1>
+<p>If you see this page, the nginx web server is successfully installed and working. Further configuration is required.</p>
+<p>For online documentation and support please refer to <a href="http://nginx.org/">nginx.org</a>.</p>
+<hr/><p><em>Thank you for using ${name}.</em></p></body></html>`;
+}
+
+export type Target = 'singbox' | 'mihomo' | 'base64' | 'surge' | 'quanx' | 'loon' | 'surfboard' | 'quantumult';
+
+export function isPrivateHost(host: string): boolean {
+  let h = host.toLowerCase().replace(/^\[|\]$/g, '').replace(/\.$/, '');
+  if (h === 'localhost') return true;
+  const mapped = /^::ffff:(?:(\d{1,3}(?:\.\d{1,3}){3})|([0-9a-f]{1,4}):([0-9a-f]{1,4}))$/.exec(h);
+  if (mapped) {
+    if (mapped[1]) {
+      h = mapped[1];
+    } else {
+      const hi = parseInt(mapped[2], 16);
+      const lo = parseInt(mapped[3], 16);
+      h = `${hi >> 8}.${hi & 255}.${lo >> 8}.${lo & 255}`;
+    }
+  }
+  const dec = /^(\d{8,10})$/.exec(h);
+  if (dec) {
+    const n = Number(dec[1]);
+    if (n <= 0xffffffff) {
+      h = `${(n >>> 24) & 255}.${(n >>> 16) & 255}.${(n >>> 8) & 255}.${n & 255}`;
+    }
+  }
+  if (h === 'localhost' || h.endsWith('.local') || h.endsWith('.internal')) return true;
+  if (WILDCARD_DNS.test(h)) return true;
+  if (h.includes(':')) {
+    if (h === '::1' || h === '::') return true;
+    if (h.startsWith('64:ff9b:')) return true;
+    if (h.startsWith('2002:')) return true;
+    if (/^f[cd][0-9a-f]{2}:/.test(h)) return true;
+    if (/^fe[89ab][0-9a-f]:/.test(h)) return true;
+    return false;
+  }
+  const m = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(h);
+  if (!m) return false;
+  const [a, b] = [Number(m[1]), Number(m[2])];
+  if (a === 10 || a === 127 || a === 0) return true;
+  if (a === 169 && b === 254) return true;
+  if (a === 172 && b >= 16 && b <= 31) return true;
+  if (a === 192 && b === 168) return true;
+  if (a === 100 && b >= 64 && b <= 127) return true;
+  if (a === 198 && (b === 18 || b === 19)) return true;
+  if (a === 192 && b === 0) return true;
+  if (a === 192 && b === 0 && Number(m[3]) === 2) return true;
+  if (a === 198 && b === 51 && Number(m[3]) === 100) return true;
+  if (a === 203 && b === 0 && Number(m[3]) === 113) return true;
+  if (a >= 240) return true;
+  return false;
+}
+
+export function dedupeNodes(nodes: ProxyNode[]): ProxyNode[] {
+  const seen = new Set<string>();
+  const out: ProxyNode[] = [];
+  for (const n of nodes) {
+    const t = (n.transport as { type?: string; path?: string; service_name?: string } | undefined) ?? {};
+    const key = [
+      n.type, n.server, n.server_port,
+      (n as { uuid?: string }).uuid ?? '',
+      (n as { password?: string }).password ?? '',
+      (n as { method?: string }).method ?? '',
+      t.type ?? '', t.path ?? t.service_name ?? '',
+      n.tls?.server_name ?? '',
+      n.tls?.reality?.public_key ?? '',
+    ].join('|');
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push(n);
+  }
+  return out;
+}
+
+export async function collectNodes(
+  sources: string[],
+  proxy?: string | null,
+): Promise<{ nodes: ProxyNode[]; failed: string[]; detail: unknown[]; userinfo?: string | null; links: string[]; dropped: number }> {
+  const nodes: ProxyNode[] = [];
+  const links: string[] = [];
+  const failed: string[] = [];
+  const detail: unknown[] = [];
+  let userinfo: string | null = null;
+
+  const remote: string[] = [];
+  for (const src of sources) {
+    if (/^https?:\/\//i.test(src)) {
+      remote.push(src);
+      continue;
+    }
+    nodes.push(...parseText(src));
+    links.push(...src.split(/\r?\n/).map((x) => x.trim()).filter(Boolean));
+  }
+
+  const results = await Promise.all(
+    remote.map(async (src) => {
+      const r = await fetchSubscription(src, { verbose: false, proxy });
+      return { src, r };
+    }),
+  );
+
+  for (const { src, r } of results) {
+    if (!r.ok) {
+      failed.push(src);
+      detail.push({ url: src, attempts: r.attempts, error: r.error });
+      continue;
+    }
+    if (r.userinfo && !userinfo) userinfo = r.userinfo;
+    const parsed = r.nodes.length > 0 ? r.nodes : parseText(r.text);
+    if (parsed.length === 0) {
+      failed.push(src);
+      detail.push({ url: src, fmt: r.fmt, size: r.text.length, attempts: r.attempts });
+      continue;
+    }
+    nodes.push(...parsed);
+    if (r.fmt === 'uri-list' || r.fmt === 'base64') {
+      links.push(...r.text.split(/\r?\n/).map((x) => x.trim()).filter((x) => x && URI_RE.test(x)));
+    }
+  }
+
+  const unique = dedupeNodes(nodes);
+  const dropped = Math.max(0, unique.length - MAX_NODES);
+  return {
+    nodes: unique.slice(0, MAX_NODES),
+    failed,
+    detail,
+    userinfo,
+    links: links.slice(0, MAX_NODES),
+    dropped,
+  };
+}
+
+export function targetFromQuery(url: URL): Target | null {
+  const t = (url.searchParams.get('target') ?? '').toLowerCase();
+  const map: Record<string, Target> = {
+    clash: 'mihomo', mihomo: 'mihomo', 'clash.meta': 'mihomo',
+    singbox: 'singbox', 'sing-box': 'singbox', sb: 'singbox',
+    base64: 'base64', sub: 'base64', v2ray: 'base64',
+    surge: 'surge', quanx: 'quanx', 'quantumult x': 'quanx', loon: 'loon',
+    surfboard: 'surfboard', quantumult: 'quantumult',
+    stash: 'mihomo', hiddify: 'singbox', karing: 'singbox',
+    v2rayn: 'base64', shadowrocket: 'base64', nekobox: 'base64',
+  };
+  if (map[t]) return map[t];
+  const flags: [string, Target][] = [
+    ['clash', 'mihomo'], ['mihomo', 'mihomo'],
+    ['singbox', 'singbox'], ['sb', 'singbox'],
+    ['sub', 'base64'], ['b64', 'base64'], ['base64', 'base64'],
+    ['surge', 'surge'], ['quanx', 'quanx'], ['loon', 'loon'],
+    ['surfboard', 'surfboard'], ['surf', 'surfboard'],
+    ['quantumult', 'quantumult'],
+    ['stash', 'mihomo'], ['hiddify', 'singbox'], ['karing', 'singbox'],
+    ['v2rayn', 'base64'], ['shadowrocket', 'base64'], ['nekobox', 'base64'],
+  ];
+  for (const [key, target] of flags) if (url.searchParams.has(key)) return target;
+  return null;
+}
+
+export function targetFromUA(ua: string): Target | null {
+  if (CLASH_UA.test(ua)) return 'mihomo';
+  if (SINGBOX_UA.test(ua)) return 'singbox';
+  if (/surge/i.test(ua)) return 'surge';
+  if (/surfboard/i.test(ua)) return 'surfboard';
+  if (/quantumult\s*x|quanx/i.test(ua)) return 'quanx';
+  if (/quantumult/i.test(ua)) return 'quantumult';
+  if (/loon/i.test(ua)) return 'loon';
+  if (/stash/i.test(ua)) return 'mihomo';
+  if (/hiddify|karing/i.test(ua)) return 'singbox';
+  if (/nekobox|v2ray|shadowrocket/i.test(ua)) return 'base64';
+  return null;
+}
+
+export function b64(text: string): string {
+  const bytes = new TextEncoder().encode(text);
+  let bin = '';
+  for (const b of bytes) bin += String.fromCharCode(b);
+  return btoa(bin);
+}
+
+export function userinfoOf(settings: Settings): string | null {
+  const t = settings.traffic;
+  if (!t || (!t.total && !t.used && !t.expire)) return null;
+  const gb = 1024 * 1024 * 1024;
+  const total = Math.round((t.total ?? 0) * gb);
+  const used = Math.round((t.used ?? 0) * gb);
+  const expire = t.expire ?? 0;
+  return `upload=0; download=${used}; total=${total}; expire=${expire}`;
+}
+
+export async function notify(env: Env, text: string): Promise<void> {
+  if (!env.TG_TOKEN || !env.TG_ID) return;
+  try {
+    await fetch(`https://api.telegram.org/bot${env.TG_TOKEN}/sendMessage`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ chat_id: env.TG_ID, text, parse_mode: 'HTML', disable_web_page_preview: true }),
+    });
+  } catch {
+    /* ignore */
+  }
+}
+
+export async function pickConfigByCore(
+  env: Env,
+  bound: { singboxConfigId?: string; mihomoConfigId?: string },
+  core: 'singbox' | 'mihomo',
+): Promise<ConfigEntry | null> {
+  const id = core === 'mihomo' ? bound.mihomoConfigId : bound.singboxConfigId;
+  if (!id) return null;
+  const config = await getConfig(env.KV, id);
+  return config && config.core === core ? config : null;
+}
+
+export function buildInputFor(config: ConfigEntry | null, core: 'singbox' | 'mihomo', nodes: ProxyNode[], version?: string) {
+  const tpl = config ? config.content : null;
+  return {
+    core,
+    version: config?.version || version || '1.15',
+    nodes,
+    singboxTemplate:
+      core === 'singbox'
+        ? tpl
+          ? (JSON.parse(tpl) as Record<string, unknown>)
+          : DEFAULT_SINGBOX
+        : undefined,
+    mihomoTemplate:
+      core === 'mihomo'
+        ? tpl
+          ? (parseYaml(tpl) as never)
+          : (DEFAULT_MIHOMO as never)
+        : undefined,
+  };
+}
+
+export async function serveSubscription(
+  env: Env,
+  request: Request,
+  url: URL,
+  settings: Settings,
+  sources: string[],
+): Promise<Response> {
+  const { nodes, links, userinfo, dropped } = await collectNodes(sources, env.FETCH_PROXY);
+  if (nodes.length === 0) {
+    void notify(env, '#订阅失败\n没有解析到节点');
+    return textError(422, 'no nodes');
+  }
+
+  const ua = request.headers.get('user-agent') ?? '';
+  const target = targetFromQuery(url) ?? targetFromUA(ua) ?? 'singbox';
+  const named = applyNaming(nodes, settings.naming ?? {});
+  const group = settings.groupName || 'PROXY';
+
+  const headers: Record<string, string> = {
+    'profile-update-interval': String(env.SUB_UPDATE_INTERVAL ?? '12'),
+    'profile-web-page-url': url.origin,
+    'content-disposition': `attachment; filename*=utf-8''${encodeURIComponent(`${FILE_BASE[target] ?? env.SUB_NAME ?? 'subkit'}.${EXT[target]}`)}`,
+    'cache-control': 'no-store',
+    'x-content-type-options': 'nosniff',
+  };
+  const info = userinfoOf(settings) ?? userinfo;
+  if (info) headers['subscription-userinfo'] = info;
+  if (dropped > 0) headers['x-subkit-truncated'] = String(dropped);
+
+  headers['x-subkit-nodes'] = String(named.length);
+
+  if (target === 'base64') {
+    headers['x-subkit-skipped'] = '0';
+    void notify(env, `#获取订阅\n格式 base64 · ${named.length} 节点`);
+    return new Response(b64(links.join('\n')), { headers: { ...headers, 'content-type': 'text/plain; charset=utf-8' } });
+  }
+
+  if (target === 'surge' || target === 'quanx' || target === 'loon' || target === 'surfboard' || target === 'quantumult') {
+    const text =
+      target === 'surge' ? toSurge(named, group) :
+      target === 'quanx' ? toQuanX(named, group) :
+      target === 'loon' ? toLoon(named, group) :
+      target === 'surfboard' ? toSurfboard(named, group) : toQuantumult(named, group);
+    if (!text) return new Response('unsupported nodes for ' + target, { status: 422 });
+    const ok = supportedCount(target, named);
+    headers['x-subkit-nodes'] = String(ok);
+    headers['x-subkit-skipped'] = String(named.length - ok);
+    void notify(env, `#获取订阅\n格式 ${target} · ${ok}/${named.length} 节点`);
+    return new Response(text, { headers: { ...headers, 'content-type': 'text/plain; charset=utf-8' } });
+  }
+
+  const config = await pickConfigByCore(env, settings, target);
+  const version = config?.version || settings.defaultVersion || '1.15';
+  headers['x-subkit-version'] = version;
+  const out = await build(buildInputFor(config, target, named, version));
+  headers['x-subkit-nodes'] = String(out.nodes.length);
+  headers['x-subkit-skipped'] = String(named.length - out.nodes.length);
+  const body = target === 'mihomo' ? (out.yaml ?? '') : (out.json ?? '');
+  void notify(env, `#获取订阅\n格式 ${target} · ${named.length} 节点`);
+  return new Response(body, {
+    headers: { ...headers, 'content-type': target === 'mihomo' ? 'text/yaml; charset=utf-8' : 'application/json; charset=utf-8' },
+  });
+}
+
+
