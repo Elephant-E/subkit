@@ -751,3 +751,10 @@
 - **P1** base64 订阅在源给原始链接时绕过禁用 → 按 `disabledNodes` 逐条解析过滤链接（实测禁用后该行消失）
 - **P1** 标准 `https://user:pass@host:port#tag` 丢认证且 tag 随机 → 新走 http 解析后补 TLS，userinfo 做 percent-decode，无 tag 时用 `host:port` 兜底
 - **P2** sing-box `x-subkit-nodes` 漏算 endpoints 里的 wireguard → 按「outbounds 有 server 的条目 + endpoints 数量」统计
+
+### 第 2 轮 UI 复核修复（r18-ui，均为 P2/P3）
+
+- 模板表头 sticky 失效 → `#config-list.fill{overflow:visible}`（实测滚动 120px 表头不动）
+- Esc / 点遮罩关弹窗现在统一走「有改动先确认」，与取消按钮一致（实测 confirm 后按取消停留、确认后关闭）
+- 「更新」列固定 190px、名称列 44%，不再随长名称漂移
+- 卡片头统一 48px（节点页由 55 收敛）；分组行取消 hover 高亮

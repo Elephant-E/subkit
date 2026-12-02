@@ -544,6 +544,7 @@ async function openEditor(id) {
     fillSkeleton('singbox');
   }
   syncVersionField();
+  editDirty = false;
   editLastFocused = document.activeElement;
   const mainEl = document.querySelector('main');
   if (mainEl) mainEl.setAttribute('inert', '');
@@ -552,11 +553,16 @@ async function openEditor(id) {
   document.getElementById('edit-name').focus();
 }
 
-function closeEditModal() {
+let editDirty = false;
+
+function closeEditModal(force) {
+  if (!force && editDirty && !confirm('放弃未保存的修改？')) return false;
+  editDirty = false;
   document.getElementById('edit-modal').classList.add('hide');
   const mainEl = document.querySelector('main');
   if (mainEl) mainEl.removeAttribute('inert');
   if (editLastFocused && editLastFocused.focus) editLastFocused.focus();
+  return true;
 }
 
 const SB_VERSIONS = [['1.15', '1.15'], ['1.14', '1.14'], ['1.13', '1.13'], ['1.12', '1.12'], ['1.11', '1.11']];
@@ -620,7 +626,7 @@ $('edit-core').addEventListener('change', () => {
   if (!ta.value.trim() || ta.dataset.skeleton === '1') fillSkeleton(kind);
   syncVersionField();
 });
-$('edit-content').addEventListener('input', () => { $('edit-content').dataset.skeleton = '0'; });
+$('edit-content').addEventListener('input', () => { $('edit-content').dataset.skeleton = '0'; editDirty = true; });
 $('edit-format').addEventListener('click', async () => {
   const ta = $('edit-content');
   if (!ta.value.trim()) { toast('内容为空', true); return; }
@@ -651,9 +657,8 @@ $('edit-content').addEventListener('input', () => {
   clearTimeout(validateTimer);
   validateTimer = setTimeout(validateContent, 500);
 });
-$('edit-cancel').addEventListener('click', () => {
-  if (confirm('放弃未保存的修改？')) closeEditModal();
-});
+$('edit-name').addEventListener('input', () => { editDirty = true; });
+$('edit-cancel').addEventListener('click', () => { closeEditModal(); });
 $('edit-import').addEventListener('click', () => $('edit-file').click());
 $('edit-file').addEventListener('change', async (e) => {
   const f = e.target.files && e.target.files[0];
@@ -670,7 +675,7 @@ $('edit-save').addEventListener('click', async () => {
   });
   if (!data) return;
   toast('模板已保存');
-  closeEditModal();
+  closeEditModal(true);
   show('configs');
   loadConfigs();
   loadOverview();

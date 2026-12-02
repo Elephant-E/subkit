@@ -55,7 +55,7 @@ header.page .sp{flex:1}
 .btn svg{width:14px;height:14px}
 
 .card{background:var(--card);border:1px solid var(--border);border-radius:var(--r);display:flex;flex-direction:column;min-height:0}
-.card-head{display:flex;align-items:center;gap:10px;padding:12px 16px;border-bottom:1px solid var(--border);flex:none;min-height:48px}
+.card-head{display:flex;align-items:center;gap:10px;padding:0 16px;border-bottom:1px solid var(--border);flex:none;min-height:48px;height:48px}
 .card-title{font-size:13.5px;font-weight:600;color:var(--text);letter-spacing:.01em}
 .card-head .sp{flex:1}
 .meta{color:var(--text-3);font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -104,6 +104,7 @@ th{text-align:left;font-size:12px;font-weight:500;color:var(--text-3);padding:8p
 td{padding:8px 12px;border-bottom:1px solid var(--border);color:var(--text-2);vertical-align:middle;font-size:12.5px;max-width:280px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 tbody tr:last-child td{border-bottom:0}
 tbody tr:hover td{background:var(--hover)}
+.tpl-table tbody tr.tpl-section:hover td{background:transparent}
 td.n{color:var(--text);font-weight:500}
 td.r{text-align:left;white-space:nowrap}
 th.r{text-align:left}
@@ -114,6 +115,7 @@ th.r{text-align:left}
 .empty{padding:26px 12px;text-align:center;color:var(--text-3);font-size:12.5px}
 .hide{display:none !important}
 .fill{flex:1;min-height:0;overflow:auto}
+#config-list.fill{overflow:visible}
 .scroll{overflow:auto}
 .sec{border-top:1px solid var(--border)}
 .bar{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
@@ -140,6 +142,8 @@ th.r{text-align:left}
 .modal-form .full{grid-column:1/-1}
 .modal-form .parse-hint{margin:0}
 .tpl-table .col-version{width:96px}
+.tpl-table .col-updated{width:190px}
+.tpl-table th:first-child{width:44%}
 .tpl-table .col-use{width:84px}
 .tpl-table .col-act{width:124px}
 .tpl-table tbody tr.tpl-section td{padding:18px 16px 6px;border:0}
