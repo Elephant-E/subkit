@@ -112,7 +112,7 @@ th.r{text-align:left}
 .tag-warn{font-size:10.5px;flex:none;color:#e0a252;border:1px solid #4a3a22;border-radius:999px;padding:1px 7px;white-space:nowrap}
 .tag{display:inline-block;margin-left:6px;font-size:11px;padding:0 7px;border-radius:999px;
   background:var(--accent-soft);color:var(--accent);border:1px solid var(--accent-border)}
-.empty{padding:26px 12px;text-align:center;color:var(--text-3);font-size:12.5px}
+.empty{padding:18px 12px;text-align:center;color:var(--text-3);font-size:12.5px}
 .hide{display:none !important}
 .fill{flex:1;min-height:0;overflow:auto}
 #config-list.fill{overflow:visible}
