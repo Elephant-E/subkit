@@ -111,7 +111,8 @@ td{padding:8px 12px;border-bottom:1px solid var(--border);color:var(--text-2);ve
 tbody tr:last-child td{border-bottom:0}
 tbody tr:hover td{background:var(--hover)}
 td.n{color:var(--text);font-weight:500}
-td.r{text-align:right;white-space:nowrap}
+td.r{text-align:left;white-space:nowrap}
+th.r{text-align:left}
 .mono{font-family:ui-monospace,"SF Mono",monospace;font-size:12px}
 .tag{display:inline-block;margin-left:6px;font-size:11px;padding:0 7px;border-radius:999px;
   background:var(--accent-soft);color:var(--accent);border:1px solid var(--accent-border)}

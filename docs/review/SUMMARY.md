@@ -610,3 +610,7 @@
 - 根路径 `/` 恢复 404（不再能直接进主页）；`ADMIN_TOKEN`/登录页/cookie 哈希那套全部删除（`src/server/auth.ts` 已移除）
 - 三个入口（worker / dev-server / vercel）都透传 `ADMIN_PATH`，`wrangler.toml [vars] ADMIN_PATH = "panel"`
 - 订阅密钥改为与旧项目一致的 32 位十六进制
+
+### 表格对齐统一
+
+- `td.r` / `th.r` 由右对齐改为左对齐，三张表（源 / 节点 / 模板）的表头与内容全部左对齐；操作列与启用开关同样靠左
