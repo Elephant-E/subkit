@@ -34,3 +34,8 @@ test('弹窗必须位于 main 之外（否则 inert 会把自己锁死）', () =
     assert.ok(pos > mainEnd, `${id} 不能放在 main 内部（inert 会导致无法点击/关闭）`);
   }
 });
+
+test('.hide 必须能压过 .field 等 display 规则', () => {
+  const html = renderUi('n');
+  assert.match(html, /\.hide\{display:none\s*!important\}/, '.hide 需要 !important，否则 .field{display:flex} 会盖掉它');
+});

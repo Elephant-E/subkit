@@ -197,7 +197,7 @@ export function renderUi(nonce = ''): string {
           <div class="form modal-form">
             <label class="field"><span>名称</span><input type="text" id="edit-name"/></label>
             <label class="field"><span>类型</span>
-              <select id="edit-core"><option value="singbox">sing-box</option><option value="mihomo">mihomo</option><option value="surge">Surge</option><option value="loon">Loon</option><option value="quanx">Quantumult X</option><option value="surfboard">Surfboard</option><option value="quantumult">Quantumult</option></select>
+              <select id="edit-core">${CLIENTS.map((c) => `<option value="${c.kind}">${c.label}</option>`).join('')}</select>
             </label>
             <label class="field hide" id="version-field"><span>版本</span>
               <select id="edit-version"></select>

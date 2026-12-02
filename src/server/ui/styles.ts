@@ -112,7 +112,7 @@ th.r{text-align:left}
 .tag{display:inline-block;margin-left:6px;font-size:11px;padding:0 7px;border-radius:999px;
   background:var(--accent-soft);color:var(--accent);border:1px solid var(--accent-border)}
 .empty{padding:26px 12px;text-align:center;color:var(--text-3);font-size:12.5px}
-.hide{display:none}
+.hide{display:none !important}
 .fill{flex:1;min-height:0;overflow:auto}
 .scroll{overflow:auto}
 .sec{border-top:1px solid var(--border)}
@@ -127,10 +127,10 @@ th.r{text-align:left}
 .view{display:flex;flex-direction:column;flex:1;min-height:0;gap:16px;overflow:auto;padding-right:2px}
 .view>.card{flex:none}
 #view-subs .panels{flex:none;min-height:300px}
-.view.hide{display:none}
+.view.hide{display:none !important}
 .panel.full{grid-column:1/-1}
 .modal{position:fixed;inset:0;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;z-index:60}
-.modal.hide{display:none}
+.modal.hide{display:none !important}
 .modal-card{width:min(560px,92vw);background:var(--card,#141518);border:1px solid var(--border);border-radius:var(--r);overflow:hidden}
 .modal-head{padding:12px 16px;border-bottom:1px solid var(--border);font-size:13px;font-weight:600}
 .modal-body{padding:14px 16px}
