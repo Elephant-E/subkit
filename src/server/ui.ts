@@ -337,15 +337,6 @@ label.check{display:inline-flex;align-items:center;gap:8px;font-size:13px;color:
         <h1>模板</h1><span class="sp"></span>
         <button class="btn primary" id="new-config">新建</button>
       </header>
-      <div class="card">
-        <div class="card-head"><span class="card-title">模板绑定</span><span class="meta">未绑定时使用内置结构</span><span class="sp"></span>
-          <button class="btn" id="save-bind">保存</button>
-        </div>
-        <div class="bind">
-          <label class="field"><span>sing-box</span><select id="bind-singbox"></select></label>
-          <label class="field"><span>mihomo</span><select id="bind-mihomo"></select></label>
-        </div>
-      </div>
       <div class="card fill">
         <div class="card-head"><span class="card-title">模板列表</span><span class="meta" id="config-count"></span></div>
         <div class="fill" id="config-list"></div>
@@ -819,34 +810,53 @@ $('save-settings').addEventListener('click', async () => {
   renderLinks();
 });
 
-function configOptions(selected, core) {
-  const head = '<option value="">默认</option>';
-  const list = core ? state.configs.filter((c) => c.core === core) : state.configs;
-  const missing = selected && !state.configs.some((c) => c.id === selected);
-  const opts = list.map((c) => '<option value="' + esc(c.id) + '"' + (c.id === selected ? ' selected' : '') + '>' +
-    esc(c.name) + (c.version ? ' · ' + esc(c.version) : '') + '</option>').join('');
-  return head + opts + (missing ? '<option value="' + esc(selected) + '" selected>（已失效）</option>' : '');
+function isBound(c) {
+  return c.core === 'mihomo'
+    ? state.settings.mihomoConfigId === c.id
+    : state.settings.singboxConfigId === c.id;
+}
+
+function useCell(c) {
+  const on = isBound(c);
+  return '<td class="r"><label class="switch" aria-label="使用 ' + esc(c.name) + '">' +
+    '<input type="checkbox" data-bind="' + esc(c.id) + '" data-core="' + esc(c.core) + '"' + (on ? ' checked' : '') +
+    '/><span class="track"></span></label></td>';
+}
+
+async function bindConfig(id, core, on) {
+  const patch = core === 'mihomo'
+    ? { mihomoConfigId: on ? id : '' }
+    : { singboxConfigId: on ? id : '' };
+  const data = await api('/api/settings', { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify(patch) });
+  if (!data) return false;
+  state.settings = data.item;
+  toast(on ? '已设为' + (core === 'mihomo' ? ' mihomo ' : ' sing-box ') + '模板' : '已取消绑定');
+  return true;
 }
 
 async function loadConfigs() {
   const [cRes, sRes] = await Promise.all([fetch('/api/configs'), fetch('/api/settings')]);
   state.configs = (await cRes.json()).items || [];
   state.settings = (await sRes.json()).item;
-  $('bind-singbox').innerHTML = configOptions(state.settings.singboxConfigId || '', 'singbox');
-  $('bind-mihomo').innerHTML = configOptions(state.settings.mihomoConfigId || '', 'mihomo');
-
   const list = $('config-list');
   const countEl = document.getElementById('config-count');
   if (countEl) countEl.textContent = state.configs.length + ' 个';
   if (!state.configs.length) { list.innerHTML = '<div class="empty">还没有模板，点右上角「新建」</div>'; return; }
-  list.innerHTML = '<table><thead><tr><th>名称</th><th>内核</th><th>版本</th><th>更新</th><th class="r"></th></tr></thead><tbody>' +
+  list.innerHTML = '<table><thead><tr><th>名称</th><th>内核</th><th>版本</th><th>更新</th><th class="r">使用</th><th class="r"></th></tr></thead><tbody>' +
     state.configs.map((c) =>
       '<tr><td class="n">' + esc(c.name) +
       (c.id === state.settings.singboxConfigId || c.id === state.settings.mihomoConfigId ? '<span class="tag">使用中</span>' : '') +
       '</td><td>' + esc(c.core) + '</td><td>' + esc(c.version || '-') + '</td>' +
       '<td class="mono">' + (c.updatedAt ? new Date(c.updatedAt).toLocaleString('zh-CN', { hour12: false }) : '-') + '</td>' +
+      useCell(c) +
       '<td class="r"><button class="btn link" data-edit="' + esc(c.id) + '">编辑</button> <button class="btn link danger" data-del="' + esc(c.id) + '" data-name="' + esc(c.name) + '">删除</button></td></tr>'
     ).join('') + '</tbody></table>';
+  list.querySelectorAll('[data-bind]').forEach((el) => el.addEventListener('change', async () => {
+    const ok = await bindConfig(el.dataset.bind, el.dataset.core, el.checked);
+    if (!ok) { el.checked = !el.checked; return; }
+    loadConfigs();
+    loadOverview();
+  }));
   list.querySelectorAll('[data-edit]').forEach((b) => b.addEventListener('click', () => openEditor(b.dataset.edit)));
   list.querySelectorAll('[data-del]').forEach((b) => b.addEventListener('click', async () => {
     const id = b.dataset.del;
@@ -871,20 +881,6 @@ async function loadConfigs() {
     loadConfigs();
   }));
 }
-
-$('save-bind').addEventListener('click', async () => {
-  const data = await api('/api/settings', {
-    method: 'PUT', headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({
-      singboxConfigId: $('bind-singbox').value || '',
-      mihomoConfigId: $('bind-mihomo').value || '',
-    }),
-  });
-  if (!data) return;
-  state.settings = data.item;
-  toast('已保存绑定');
-  loadConfigs();
-});
 
 async function openEditor(id) {
   state.editingId = id || null;

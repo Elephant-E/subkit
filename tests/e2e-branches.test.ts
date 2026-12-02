@@ -221,3 +221,23 @@ test('解析预览接口：URI / base64 / Clash / 垃圾文本', async () => {
   assert.equal(junk.count, 0);
   assert.equal((await handleRequest(req('/api/parse', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({}) }), env)).status, 400);
 });
+
+test('模板绑定：按内核互斥，取消后回到内置模板', async () => {
+  const make = async (name: string, core: 'singbox' | 'mihomo') => {
+    const content = core === 'mihomo' ? 'mixed-port: 7890\nproxy-groups:\n  - name: P\n    type: select\n    proxies: ["{all}"]\n' : '{"outbounds":[]}';
+    const res = await handleRequest(req('/api/configs', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name, core, content }) }), env);
+    return (await res.json()).item.id as string;
+  };
+  const a = await make('a', 'singbox');
+  const b = await make('b', 'singbox');
+
+  const bind = (id: string) => handleRequest(req('/api/settings', { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ singboxConfigId: id }) }), env);
+  await bind(a);
+  assert.equal((await (await handleRequest(req('/api/settings'), env)).json()).item.singboxConfigId, a);
+
+  await bind(b);
+  assert.equal((await (await handleRequest(req('/api/settings'), env)).json()).item.singboxConfigId, b);
+
+  await bind('');
+  assert.equal((await (await handleRequest(req('/api/settings'), env)).json()).item.singboxConfigId, '');
+});
