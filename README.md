@@ -46,7 +46,8 @@
 | `SUB_UPDATE_INTERVAL` | 可选，覆盖 `profile-update-interval`（小时） |
 | `FETCH_PROXY` | 可选，抓取订阅源的转发前缀 |
 | `TRUST_PROXY` | 可选，设为 `1` 才信任 `X-Real-IP` / `X-Forwarded-For` |
-| `ALLOW_PRIVATE_SOURCES` | 仅本地开发：设为 `1` 允许内网订阅源 |
+| `ALLOW_PRIVATE_SOURCES` | 仅本地开发：设为 `1` 允许内网订阅源（默认关闭） |
+| `SSRF_DNS_CHECK` | 默认 `1`，对目标做 DNS 解析校验；仅测试环境可设 `0` |
 | `RATE_LIMIT_SUB` / `RATE_LIMIT_ADMIN` / `RATE_LIMIT_WINDOW` | 可选，限流配置（默认 60/10 次每分钟，三个入口都已透传） |
 | `TG_TOKEN` / `TG_ID` | 可选，订阅被拉取时发 Telegram 通知 |
 

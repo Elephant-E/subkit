@@ -7,7 +7,7 @@ import { TEMPLATE_SKELETONS } from '../src/render/defaults.ts';
 
 const ADMIN = 'admin-pass';
 let kv = new MemoryKV();
-const env = { get KV() { return kv; }, ADMIN_PATH: 'panel', ALLOW_PRIVATE_SOURCES: '1' } as {
+const env = { get KV() { return kv; }, ADMIN_PATH: 'panel', ALLOW_PRIVATE_SOURCES: '1', SSRF_DNS_CHECK: '0' } as {
   KV: MemoryKV; ADMIN_PATH: string; TRUST_PROXY?: string; SUB_NAME?: string; FETCH_PROXY?: string;
 };
 

@@ -5,6 +5,7 @@ import type { Env } from './env.ts';
 import { handleConfigs } from './routes/configs.ts';
 import { getSettings, publicSettings, putSettings, getSources, putSources } from '../store/settings.ts';
 import { assertPublicTarget, collectNodes, maskPage, serveSubscription, setAllowPrivateSources } from './subscribe.ts';
+import { setDnsCheckEnabled } from './ssrf.ts';
 import { detect } from '../fetch/detect.ts';
 import { parseText } from '../parsers/index.ts';
 import { formatConfigText, validateConfigText } from '../store/config-validate.ts';
@@ -79,6 +80,7 @@ function clientKey(request: Request, family: string): string {
 async function route(request: Request, env: Env): Promise<Response> {
   trustProxy = String(env.TRUST_PROXY ?? '') === '1';
   setAllowPrivateSources(String(env.ALLOW_PRIVATE_SOURCES ?? '') === '1');
+  setDnsCheckEnabled(String(env.SSRF_DNS_CHECK ?? '1') !== '0');
   applyLimits(env);
   const url = new URL(request.url);
   let path = url.pathname;

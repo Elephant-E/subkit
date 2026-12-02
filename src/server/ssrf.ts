@@ -73,7 +73,12 @@ export function isPrivateHost(host: string): boolean {
   return false;
 }
 
+const dnsCache = new Map<string, { private: boolean; ts: number }>();
+const DNS_TTL_MS = 5 * 60_000;
+
 async function resolvesPrivate(host: string): Promise<boolean> {
+  const hit = dnsCache.get(host);
+  if (hit && Date.now() - hit.ts < DNS_TTL_MS) return hit.private;
   try {
     const res = await fetch(`https://cloudflare-dns.com/dns-query?name=${encodeURIComponent(host)}&type=A`, {
       headers: { accept: 'application/dns-json' },
@@ -82,14 +87,25 @@ async function resolvesPrivate(host: string): Promise<boolean> {
     if (!res.ok) return true;
     const data = (await res.json()) as { Answer?: Array<{ type: number; data: string }> };
     const answers = (data.Answer ?? []).filter((a) => a.type === 1 || a.type === 28);
-    if (answers.length === 0) return true;
-    return answers.some((a) => isPrivateHost(a.data));
+    const verdict = answers.length === 0 ? true : answers.some((a) => isPrivateHost(a.data));
+    if (dnsCache.size > 500) {
+      const oldest = [...dnsCache.entries()].sort((a, b) => a[1].ts - b[1].ts).slice(0, 200);
+      for (const [k] of oldest) dnsCache.delete(k);
+    }
+    dnsCache.set(host, { private: verdict, ts: Date.now() });
+    return verdict;
   } catch {
     return true;
   }
 }
 
 export type SsrfOptions = { allowPrivate?: boolean };
+
+/** 关闭 DNS 解析校验（仅本地/测试环境；字面量私网地址仍会被拦）。 */
+let dnsCheckEnabled = true;
+export function setDnsCheckEnabled(v: boolean): void {
+  dnsCheckEnabled = v;
+}
 
 /** 只允许公网 http(s)；allowPrivate 仅用于本地开发/测试。 */
 export async function assertPublicTarget(rawUrl: string, options: SsrfOptions = {}): Promise<boolean> {
@@ -102,5 +118,6 @@ export async function assertPublicTarget(rawUrl: string, options: SsrfOptions = 
   if (!/^https?:$/.test(u.protocol)) return false;
   if (options.allowPrivate) return true;
   if (!u.hostname || isPrivateHost(u.hostname)) return false;
+  if (!dnsCheckEnabled) return true;
   return !(await resolvesPrivate(u.hostname));
 }

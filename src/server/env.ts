@@ -12,6 +12,7 @@ export type Env = {
   ADMIN_PATH?: string;
   PANEL_SALT?: string;
   ALLOW_PRIVATE_SOURCES?: string;
+  SSRF_DNS_CHECK?: string;
   RATE_LIMIT_SUB?: string;
   RATE_LIMIT_ADMIN?: string;
   RATE_LIMIT_WINDOW?: string;

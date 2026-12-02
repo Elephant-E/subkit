@@ -270,6 +270,8 @@ export function buildMihomo(template: MihomoTemplate, groups: Record<string, Pro
   const nodes = foldShadowTls(Object.values(groups).flat());
   const proxies: AnyObj[] = [];
   const finalName = new Map<ProxyNode, string>();
+  // foldShadowTls 会产生新对象，identity 查不到时按 tag 兜底
+  const nameByTag = new Map<string, string>();
   const templateProxies = (config.proxies ?? []) as AnyObj[];
   const seen = new Set<string>([
     'DIRECT', 'REJECT', 'PASS', 'GLOBAL', 'REJECT-DROP', 'COMPATIBLE',
@@ -288,8 +290,9 @@ export function buildMihomo(template: MihomoTemplate, groups: Record<string, Pro
     seen.add(name);
     proxy.name = name;
     finalName.set(node, name);
+    if (!nameByTag.has(String(node.tag))) nameByTag.set(String(node.tag), name);
     if (typeof proxy.dialer === 'string') {
-      const mapped = [...finalName.entries()].find(([n]) => String(n.tag) === proxy.dialer)?.[1];
+      const mapped = finalName.get(node) && nameByTag.get(String(proxy.dialer));
       if (mapped) proxy.dialer = mapped;
     }
     proxies.push(proxy);
@@ -312,7 +315,7 @@ export function buildMihomo(template: MihomoTemplate, groups: Record<string, Pro
         for (const k of bucketKeys) {
           const filtered = applyFilters(groups[k] ?? [], group.filter as Filter[], k);
           for (const node of filtered) {
-            const final = finalName.get(node);
+            const final = finalName.get(node) ?? nameByTag.get(String(node.tag));
             if (final) resolved.push(final);
           }
         }

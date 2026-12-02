@@ -41,7 +41,7 @@ test('坏 settings 会备份并回落到默认值', async () => {
 
 test('KV 写失败时 API 返回 500 且不吞错', async () => {
   const inner = new MemoryKV();
-  const env = { KV: flakyKV(inner, (op) => op === 'put') as never, ADMIN_PATH: 'panel', ALLOW_PRIVATE_SOURCES: '1' };
+  const env = { KV: flakyKV(inner, (op) => op === 'put') as never, ADMIN_PATH: 'panel', ALLOW_PRIVATE_SOURCES: '1', SSRF_DNS_CHECK: '0' };
   const res = await handleRequest(
     await req('/api/settings', { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ enabled: true }) }),
     env as never,
@@ -52,7 +52,7 @@ test('KV 写失败时 API 返回 500 且不吞错', async () => {
 
 test('KV 读失败时列表接口 500', async () => {
   const inner = new MemoryKV();
-  const env = { KV: flakyKV(inner, (op) => op === 'list') as never, ADMIN_PATH: 'panel', ALLOW_PRIVATE_SOURCES: '1' };
+  const env = { KV: flakyKV(inner, (op) => op === 'list') as never, ADMIN_PATH: 'panel', ALLOW_PRIVATE_SOURCES: '1', SSRF_DNS_CHECK: '0' };
   const res = await handleRequest(await req('/api/configs'), env as never);
   assert.equal(res.status, 500);
 });
@@ -68,7 +68,7 @@ test('配置列表在 meta 损坏时降级', async () => {
 test('限流阈值可配置', async () => {
   resetRateLimit();
   const kv = new MemoryKV();
-  const env = { KV: kv, ADMIN_PATH: 'panel', ALLOW_PRIVATE_SOURCES: '1', RATE_LIMIT_SUB: '2' };
+  const env = { KV: kv, ADMIN_PATH: 'panel', ALLOW_PRIVATE_SOURCES: '1', SSRF_DNS_CHECK: '0', RATE_LIMIT_SUB: '2' };
   await handleRequest(await req('/api/settings', { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ enabled: true }) }), env as never);
   await handleRequest(await req('/api/settings', { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ manualNodes: ['ss://YWVzLTI1Ni1nY206cGFzczE@1.2.3.4:8388#A'] }) }), env as never);
   const item = (await (await handleRequest(await req('/api/settings'), env as never)).json()).item;

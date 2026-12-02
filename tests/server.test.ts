@@ -8,7 +8,7 @@ import { TEMPLATE_SKELETONS } from '../src/render/defaults.ts';
 
 let kv = new MemoryKV();
 const ADMIN = 'test-admin';
-const env = { get KV() { return kv; }, ADMIN_PATH: 'panel', ALLOW_PRIVATE_SOURCES: '1' };
+const env = { get KV() { return kv; }, ADMIN_PATH: 'panel', ALLOW_PRIVATE_SOURCES: '1', SSRF_DNS_CHECK: '0' };
 const corpus = readFileSync(new URL('./corpus.txt', import.meta.url), 'utf8');
 
 const SB_TEMPLATE = JSON.stringify({
@@ -123,7 +123,7 @@ test('API 必须带面板 cookie', async () => {
 
 test('默认没有任何配置', async () => {
   const freshKV = new MemoryKV();
-  const freshEnv = { KV: freshKV, ADMIN_PATH: 'panel', ALLOW_PRIVATE_SOURCES: '1' };
+  const freshEnv = { KV: freshKV, ADMIN_PATH: 'panel', ALLOW_PRIVATE_SOURCES: '1', SSRF_DNS_CHECK: '0' };
   const res = await handleRequest(new Request('http://localhost/api/configs', { headers: { cookie: `subkit_panel=${await panelCookieValue('panel')}` } }), freshEnv);
   const data = await res.json();
   assert.deepEqual(data.items, []);
