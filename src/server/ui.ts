@@ -361,6 +361,18 @@ label.check{display:inline-flex;align-items:center;gap:8px;font-size:13px;color:
         <h1>模板</h1><span class="sp"></span>
         <button class="btn primary" id="new-config">新建</button>
       </header>
+      <div class="card">
+        <div class="card-head"><span class="card-title">内置模板</span><span class="meta">没有绑定模板时使用，按此版本生成 sing-box 配置</span></div>
+        <div class="form">
+          <label class="field"><span>sing-box 版本</span>
+            <select id="set-version">
+              <option value="1.15">1.15</option><option value="1.14">1.14</option>
+              <option value="1.13">1.13</option><option value="1.12">1.12</option><option value="1.11">1.11</option>
+            </select>
+          </label>
+        </div>
+      </div>
+
       <div class="card fill">
         <div class="card-head"><span class="card-title">模板列表</span><span class="meta" id="config-count"></span></div>
         <div class="fill" id="config-list"></div>
@@ -379,20 +391,14 @@ label.check{display:inline-flex;align-items:center;gap:8px;font-size:13px;color:
           <label class="field"><span>订阅密钥</span>
             <div class="bar"><input type="text" id="set-token"/><button class="btn" data-rotate="main">轮换</button></div>
           </label>
-          <label class="field"><span>默认版本（未绑定 sing-box 模板时使用）</span>
-            <select id="set-version">
-              <option value="1.15">1.15</option><option value="1.14">1.14</option>
-              <option value="1.13">1.13</option><option value="1.12">1.12</option><option value="1.11">1.11</option>
-            </select>
-          </label>
-          <label class="field"><span>客户端更新间隔（小时）</span><input type="number" id="set-update-interval" min="1" max="168" placeholder="6"/></label>
+          <label class="field"><span>订阅更新间隔（小时）· 写入 profile-update-interval，客户端按此周期自动拉取</span><input type="number" id="set-update-interval" min="1" max="168" placeholder="6"/></label>
         </div>
       </div>
 
       <div class="card">
         <div class="card-head"><span class="card-title">节点输出</span><span class="meta">影响节点名称与文本客户端的分组名</span></div>
         <div class="form">
-          <label class="field full"><span>策略组名（仅 Surge / Loon / QuanX / Surfboard / Quantumult）</span><input type="text" id="set-group" placeholder="PROXY"/></label>
+          <label class="field full"><span>策略组名 · 文本客户端的策略组标签，如 <code>PROXY = select, 节点…</code>；sing-box / mihomo 用模板里的组名</span><input type="text" id="set-group" placeholder="PROXY"/></label>
           <div class="bar bar-lg full">
             <label class="check"><input type="checkbox" id="set-emoji"/><span>国旗 emoji</span></label>
             <label class="check"><input type="checkbox" id="set-prefix"/><span>序号前缀</span></label>
@@ -938,6 +944,8 @@ async function loadConfigs() {
   const [cRes, sRes] = await Promise.all([fetch('/api/configs'), fetch('/api/settings')]);
   state.configs = (await cRes.json()).items || [];
   state.settings = (await sRes.json()).item;
+  const verSel = document.getElementById('set-version');
+  if (verSel) verSel.value = state.settings.defaultVersion || '1.15';
   const list = $('config-list');
   const countEl = document.getElementById('config-count');
   if (countEl) countEl.textContent = state.configs.length + ' 个';
@@ -1012,6 +1020,14 @@ function closeEditModal() {
 function syncVersionField() {
   $('version-field').classList.toggle('hide', $('edit-core').value === 'mihomo');
 }
+
+$('set-version').addEventListener('change', async () => {
+  const data = await api('/api/settings', {
+    method: 'PUT', headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ defaultVersion: $('set-version').value }),
+  });
+  if (data) { state.settings = data.item; toast('内置模板版本：' + $('set-version').value); }
+});
 
 $('new-config').addEventListener('click', () => openEditor(null));
 $('edit-core').addEventListener('change', syncVersionField);
