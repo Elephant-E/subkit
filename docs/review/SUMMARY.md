@@ -322,3 +322,11 @@
   - 因此只知道 `/api/settings` 打不到，必须先访问管理页
 - 实测：`/admin` 404、`/panel` 200、`/api/settings` 无 cookie 401 / 带 cookie 200、`/` 404
 - 测试 70/70、对拍 20/20
+
+### 最终对齐原项目：根路径登录管理，路径 token 拉订阅
+
+- 管理页回到根路径：`/?token=<ADMIN_TOKEN>` 登录（302 到 `/`，写 HttpOnly cookie），`/` 带 cookie 才渲染 UI
+- 订阅只保留路径形式：`/<订阅密钥>?clash|sb|sub|surge|loon|quanx|surfboard|quantumult`
+- `ADMIN_TOKEN` 只来自环境变量/secret，网页无初始化入口；未设置时 `/` 404、`/api/*` 401
+- 移除 `ADMIN_PATH`（不再需要单独路径）
+- 实测：`/?token=secret9` 302 → `/` 200 → `/api/settings` 200；`/189hay8ivhj8?clash` 200 yaml、`?sb` 200 json，mihomo/sing-box 校验通过

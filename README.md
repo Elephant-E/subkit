@@ -2,7 +2,17 @@
 
 多协议、多内核的订阅与配置管理台。
 
-管理页**只由环境变量 `ADMIN_PATH` 决定路径，不再需要口令**：
+管理页在**根路径**，用 `?token=` 登录；订阅用**路径里的 token**（与原项目一致）：
+
+```
+管理页   /?token=<ADMIN_TOKEN>     → 登录一次写 cookie，之后直接访问 /
+订阅     /<订阅密钥>?clash          → Clash YAML
+订阅     /<订阅密钥>?sb             → sing-box JSON
+订阅     /<订阅密钥>?surge|loon|quanx|surfboard|quantumult
+订阅     /<订阅密钥>                → 按 UA 自动选格式
+```
+
+`ADMIN_TOKEN` 只能由部署方在后台设置（Cloudflare secret），网页上没有任何初始化入口；没设置时管理页 404、`/api/*` 401。
 
 ```
 ADMIN_PATH = panel     # 入口 [域名]/panel
@@ -83,7 +93,7 @@ ADMIN_TOKEN=你的密码 docker compose up -d --build   # http://127.0.0.1:8787�
 | POST | `/api/build` | `{configId, sources}` → 配置文本 |
 | GET/PUT | `/api/settings` | 开关、访问密码、绑定模板 |
 | GET/PUT | `/api/sources` | 节点 / 订阅源列表 |
-| GET | `/?token=…&clash\|sb\|sub` 或 `/<token>?clash` | 订阅地址（60 次/分限流） |
+| GET | `/<token>?clash\|sb\|sub` | 订阅地址（60 次/分限流） |
 | GET | `/sub/:id` | 按预设生成订阅 |
 | GET | `/s/:code` | 短链订阅（按 UA 自动选 sing-box / mihomo / base64，可用 `?clash` `?sb` `?sub` 强制） |
 
@@ -91,7 +101,7 @@ ADMIN_TOKEN=你的密码 docker compose up -d --build   # http://127.0.0.1:8787�
 
 | 变量 | 作用 |
 |---|---|
-| `ADMIN_PATH` | 管理页路径（等同于密码），未设则管理页 404 |
+| `ADMIN_TOKEN` | 管理页口令（secret，只能后台设置） |
 | `SUB_NAME` / `SUB_UPDATE_INTERVAL` | 订阅文件名与更新间隔 |
 | `FETCH_PROXY` | 拉取订阅的转发前缀 |
 | `TG_TOKEN` / `TG_ID` | Telegram 通知 |

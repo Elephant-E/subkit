@@ -8,7 +8,6 @@ id = "00000000000000000000000000000000"
 
 [vars]
 TRUST_PROXY = "1"
-ADMIN_PATH = "panel"
 # 可选：拉取订阅的转发前缀，例如 "https://your-proxy.example.com/?url="
 # FETCH_PROXY = ""
 

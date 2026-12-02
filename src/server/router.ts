@@ -14,8 +14,10 @@ import { getSettings, putSettings, getSources, putSources } from '../store/setti
 import { assertPublicTarget, b64, buildInputFor, collectNodes, maskPage, serveSubscription } from './subscribe.ts';
 import { build } from '../pipeline.ts';
 import { json, methodNotAllowed, textError } from './http.ts';
+import { timingSafeEqual } from './auth.ts';
+import { ADMIN_COOKIE, adminCookie, adminHash, adminOk, sha256Hex } from './auth.ts';
 
-export type Env = { KV: KV; ASSETS?: unknown; FETCH_PROXY?: string; SUB_UPDATE_INTERVAL?: string; SUB_NAME?: string; TG_TOKEN?: string; TG_ID?: string; TRUST_PROXY?: string; ADMIN_PATH?: string };
+export type Env = { KV: KV; ASSETS?: unknown; FETCH_PROXY?: string; SUB_UPDATE_INTERVAL?: string; SUB_NAME?: string; TG_TOKEN?: string; TG_ID?: string; TRUST_PROXY?: string; }
 
 function splitSources(raw: string): string[] {
   return raw.split(/[\n\r]+/).map((s) => s.trim()).filter(Boolean);
@@ -191,41 +193,45 @@ async function route(request: Request, env: Env): Promise<Response> {
   const url = new URL(request.url);
   let path = url.pathname;
 
-  const adminSeg = String(env.ADMIN_PATH ?? '').trim().replace(/[^A-Za-z0-9_-]/g, '');
+  const adminHashValue = await adminHash(env);
+  const isRoot = path === '/' || path === '';
 
-  if (adminSeg && (path === `/${adminSeg}` || path === `/${adminSeg}/`)) {
-    if (request.method !== 'GET' && request.method !== 'HEAD') {
-      return methodNotAllowed('GET, HEAD');
+  if (isRoot && adminHashValue) {
+    if (request.method !== 'GET' && request.method !== 'HEAD') return methodNotAllowed('GET, HEAD');
+    const input = url.searchParams.get('token') ?? '';
+    if (input) {
+      if (!timingSafeEqual(await sha256Hex(input), adminHashValue)) return textError(404, 'not found');
+      const clean = new URL(url.toString());
+      clean.searchParams.delete('token');
+      return new Response(null, {
+        status: 302,
+        headers: {
+          location: clean.pathname + (clean.search || ''),
+          'set-cookie': adminCookie(adminHashValue, url),
+          'cache-control': 'no-store',
+        },
+      });
     }
-    const headers: Record<string, string> = {
-      'content-type': 'text/html; charset=utf-8',
-      'cache-control': 'no-store',
-      'x-frame-options': 'DENY',
-      'x-content-type-options': 'nosniff',
-      'referrer-policy': 'no-referrer',
-    };
-    const nonce = crypto.randomUUID().replace(/-/g, '').slice(0, 16);
-    headers['content-security-policy'] =
-      `default-src 'none'; script-src 'nonce-${nonce}'; style-src 'nonce-${nonce}'; ` +
-      "connect-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'self'; frame-ancestors 'none'";
-    headers['set-cookie'] = `subkit_panel=${encodeURIComponent(adminSeg)}; Path=/; HttpOnly; SameSite=Lax; Max-Age=604800${url.protocol === 'https:' ? '; Secure' : ''}`;
-    return new Response(renderUi(nonce), { headers });
+    if (await adminOk(request, env)) {
+      const headers: Record<string, string> = {
+        'content-type': 'text/html; charset=utf-8',
+        'cache-control': 'no-store',
+        'x-frame-options': 'DENY',
+        'x-content-type-options': 'nosniff',
+        'referrer-policy': 'no-referrer',
+      };
+      const nonce = crypto.randomUUID().replace(/-/g, '').slice(0, 16);
+      headers['content-security-policy'] =
+        `default-src 'none'; script-src 'nonce-${nonce}'; style-src 'nonce-${nonce}'; ` +
+        "connect-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'self'; frame-ancestors 'none'";
+      return new Response(renderUi(nonce), { headers });
+    }
   }
 
-  if (path === '/api/health') return json({ ok: true });
+  if (path === '/api/health') return json({ ok: true });  if (path === '/api/health') return json({ ok: true });
 
-  if (path.startsWith('/api/') && adminSeg) {
-    const cookie = request.headers.get('cookie') ?? '';
-    const ok = cookie.split(';').some((part) => {
-      const [k, ...rest] = part.trim().split('=');
-      if (k !== 'subkit_panel') return false;
-      try {
-        return decodeURIComponent(rest.join('=')) === adminSeg;
-      } catch {
-        return false;
-      }
-    });
-    if (!ok) return json({ ok: false, message: 'unauthorized' }, 401);
+  if (path.startsWith('/api/') && !(await adminOk(request, env))) {
+    return json({ ok: false, message: 'unauthorized' }, 401);
   }
 
   if (path === '/api/configs' || path.startsWith('/api/configs/')) {
@@ -276,26 +282,6 @@ async function route(request: Request, env: Env): Promise<Response> {
   const settings = await getSettings(env.KV);
   const seg = path.replace(/^\/+|\/+$/g, '');
   const pathToken = seg && !seg.includes('/') && (seg === settings.token || (!!settings.guestToken && seg === settings.guestToken));
-  const rootWithToken =
-    (path === '/' || path === '') &&
-    (() => {
-      const t = url.searchParams.get('token') ?? '';
-      if (!settings.token) return settings.enabled;
-      return t === settings.token || (!!settings.guestToken && t === settings.guestToken);
-    })();
-
-  if (rootWithToken) {
-    if (request.method !== 'GET' && request.method !== 'HEAD') return methodNotAllowed('GET, HEAD');
-    if (!settings.enabled) return textError(403, 'subscription disabled');
-    if (rateLimited(clientKey(request, 'sub'), 60)) {
-      return new Response('too many requests', {
-        status: 429,
-        headers: { 'retry-after': '60', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' },
-      });
-    }
-    return serveSubscription(env, request, url, settings, await getSources(env.KV));
-  }
-
   if (pathToken) {
     if (request.method !== 'GET' && request.method !== 'HEAD') {
       return methodNotAllowed('GET, HEAD');

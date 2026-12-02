@@ -4,7 +4,7 @@ import { FileKV } from './store/file-kv.ts';
 
 const port = Number(process.env.PORT ?? 8787);
 const kv = new FileKV(process.env.DATA_DIR ?? './.data');
-console.log(`管理页: http://127.0.0.1:${port}/${process.env.ADMIN_PATH ?? 'admin'}`);
+console.log(`管理页: http://127.0.0.1:${port}/?token=${process.env.ADMIN_TOKEN ?? '(未设置，需先配置 ADMIN_TOKEN)'}`);
 
 const server = createServer(async (req, res) => {
   const url = new URL(req.url ?? '/', `http://${req.headers.host ?? 'localhost'}`);
@@ -41,8 +41,8 @@ const server = createServer(async (req, res) => {
       SUB_UPDATE_INTERVAL: process.env.SUB_UPDATE_INTERVAL,
       SUB_NAME: process.env.SUB_NAME,
       TRUST_PROXY: process.env.TRUST_PROXY,
-    ADMIN_PATH: process.env.ADMIN_PATH,
-      ADMIN_PATH: process.env.ADMIN_PATH,
+    ADMIN_TOKEN: process.env.ADMIN_TOKEN,
+      ADMIN_TOKEN: process.env.ADMIN_TOKEN,
     });
     res.writeHead(response.status, Object.fromEntries(response.headers.entries()));
     const buf = Buffer.from(await response.arrayBuffer());
