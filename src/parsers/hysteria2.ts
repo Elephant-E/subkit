@@ -30,6 +30,7 @@ export function parse(data: string): ParseResult {
   };
 
   if (portsMatch) node.server_ports = [portsMatch[1].replace('-', ':')];
+  if (!node.server_port) node.server_port = firstPort(portsMatch ? portsMatch[1] : '') ?? 0;
   if (['1', 'true'].includes(asString(q.insecure)) || asString(q.allowInsecure) === '1') tls!.insecure = true;
   if (!tls!.server_name) {
     delete tls!.server_name;

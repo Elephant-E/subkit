@@ -12,9 +12,12 @@ export const FMT_UNKNOWN = 'unknown';
 export const USABLE = [FMT_URI, FMT_BASE64, FMT_CLASH, FMT_SINGBOX];
 
 const SCHEMES = [
+  'http://',
+  'https://',
   'vmess://', 'vless://', 'ss://', 'ssr://', 'trojan://', 'tuic://',
   'hysteria://', 'hysteria2://', 'hy2://', 'anytls://', 'snell://',
   'wg://', 'wireguard://', 'http2://', 'socks://', 'socks5://',
+  'http://', 'https://',
 ];
 
 export type Detected = {

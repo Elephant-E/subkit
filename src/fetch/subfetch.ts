@@ -34,6 +34,7 @@ function targetOf(url: string, proxy?: string | null): string {
 export type FetchOptions = {
   proxy?: string | null;
   timeoutMs?: number;
+  totalTimeoutMs?: number;
   retries?: number;
   uaList?: string[];
   verbose?: boolean;
@@ -61,13 +62,19 @@ export async function fetchSubscription(url: string, options: FetchOptions = {})
 
   const attempts: Attempt[] = [];
   let lastError: string | undefined;
+  const deadline = Date.now() + (options.totalTimeoutMs ?? Math.max(timeoutMs, 20000));
 
   const MAX_BODY = 8 * 1024 * 1024;
 
   for (const ua of sequence) {
     for (let i = 0; i < retries; i += 1) {
+      if (Date.now() >= deadline) {
+        lastError = lastError ?? 'total timeout';
+        break;
+      }
+      const budget = Math.min(timeoutMs, Math.max(1, deadline - Date.now()));
       const controller = new AbortController();
-      const timer = setTimeout(() => controller.abort(), timeoutMs);
+      const timer = setTimeout(() => controller.abort(), budget);
       let resp: Response | undefined;
       let text: string | undefined;
       let userinfo: string | null = null;

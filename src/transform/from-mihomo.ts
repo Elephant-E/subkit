@@ -129,8 +129,8 @@ export function fromMihomoProxy(p: AnyObj): ProxyNode | null {
       base.password = p['auth-str'] ?? p['auth_str'] ?? p.password;
       const obfsH = String(p.obfs ?? '');
       if (obfsH) base.obfs = obfsH === 'xplus' ? { type: 'xplus' } : { type: obfsH };
-      if (p.up) base.up_mbps = Number(p.up);
-      if (p.down) base.down_mbps = Number(p.down);
+      if (p.up) base.up_mbps = Number(String(p.up).replace(/[^\d.]/g, '')) || undefined;
+      if (p.down) base.down_mbps = Number(String(p.down).replace(/[^\d.]/g, '')) || undefined;
       const tls = toTls(p, true);
       if (tls) base.tls = tls;
       return base;
@@ -140,8 +140,8 @@ export function fromMihomoProxy(p: AnyObj): ProxyNode | null {
       const tls = toTls(p, true) ?? { enabled: true };
       base.tls = tls;
       if (p.obfs) base.obfs = { type: p.obfs, password: p['obfs-password'] };
-      if (p.up) base.up_mbps = Number(p.up);
-      if (p.down) base.down_mbps = Number(p.down);
+      if (p.up) base.up_mbps = Number(String(p.up).replace(/[^\d.]/g, '')) || undefined;
+      if (p.down) base.down_mbps = Number(String(p.down).replace(/[^\d.]/g, '')) || undefined;
       return base;
     }
     case 'tuic': {

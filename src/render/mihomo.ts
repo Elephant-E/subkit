@@ -117,6 +117,14 @@ export function toMihomoProxy(node: ProxyNode): AnyObj | null {
           ...(raw.obfs ? { mode: raw.obfs } : {}),
           ...(raw['obfs-host'] ? { host: raw['obfs-host'] } : {}),
         };
+      } else if (node.plugin === 'shadow-tls') {
+        const raw = ssPluginOpts(String(node.plugin_opts ?? ''));
+        const opts: AnyObj = {};
+        if (raw.host) opts.host = raw.host;
+        if (raw.password) opts.password = raw.password;
+        if (raw.version) opts.version = Number(raw.version) || 3;
+        base.plugin = 'shadow-tls';
+        base['plugin-opts'] = opts;
       } else if (node.plugin === 'v2ray-plugin') {
         base.plugin = 'v2ray-plugin';
         const raw = ssPluginOpts(String(node.plugin_opts ?? ''));
@@ -223,11 +231,43 @@ export type MihomoTemplate = {
 
 export const DEFAULT_MIHOMO_TEMPLATE: MihomoTemplate = DEFAULT_MIHOMO as MihomoTemplate;
 
+function foldShadowTls(nodes: ProxyNode[]): ProxyNode[] {
+  const byTag = new Map<string, ProxyNode>();
+  for (const n of nodes) byTag.set(String(n.tag), n);
+  const out: ProxyNode[] = [];
+  for (const node of nodes) {
+    if (node.type === 'shadowtls') continue;
+    const detour = typeof node.detour === 'string' ? node.detour : '';
+    const st = detour ? byTag.get(detour) : undefined;
+    if (st && st.type === 'shadowtls') {
+      const opts: AnyObj = {
+        host: st.tls?.server_name ?? '',
+        password: st.password ?? '',
+        version: Number(st.version ?? 1),
+      };
+      out.push({
+        ...node,
+        server: st.server,
+        server_port: st.server_port,
+        plugin: 'shadow-tls',
+        plugin_opts: Object.entries(opts)
+          .filter(([, v]) => v !== '' && v !== 0)
+          .map(([k, v]) => `${k}=${v}`)
+          .join(';'),
+        detour: undefined,
+      } as ProxyNode);
+      continue;
+    }
+    out.push(node);
+  }
+  return out;
+}
+
 export function buildMihomo(template: MihomoTemplate, groups: Record<string, ProxyNode[]>, version?: string): MihomoTemplate {
   void version;
   const config = structuredClone(template) as MihomoTemplate;
   const groupTpl0 = (config['proxy-groups'] ?? []) as AnyObj[];
-  const nodes = Object.values(groups).flat();
+  const nodes = foldShadowTls(Object.values(groups).flat());
   const proxies: AnyObj[] = [];
   const finalName = new Map<ProxyNode, string>();
   const templateProxies = (config.proxies ?? []) as AnyObj[];

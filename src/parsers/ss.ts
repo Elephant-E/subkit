@@ -183,10 +183,10 @@ export function parse(data: string): ParseResult | [ProxyNode, ProxyNode] {
   if (dataTail.includes('shadow-tls')) {
     const start = dataTail.indexOf('shadow-tls');
     const amp = dataTail.indexOf('&', start);
-    const seg = amp > -1 ? dataTail.slice(start + 11, amp) : dataTail.slice(start + 11);
+    const seg = amp > -1 ? dataTail.slice(start + 10, amp) : dataTail.slice(start + 10);
     let pd: Record<string, string> = {};
     try {
-      pd = parseShadowTls(b64Decode(seg.split('#')[0]));
+      pd = parseShadowTls(b64Decode(seg.split('#')[0].replace(/^[;:]+/, '')));
     } catch {
       return node;
     }

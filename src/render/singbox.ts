@@ -170,6 +170,16 @@ export function buildSingbox(template: AnyObj, groups: GroupMap, options: BuildO
   adaptDns(config, version);
 
   const templateOutbounds = (config.outbounds ?? []) as AnyObj[];
+
+  // detour 必须指向真实存在的节点，否则整份配置会被内核拒绝
+  const groupTags = new Set<string>();
+  for (const list of Object.values(groups)) for (const n of list) groupTags.add(String(n.tag));
+  for (const list of Object.values(groups)) {
+    for (const node of list) {
+      if (!node.detour) continue;
+      if (!groupTags.has(String(node.detour))) delete node.detour;
+    }
+  }
   const directItem = templateOutbounds.find((o) => o.type === 'direct');
   const reserved = new Set(templateOutbounds.map((o) => String(o.tag ?? '')));
   const resolvedGroups: GroupMap = {};
