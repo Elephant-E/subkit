@@ -63,7 +63,7 @@ function plain(v: unknown, max = 60): string | undefined {
 
 function num(v: unknown): number | undefined {
   const n = Number(v);
-  return Number.isFinite(n) && n >= 0 ? Math.min(n, 1e9) : undefined;
+  return Number.isFinite(n) && n >= 0 ? Math.min(n, 1e10) : undefined;
 }
 
 export async function putSettings(kv: KV, input: Partial<Settings>): Promise<Settings> {

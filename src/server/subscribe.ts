@@ -13,6 +13,7 @@ import { applyNaming } from '../render/naming.ts';
 import { toUris } from '../render/to-uri.ts';
 import type { Env } from './env.ts';
 import type { KV } from '../store/kv.ts';
+import { recordRequest, saveUserinfo } from './status.ts';
 
 const EXT: Record<Target, string> = {
   singbox: 'json', mihomo: 'yaml', base64: 'txt',
@@ -414,9 +415,18 @@ export async function serveSubscription(
   };
   const info = userinfoOf(settings) ?? userinfo;
   if (info) headers['subscription-userinfo'] = info;
+  if (info) await saveUserinfo(env.KV, info);
   if (dropped > 0) headers['x-subkit-truncated'] = String(dropped);
 
   headers['x-subkit-nodes'] = String(named.length);
+
+  const started = Date.now();
+  const logBase = {
+    format: String(target),
+    token: url.searchParams.get('token') ? 'query' : 'path',
+    ip: '',
+    ua: (request.headers.get('user-agent') ?? '').slice(0, 60),
+  };
 
   if (target === 'base64') {
     headers['x-subkit-skipped'] = '0';
@@ -425,6 +435,7 @@ export async function serveSubscription(
     headers['x-subkit-nodes'] = String(list.length);
     headers['x-subkit-skipped'] = String(Math.max(0, named.length - list.length));
     void notify(env, `#获取订阅\n格式 base64 · ${list.length} 节点`);
+    recordRequest({ ...logBase, at: new Date().toISOString(), nodes: list.length, skipped: Math.max(0, named.length - list.length), ms: Date.now() - started });
     return new Response(b64(list.join('\n')), { headers: { ...headers, 'content-type': 'text/plain; charset=utf-8' } });
   }
 
@@ -438,6 +449,7 @@ export async function serveSubscription(
     const ok = supportedCount(target, named);
     headers['x-subkit-nodes'] = String(ok);
     headers['x-subkit-skipped'] = String(named.length - ok);
+    recordRequest({ ...logBase, at: new Date().toISOString(), nodes: ok, skipped: named.length - ok, ms: Date.now() - started });
     void notify(env, `#获取订阅\n格式 ${target} · ${ok}/${named.length} 节点`);
     return new Response(text, { headers: { ...headers, 'content-type': 'text/plain; charset=utf-8' } });
   }
@@ -446,6 +458,7 @@ export async function serveSubscription(
   const version = config?.version || settings.defaultVersion || '1.15';
   headers['x-subkit-version'] = version;
   const out = await build(buildInputFor(config, target, named, version));
+  recordRequest({ ...logBase, at: new Date().toISOString(), nodes: out.written, skipped: Math.max(0, named.length - out.written), ms: Date.now() - started });
   headers['x-subkit-nodes'] = String(out.written);
   headers['x-subkit-skipped'] = String(Math.max(0, named.length - out.written));
   const body = target === 'mihomo' ? (out.yaml ?? '') : (out.json ?? '');

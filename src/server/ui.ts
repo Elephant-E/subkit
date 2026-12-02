@@ -117,6 +117,7 @@ td.r{text-align:right;white-space:nowrap}
 :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .view{display:flex;flex-direction:column;flex:1;min-height:0;gap:14px}
 .view.hide{display:none}
+.panel.full{grid-column:1/-1}
 .bind{display:grid;grid-template-columns:1fr 1fr;gap:12px;padding:12px}
 .field{display:flex;flex-direction:column;gap:5px}
 .field>span{font-size:11.5px;color:var(--text-3)}
@@ -178,7 +179,11 @@ td.r{text-align:right;white-space:nowrap}
         <div class="row"><span class="k">sing-box</span><span class="v" id="link-sb"></span><button class="btn link" data-copy="sb">复制</button></div>
         <div class="row"><span class="k">通用</span><span class="v" id="link-sub"></span><button class="btn link" data-copy="sub">复制</button></div>
             <div class="row"><span class="k">访客</span><span class="v" id="link-guest"></span><button class="btn link" data-copy="guest">复制</button></div>
+      </div>
 
+      <div class="card urls hide" id="status-card">
+        <div class="row"><span class="k">流量</span><span class="v" id="st-traffic">—</span></div>
+        <div class="row"><span class="k">到期</span><span class="v" id="st-expire">—</span></div>
       </div>
 
       <div class="panels">
@@ -199,6 +204,10 @@ td.r{text-align:right;white-space:nowrap}
             <button class="btn link" id="preview">生成</button>
           </div>
           <div class="body"><pre id="output" class="empty">—</pre></div>
+        </section>
+        <section class="card panel full">
+          <div class="card-head"><span class="card-title">最近请求</span></div>
+          <div class="body"><pre id="log-body" class="empty">—</pre></div>
         </section>
       </div>
     </section>
@@ -363,6 +372,7 @@ function show(view) {
   });
   if (view === 'configs') loadConfigs();
   if (view === 'subs') loadSubs();
+loadStatus();
   if (view === 'settings') loadSettings();
 }
 document.querySelectorAll('aside nav button').forEach((b) => b.addEventListener('click', () => show(b.dataset.view)));
@@ -410,6 +420,34 @@ function configOptions(selected, core) {
     '<option value="' + esc(c.id) + '"' + (c.id === selected ? ' selected' : '') + '>' +
     esc(c.name) + (c.version ? ' · ' + esc(c.version) : '') + '</option>').join('') +
     (missing ? '<option value="' + esc(selected) + '" selected>（已失效）</option>' : '');
+}
+
+function fmtBytes(n) {
+  if (!n) return '0';
+  const units = ['B', 'KB', 'MB', 'GB', 'TB'];
+  let i = 0;
+  let v = n;
+  while (v >= 1024 && i < units.length - 1) { v /= 1024; i += 1; }
+  return v.toFixed(v >= 100 ? 0 : 1) + ' ' + units[i];
+}
+
+async function loadStatus() {
+  const data = await api('/api/status');
+  if (!data) return;
+  const card = document.getElementById('status-card');
+  const info = data.userinfo || {};
+  const used = (info.upload || 0) + (info.download || 0);
+  if (info.total || used) {
+    card.classList.remove('hide');
+    document.getElementById('st-traffic').textContent = fmtBytes(used) + ' / ' + (info.total ? fmtBytes(info.total) : '不限');
+    document.getElementById('st-expire').textContent = info.expire ? new Date(info.expire * 1000).toLocaleDateString() : '—';
+  } else {
+    card.classList.add('hide');
+  }
+  const body = document.getElementById('log-body');
+  const rows = (data.logs || []).map((l) =>
+    new Date(l.at).toLocaleTimeString() + '  ' + l.format + '  ' + l.nodes + '/' + l.skipped + '  ' + l.ms + 'ms  ' + String(l.ua || '-').slice(0, 20));
+  body.textContent = rows.length ? rows.join(NL) : '暂无请求';
 }
 
 async function loadSubs() {
@@ -629,6 +667,7 @@ $('edit-save').addEventListener('click', async () => {
 });
 
 loadSubs();
+loadStatus();
 </script>
 </body></html>`;
 }

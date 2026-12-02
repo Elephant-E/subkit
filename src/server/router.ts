@@ -1,4 +1,5 @@
 import { newId, type KV } from '../store/kv.ts';
+import { readUserinfo, recentRequests } from './status.ts';
 import { renderUi } from './ui.ts';
 import type { Env } from './env.ts';
 import { handleBuild } from './routes/build.ts';
@@ -132,7 +133,35 @@ async function route(request: Request, env: Env): Promise<Response> {
     }
   }
 
-  if (path === '/api/health') return json({ ok: true });  if (path === '/api/health') return json({ ok: true });
+  if (path === '/api/health') return json({ ok: true });
+
+  if (path === '/api/status') {
+    if (request.method !== 'GET') return methodNotAllowed('GET');
+    const [userinfo, sources] = await Promise.all([readUserinfo(env.KV), getSources(env.KV)]);
+    const settingsNow = await getSettings(env.KV);
+    return json({
+      ok: true,
+      userinfo,
+      logs: recentRequests(40),
+      sources: sources.length,
+      enabled: settingsNow.enabled,
+      updateInterval: settingsNow.updateInterval ?? 6,
+    });
+  }  if (path === '/api/health') return json({ ok: true });
+
+  if (path === '/api/status') {
+    if (request.method !== 'GET') return methodNotAllowed('GET');
+    const [userinfo, sources] = await Promise.all([readUserinfo(env.KV), getSources(env.KV)]);
+    const settingsNow = await getSettings(env.KV);
+    return json({
+      ok: true,
+      userinfo,
+      logs: recentRequests(40),
+      sources: sources.length,
+      enabled: settingsNow.enabled,
+      updateInterval: settingsNow.updateInterval ?? 6,
+    });
+  }
 
   if (path.startsWith('/api/') && !(await adminOk(request, env))) {
     return json({ ok: false, message: 'unauthorized' }, 401);
