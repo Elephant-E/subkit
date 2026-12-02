@@ -299,6 +299,7 @@ td.r{text-align:right;white-space:nowrap}
         <div class="card-head sec"><span class="card-title">抓取代理</span></div>
         <div class="form">
           <label class="field"><span>订阅抓取代理（可选，形如 https://proxy/?url=）</span><input type="text" id="set-fetch-proxy" placeholder="留空则直连"/></label>
+          <label class="field"><span>客户端更新间隔（小时）</span><input type="number" id="set-update-interval" min="1" max="168" placeholder="6"/></label>
         </div>
 
         <div class="card-head sec"><span class="card-title">默认版本</span></div>
@@ -477,6 +478,7 @@ async function loadSettings() {
   $('set-mask-target').value = (s.mask && s.mask.target) || '';
   $('set-version').value = s.defaultVersion || '1.15';
   $('set-fetch-proxy').value = s.fetchProxy || '';
+  $('set-update-interval').value = s.updateInterval || 6;
 }
 
 $('save-settings').addEventListener('click', async () => {
@@ -490,6 +492,7 @@ $('save-settings').addEventListener('click', async () => {
     mask: { mode: $('set-mask').value, target: $('set-mask-target').value.trim() },
     defaultVersion: $('set-version').value,
     fetchProxy: $('set-fetch-proxy').value.trim(),
+    updateInterval: Number($('set-update-interval').value) || 6,
   };
   const before = state.settings || {};
   const tokenChanged = body.token !== (before.token || '');

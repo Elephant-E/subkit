@@ -406,7 +406,7 @@ export async function serveSubscription(
   const group = settings.groupName || 'PROXY';
 
   const headers: Record<string, string> = {
-    'profile-update-interval': String(env.SUB_UPDATE_INTERVAL ?? '12'),
+    'profile-update-interval': String(env.SUB_UPDATE_INTERVAL ?? settings.updateInterval ?? 6),
     'profile-web-page-url': url.origin,
     'content-disposition': `attachment; filename*=utf-8''${encodeURIComponent(`${FILE_BASE[target] ?? env.SUB_NAME ?? 'subkit'}.${EXT[target]}`)}`,
     'cache-control': 'no-store',

@@ -14,6 +14,7 @@ export type Settings = {
   traffic?: { total?: number; used?: number; expire?: number };
   defaultVersion?: string;
   fetchProxy?: string;
+  updateInterval?: number;
 };
 
 const SETTINGS_KEY = 'settings';
@@ -110,6 +111,11 @@ async function mergeWrite(kv: KV, input: Partial<Settings>): Promise<Settings | 
     defaultVersion: ['1.11', '1.12', '1.13', '1.14', '1.15'].includes(String(input.defaultVersion))
       ? String(input.defaultVersion)
       : cur.defaultVersion ?? '1.15',
+    updateInterval: (() => {
+      const n = Number(input.updateInterval);
+      if (!Number.isFinite(n) || n <= 0) return cur.updateInterval ?? 6;
+      return Math.min(168, Math.max(1, Math.floor(n)));
+    })(),
     fetchProxy: (() => {
       const raw = str(input.fetchProxy, 300);
       if (raw === undefined) return cur.fetchProxy ?? '';

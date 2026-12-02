@@ -453,3 +453,8 @@
 - 远程源抓取结果写入 KV（`subcache:<hash>`），TTL 120s；TTL 内直接命中，不再回源
 - 回源失败或内容为空时，若存在 30 分钟内的旧缓存则降级使用
 - 实测：连续请求从「第二个就可能 422」变为稳定 200；新增单测验证「第二次不回源」
+
+### 更新间隔可配置
+
+- 新增 `settings.updateInterval`（小时，1–168，默认 6），写入 `profile-update-interval` 响应头；`SUB_UPDATE_INTERVAL` 环境变量仍优先
+- 设置页新增「客户端更新间隔（小时）」输入框；实测设为 3 → 响应头 `profile-update-interval: 3`
