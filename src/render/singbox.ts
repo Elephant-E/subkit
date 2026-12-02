@@ -94,9 +94,11 @@ function toTypedServer(server: AnyObj, fakeip: AnyObj | undefined): AnyObj | nul
   const m = /^([a-z0-9]+):\/\/(.*)$/i.exec(address);
   const kind = m ? m[1].toLowerCase() : 'udp';
   const rest = m ? m[2] : address;
-  const [host, ...pathParts] = rest.split('/');
+  const [rawHost, ...pathParts] = rest.split('/');
   out.type = kind === 'tcp' || kind === 'tls' || kind === 'https' || kind === 'quic' || kind === 'h3' ? kind : 'udp';
-  out.server = host;
+  const portMatch = /^(.*):(\d+)$/.exec(rawHost);
+  out.server = portMatch ? portMatch[1] : rawHost;
+  if (portMatch) out.server_port = Number(portMatch[2]);
   if (pathParts.length > 0 && (kind === 'https' || kind === 'h3')) out.path = '/' + pathParts.join('/');
   if (server.detour) out.detour = server.detour;
   return out;
@@ -130,12 +132,24 @@ export function adaptDns(config: AnyObj, version: SingboxVersion): void {
         converted.push({ tag: s.tag, address: 'fakeip' });
         continue;
       }
+      if (s.type === 'dhcp') {
+        converted.push({ tag: s.tag, address: 'local' });
+        continue;
+      }
       const item = toLegacyAddress(s);
       if (!item) continue;
       if (resolverTag && s.tag !== resolverTag && item.address !== 'local') item.address_resolver = resolverTag;
       converted.push(item);
     }
-    dns.servers = converted;
+    // typed dhcp 在 1.11 不存在：降级为 local，避免 dns.final 悬空
+    const kept = converted.filter((x) => x && x.tag);
+    const has = (tag: unknown) => kept.some((x) => x.tag === tag);
+    if (dns.final && !has(dns.final)) {
+      const local = kept.find((x) => x.address === 'local') ?? kept[0];
+      if (local) dns.final = local.tag;
+      else delete dns.final;
+    }
+    dns.servers = kept;
     if (Object.keys(fakeip).length > 0) dns.fakeip = { enabled: true, ...fakeip };
     return;
   }
@@ -159,7 +173,12 @@ export function adaptDns(config: AnyObj, version: SingboxVersion): void {
     const item = toTypedServer(s, fakeipCfg);
     if (item) typed.push(item);
   }
-  dns.servers = typed;
+  dns.servers = typed.filter((x) => x && x.tag);
+  if (dns.final && !dns.servers.some((x) => x.tag === dns.final)) {
+    const first = dns.servers[0];
+    if (first) dns.final = first.tag;
+    else delete dns.final;
+  }
   if (fakeipCfg && dns.fakeip) delete dns.fakeip;
 }
 
@@ -222,17 +241,15 @@ export function buildSingbox(template: AnyObj, groups: GroupMap, options: BuildO
     for (const entry of list) {
       if (typeof entry === 'string' && entry.startsWith('{') && entry.endsWith('}')) {
         const key = entry.slice(1, -1);
-        const known = key === 'all' || key in resolvedGroups;
-        if (!known) {
-          if (reserved.has(key)) {
-            if (!seen.has(key)) {
-              seen.add(key);
-              resolved.push(key);
-            }
+        if (reserved.has(key)) {
+          if (!seen.has(key)) {
+            seen.add(key);
+            resolved.push(key);
           }
           continue;
         }
-        const bucket = key === 'all' ? Object.keys(resolvedGroups) : [key];
+        // 未知占位符按「全部节点」处理，避免组被裁空后流量直连
+        const bucket = key === 'all' || key === 'tags' || !(key in resolvedGroups) ? Object.keys(resolvedGroups) : [key];
         for (const k of bucket) {
           const nodes = applyFilters(resolvedGroups[k] ?? [], group.filter as Filter[], k);
           for (const node of nodes) {
@@ -251,7 +268,7 @@ export function buildSingbox(template: AnyObj, groups: GroupMap, options: BuildO
     }
 
     if (resolved.length === 0) {
-      const fallback = directItem?.tag ?? templateOutbounds.find((o) => o !== group && o.tag)?.tag;
+      const fallback = directItem?.tag ?? (group.outbounds ?? []).find((t) => t === 'DIRECT');
       if (fallback) {
         group.outbounds = [String(fallback)];
       } else {

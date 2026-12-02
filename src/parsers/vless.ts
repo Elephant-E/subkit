@@ -48,7 +48,7 @@ export function parse(data: string): ParseResult {
     node.tls.server_name = asString(q.sni) || asString(q.peer);
     if (node.tls.server_name === 'None') node.tls.server_name = '';
     if (security === 'reality' || asString(q.pbk)) {
-      const pbk = asString(q.pbk).replace(/=+$/, '');
+      const pbk = asString(q.pbk).replace(/=+$/, '').replace(/\+/g, '-').replace(/\//g, '_');
       node.tls.reality = { enabled: true, public_key: pbk };
       const sid = q.sid;
       if (typeof sid === 'string' && sid.trim().toLowerCase() !== 'none') {

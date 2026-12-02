@@ -345,3 +345,12 @@
 - **P1** 管理登录 `?token=` 无限制 → 加 `admin` 限流桶（10 次/分，429 带 `Retry-After`），实测第 10 次起 429
 - **P1** `config-index` 跨实例丢更新 → 改为**每条配置一个 `config-meta:<id>`**，列表扫 meta 键，不再有全局读改写窗口；实测 20 并发建号后列表 20 条
 - P2 sources 内网地址拒绝（含重定向前校验）、DoH 同时查 A/AAAA 且 NXDOMAIN 视为不可用、`name` 必须为字符串且 ≤60、`validateConfig` 拒绝 `null`、500 统一走 `json()`
+
+### r12-render 的 1 条 P0 + 4 条 P1
+
+- **P0** 节点名恰为 `DIRECT`/`REJECT` 时 mihomo 报重名整份拒绝 → 去重集合预置内置策略名（`DIRECT/REJECT/PASS/GLOBAL/REJECT-DROP/COMPATIBLE`），实测节点变 `DIRECT 2`，`mihomo -t` 通过
+- **P1** 组被裁空且模板无 direct 时回退到其它组导致环（`circular outbound dependency`）→ 回退只在 `DIRECT` 里找，找不到就删组并修正 `route.final`
+- **P1** legacy `quic://1.1.1.1:853` 迁 typed 未拆端口 → 现在拆 `server` + `server_port`
+- **P1** typed `dhcp` 迁 1.11 丢服务器导致 `dns.final` 悬空 → 降级为 `{address:"local"}`；两类迁移后都检查 `dns.final` 是否仍存在
+- **P1** 只实现 `{all}`，未知占位符被静默丢弃（组内只剩 DIRECT，流量直连）→ 支持 `{tags}`，未知占位符按「全部节点」处理
+- **P2** REALITY 公钥转 base64url（std base64 会让 `mihomo -t` 失败）

@@ -271,7 +271,10 @@ export function buildMihomo(template: MihomoTemplate, groups: Record<string, Pro
   const proxies: AnyObj[] = [];
   const finalName = new Map<ProxyNode, string>();
   const templateProxies = (config.proxies ?? []) as AnyObj[];
-  const seen = new Set<string>(groupTpl0.map((g) => String(g.name ?? '')));
+  const seen = new Set<string>([
+    'DIRECT', 'REJECT', 'PASS', 'GLOBAL', 'REJECT-DROP', 'COMPATIBLE',
+    ...groupTpl0.map((g) => String(g.name ?? '')),
+  ]);
   for (const p of templateProxies) seen.add(String(p.name ?? ''));
   for (const node of nodes) {
     const proxy = toMihomoProxy(node);
