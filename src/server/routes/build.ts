@@ -29,9 +29,12 @@ export async function handleBuild(request: Request, env: Env): Promise<Response>
 
   let config: ConfigEntry | null = null;
   let effectiveId = body.configId ?? '';
+  const settingsNow = await getSettings(env.KV);
   if (!effectiveId && !body.content) {
-    const settings = await getSettings(env.KV);
-    effectiveId = (body.core === 'mihomo' ? settings.mihomoConfigId : settings.singboxConfigId) ?? '';
+    const explicit = body.core;
+    if (explicit === 'mihomo') effectiveId = settingsNow.mihomoConfigId ?? '';
+    else if (explicit === 'singbox') effectiveId = settingsNow.singboxConfigId ?? '';
+    else effectiveId = (settingsNow.singboxConfigId || settingsNow.mihomoConfigId || '') as string;
   }
   if (effectiveId) {
     config = await getConfig(env.KV, effectiveId);
@@ -43,7 +46,7 @@ export async function handleBuild(request: Request, env: Env): Promise<Response>
       id: 'inline',
       name: 'inline',
       core: body.core === 'mihomo' ? 'mihomo' : 'singbox',
-      version: '1.15',
+      version: (await getSettings(env.KV)).defaultVersion ?? '1.15',
       content: body.content,
       createdAt: '',
       updatedAt: '',
@@ -55,10 +58,12 @@ export async function handleBuild(request: Request, env: Env): Promise<Response>
     return json({ ok: false, message: '没有解析到任何节点', failedSources: failed, failedDetail: detail }, 400);
   }
 
+  const settingsForBuild = settingsNow;
   const core = config ? config.core : body.core === 'mihomo' ? 'mihomo' : 'singbox';
+  const version = config?.version || settingsForBuild.defaultVersion || '1.15';
   let out;
   try {
-    out = await build(buildInputFor(config, core, nodes));
+    out = await build(buildInputFor(config, core, nodes, version));
   } catch (err) {
     return json({ ok: false, message: (err as Error).message, failedSources: failed }, 400);
   }
@@ -69,7 +74,8 @@ export async function handleBuild(request: Request, env: Env): Promise<Response>
   return json({
     ok: true,
     core: out.core,
-    version: out.version,
+    version: out.version ?? version,
+    written: out.written,
     nodeCount: out.nodes.length,
     byType,
     preview: out.nodes.slice(0, 200).map((n) => ({ tag: n.tag, type: n.type, server: n.server })),

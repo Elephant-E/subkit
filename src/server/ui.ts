@@ -107,6 +107,7 @@ td.r{text-align:right;white-space:nowrap}
 .fill{flex:1;min-height:0;overflow:auto}
 .scroll{overflow:auto}
 .sec{border-top:1px solid var(--border)}
+.bar{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
 .bar-lg{gap:18px}
 .toast{position:fixed;left:50%;bottom:24px;transform:translate(-50%,20px);opacity:0;pointer-events:none;
   background:#1f2024;border:1px solid #33343a;color:var(--text);padding:8px 14px;border-radius:8px;
@@ -116,16 +117,6 @@ td.r{text-align:right;white-space:nowrap}
 :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .view{display:flex;flex-direction:column;flex:1;min-height:0;gap:14px}
 .view.hide{display:none}
-.fill{flex:1;min-height:0;overflow:auto}
-.scroll{overflow:auto}
-.sec{border-top:1px solid var(--border)}
-.bar-lg{gap:18px}
-.toast{position:fixed;left:50%;bottom:24px;transform:translate(-50%,20px);opacity:0;pointer-events:none;
-  background:#1f2024;border:1px solid #33343a;color:var(--text);padding:8px 14px;border-radius:8px;
-  font-size:12.5px;transition:.18s;z-index:50}
-.toast.show{opacity:1;transform:translate(-50%,0)}
-.toast.err{border-color:#5a2a26;color:#ff9a90}
-:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .bind{display:grid;grid-template-columns:1fr 1fr;gap:12px;padding:12px}
 .field{display:flex;flex-direction:column;gap:5px}
 .field>span{font-size:11.5px;color:var(--text-3)}
@@ -328,6 +319,8 @@ function toast(msg, isErr) {
   if (!el) {
     el = document.createElement('div');
     el.id = 'toast';
+  el.setAttribute('role', 'status');
+  el.setAttribute('aria-live', 'polite');
     document.body.appendChild(el);
   }
   el.textContent = msg;
@@ -438,7 +431,7 @@ $('enabled').addEventListener('change', async () => {
 
 $('preview').addEventListener('click', async () => {
   const sources = $('sources').value.trim();
-  if (!sources) { setOut('订阅源为空', true); return; }
+  if (!sources) { $('stats').textContent = ''; setOut('订阅源为空', true); return; }
   $('stats').textContent = '...';
   const res = await fetch('/api/build', {
     method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ sources }),
@@ -447,6 +440,7 @@ $('preview').addEventListener('click', async () => {
   if (!data.ok) {
     $('stats').textContent = '';
     const extra = data.failedSources && data.failedSources.length ? '（' + data.failedSources.length + ' 个源拉取失败）' : '';
+    $('stats').textContent = '预览失败';
     setOut((data.message || '失败') + extra, true);
     return;
   }
@@ -490,13 +484,23 @@ $('save-settings').addEventListener('click', async () => {
     mask: { mode: $('set-mask').value, target: $('set-mask-target').value.trim() },
     defaultVersion: $('set-version').value,
   };
-  const res = await fetch('/api/settings', {
+  const before = state.settings || {};
+  const tokenChanged = body.token !== (before.token || '');
+  if (tokenChanged) {
+    const msg = body.token
+      ? '更换主密码后旧订阅地址立即失效，继续？'
+      : '清空主密码会重新生成，旧订阅地址立即失效，继续？';
+    if (!confirm(msg)) return;
+  }
+  const data = await api('/api/settings', {
     method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body),
   });
-  const data = await res.json();
-  $('set-msg').textContent = data.ok ? '已保存' : '保存失败';
+  if (!data) return;
   state.settings = data.item;
-  setTimeout(() => { $('set-msg').textContent = ''; }, 1500);
+  $('set-token').value = data.item.token || '';
+  $('set-guest').value = data.item.guestToken || '';
+  toast('设置已保存');
+  renderLinks();
 });
 
 async function loadConfigs() {

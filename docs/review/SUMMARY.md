@@ -383,3 +383,12 @@
 - 新增 `tests/render-branches.test.ts`：版本能力表、DNS 双向迁移（quic 端口、fakeip、dhcp 降级）、1.11 裁剪 anytls/shadowtls、空分组回退 DIRECT、未知占位符、wireguard endpoints、mihomo 保留名与重名、客户端不支持计数、命名规则
 - 顺带修：`DELETE /api/configs/<不存在>` 之前返回 200，现在 404
 - 指标：测试 85/85，覆盖率 行 89.5% / 分支 69.2% / 函数 91.7%，`tsc --noEmit` 0 error
+
+### r13-ui 的 2 条 P1 + 关键 P2
+
+- **P1** 清空主密码会静默轮换 token → 保存前弹确认（「清空会重新生成，旧地址立即失效」），取消则 token 不变；实测确认与不生效
+- **P1** 预览不是真实订阅的镜像（恒 singbox/1.15）→ `/api/build` 现在按「已绑定模板 + `defaultVersion`」推断核心与版本；实测绑定 mihomo + 默认 1.13 时预览显示 `mihomo 1.13`、正文为 YAML
+- **P2** `.bar` 样式缺失导致开关塌成竖排 → 补回并清理重复 CSS 块
+- **P2** 删除确认永远显示「该模板」→ 删除按钮补 `data-name`
+- **P2** 预览失败后统计停在「…」→ 改为「预览失败」；设置保存失败显示服务端消息并回填 token
+- **P2** toast 无 `aria-live` → 补 `role=status` / `aria-live=polite`
