@@ -11,12 +11,12 @@ import {
 } from '../store/configs.ts';
 import { renderUi } from './ui.ts';
 import { getSettings, putSettings, getSources, putSources } from '../store/settings.ts';
-import { ADMIN_COOKIE, adminOk, adminTokenOf, authEnabled, loginPage, setupPage, sha256Hex } from './auth.ts';
+import { ADMIN_COOKIE, adminOk, adminTokenOf, authEnabled, loginPage, setupAllowed, setupPage, setupKey, sha256Hex } from './auth.ts';
 import { assertPublicTarget, b64, buildInputFor, collectNodes, maskPage, serveSubscription } from './subscribe.ts';
 import { build } from '../pipeline.ts';
 import { json, methodNotAllowed, textError } from './http.ts';
 
-export type Env = { KV: KV; ASSETS?: unknown; FETCH_PROXY?: string; SUB_UPDATE_INTERVAL?: string; SUB_NAME?: string; ADMIN_TOKEN?: string; TG_TOKEN?: string; TG_ID?: string; TRUST_PROXY?: string };
+export type Env = { KV: KV; ASSETS?: unknown; FETCH_PROXY?: string; SUB_UPDATE_INTERVAL?: string; SUB_NAME?: string; ADMIN_TOKEN?: string; TG_TOKEN?: string; TG_ID?: string; TRUST_PROXY?: string; SETUP_KEY?: string };
 
 function splitSources(raw: string): string[] {
   return raw.split(/[\n\r]+/).map((s) => s.trim()).filter(Boolean);
@@ -199,15 +199,16 @@ async function route(request: Request, env: Env): Promise<Response> {
 
   if (path === '/setup' || path === '/setup/') {
     if (request.method !== 'GET' && request.method !== 'HEAD') return methodNotAllowed('GET, HEAD');
-    if (!needsSetup) return textError(404, 'not found');
-    return setupPage('/api/setup');
+    const key = url.searchParams.get('key');
+    if (!needsSetup || !setupAllowed(env, key)) return textError(404, 'not found');
+    return setupPage('/api/setup', setupKey(env));
   }
 
   if (adminPath && (path === `/${adminPath}` || path === `/${adminPath}/`)) {
     if (request.method !== 'GET' && request.method !== 'HEAD') {
       return methodNotAllowed('GET, HEAD');
     }
-    if (!hasAdminToken) return setupPage('/api/setup');
+    if (!hasAdminToken) return textError(404, 'not found');
     if (!(await adminOk(request, env, url, settingsForAdmin, true))) return loginPage(`/${adminPath}`);
 
     const expected = await adminTokenOf(env, settingsForAdmin);
@@ -242,7 +243,10 @@ async function route(request: Request, env: Env): Promise<Response> {
     const current = await getSettings(env.KV);
     const ready = Boolean((current.adminPath ?? '').trim()) && Boolean(await adminTokenOf(env, current));
     if (ready) return json({ ok: false, message: '已初始化，请直接登录' }, 409);
-    const body = (await request.json().catch(() => null)) as { token?: unknown; path?: unknown } | null;
+    const body = (await request.json().catch(() => null)) as { token?: unknown; path?: unknown; key?: unknown } | null;
+    if (!setupAllowed(env, typeof body?.key === 'string' ? body.key : null)) {
+      return json({ ok: false, message: 'not found' }, 404);
+    }
     const token = typeof body?.token === 'string' ? body.token.trim() : '';
     if (token.length < 4) return json({ ok: false, message: '口令至少 4 位' }, 400);
     const rawPath = typeof body?.path === 'string' ? body.path.trim() : '';

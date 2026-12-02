@@ -45,6 +45,8 @@ const server = createServer(async (req, res) => {
       SUB_NAME: process.env.SUB_NAME,
       ADMIN_TOKEN: adminToken,
       TRUST_PROXY: process.env.TRUST_PROXY,
+    SETUP_KEY: process.env.SETUP_KEY,
+      SETUP_KEY: process.env.SETUP_KEY,
     });
     res.writeHead(response.status, Object.fromEntries(response.headers.entries()));
     const buf = Buffer.from(await response.arrayBuffer());

@@ -55,7 +55,8 @@ test('根路径默认 404，/admin 不存在', async () => {
   const root = await handleRequest(req('/'), env);
   assert.equal(root.status, 404);
   assert.equal((await handleRequest(req('/admin'), env)).status, 404);
-  assert.equal((await handleRequest(req('/setup'), env)).status, 200);
+  assert.equal((await handleRequest(req('/setup'), env)).status, 404, '没有 key 不允许初始化');
+  assert.equal((await handleRequest(req(`/setup?key=${ADMIN}`), env)).status, 200);
 });
 
 test('ADMIN_TOKEN + 自定义路径后需要密码', async () => {
@@ -402,20 +403,21 @@ test('mihomo 模板入库前校验 YAML 结构', async () => {
 
 test('首次访问必须先设置口令，之后走自定义路径', async () => {
   const kv = new MemoryKV();
-  const open = { KV: kv };
+  const open = { KV: kv, SETUP_KEY: 'boot-key' };
   const plain = (path: string, init?: RequestInit) => new Request(`http://localhost${path}`, init);
 
-  const first = await handleRequest(plain('/setup'), open);
+  assert.equal((await handleRequest(plain('/setup'), open)).status, 404);
+  const first = await handleRequest(plain('/setup?key=boot-key'), open);
   assert.equal(first.status, 200);
   assert.ok((await first.text()).includes('访问口令'));
 
   assert.equal(
-    (await handleRequest(plain('/api/setup', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ token: 'abc' }) }), open)).status,
+    (await handleRequest(plain('/api/setup', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ token: 'abc', key: 'boot-key' }) }), open)).status,
     400,
   );
 
   const setup = await handleRequest(
-    plain('/api/setup', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ token: 'mypass', path: 'my-panel' }) }),
+    plain('/api/setup', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ token: 'mypass', path: 'my-panel', key: 'boot-key' }) }),
     open,
   );
   assert.equal(setup.status, 200);
@@ -448,7 +450,7 @@ test('端到端契约：根路径伪装、畸形 cookie、API 方法', async () 
   );
 
   const badCookie = new Request('http://localhost/setup', { headers: { cookie: 'subkit_admin=%E0%A4%A' } });
-  assert.equal((await handleRequest(badCookie, env)).status, 200);
+  assert.equal((await handleRequest(badCookie, env)).status, 404, '未授权不得进入初始化');
 
   const badApi = new Request('http://localhost/api/settings', { headers: { cookie: 'subkit_admin=%E0%A4%A' } });
   assert.equal((await handleRequest(badApi, env)).status, 401, '畸形 cookie 不能 500，应回到未授权');
