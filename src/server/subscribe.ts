@@ -3,6 +3,7 @@ import { build, MAX_NODES } from '../pipeline.ts';
 import { textError } from './http.ts';
 import { fetchSubscription } from '../fetch/subfetch.ts';
 import { parseText } from '../parsers/index.ts';
+import { detect } from '../fetch/detect.ts';
 import type { ProxyNode } from '../parsers/types.ts';
 import { ConfigNotFoundError, getConfig, type ConfigEntry } from '../store/configs.ts';
 import type { Settings } from '../store/settings.ts';
@@ -223,7 +224,8 @@ export async function collectNodes(
       batch.map(async (src) => {
         const cached = await readCache(kv, src);
         if (cached && Date.now() - cached.ts < CACHE_TTL_MS) {
-          const nodes = parseText(cached.text);
+          const cachedDetect = detect(cached.text);
+          const nodes = cachedDetect.nodes.length > 0 ? cachedDetect.nodes : parseText(cached.text);
           return {
             src,
             r: { ok: nodes.length > 0, fmt: cached.fmt, text: cached.text, nodes, status: 200, attempts: [], userinfo: cached.userinfo ?? null },
@@ -234,7 +236,8 @@ export async function collectNodes(
         if (!r.ok || r.text.length === 0) {
           const stale = cached && Date.now() - cached.ts < CACHE_STALE_MS ? cached : null;
           if (stale) {
-            const nodes = parseText(stale.text);
+            const staleDetect = detect(stale.text);
+            const nodes = staleDetect.nodes.length > 0 ? staleDetect.nodes : parseText(stale.text);
             if (nodes.length > 0) {
               return {
                 src,
