@@ -652,3 +652,7 @@
 - 修复：把 `#edit-modal` 移到 `</main>` 之后（与添加源弹窗同级）；补上「点遮罩关闭」「Esc 关闭」，关闭时移除 `inert` 并还原焦点
 - 新增回归测试：两个弹窗的 DOM 位置必须在 `</main>` 之后
 - 实测：取消 / Esc / 遮罩 三种方式都能关闭；保存可正常创建模板；关闭后 `main.inert` 已移除
+
+### 链接列表顺序
+
+- 「通用 / Base64」改名为「通用」，并移到第一行；其余顺序不变（Clash、sing-box、Surge、Loon、Quantumult X、Surfboard、Quantumult）

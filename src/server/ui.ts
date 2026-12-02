@@ -522,6 +522,7 @@ function fmtBytes(n) {
 }
 
 const TARGETS = [
+  ['sub', '通用'],
   ['clash', 'Clash'],
   ['sb', 'sing-box'],
   ['surge', 'Surge'],
@@ -529,7 +530,6 @@ const TARGETS = [
   ['quanx', 'Quantumult X'],
   ['surfboard', 'Surfboard'],
   ['quantumult', 'Quantumult'],
-  ['sub', '通用 / Base64'],
 ];
 
 function renderLinks() {
