@@ -73,6 +73,30 @@ export function parse(data: string): ParseResult | [ProxyNode, ProxyNode] {
     param = param.slice(0, param.indexOf('?remarks='));
   }
 
+  // shadow-tls：SIP003 写法 plugin=shadow-tls;host=..;password=..;version=3
+  // 以及 Clash 写法 ?shadow-tls=<base64(json)>
+  if (node.plugin === undefined && /(?:^|[?&])plugin=shadow-tls/i.test(param)) {
+    const idx = param.search(/plugin=shadow-tls/i);
+    const amp = param.indexOf('&', idx);
+    const raw = amp > -1 ? param.slice(idx, amp) : param.slice(idx);
+    const pd = parsePluginDict(unquote(raw.replace(/^plugin=shadow-tls;?/i, '')));
+    node.plugin = 'shadow-tls';
+    node.plugin_opts = `host=${pd.host ?? ''};password=${pd.password ?? ''};version=${pd.version ?? '3'}`;
+    param = param.slice(0, param.indexOf('?'));
+  } else if (node.plugin === undefined && param.includes('shadow-tls=')) {
+    const m = /shadow-tls=([^&]+)/.exec(param);
+    if (m) {
+      try {
+        const pd = parsePluginDict(b64Decode(unquote(m[1])));
+        node.plugin = 'shadow-tls';
+        node.plugin_opts = `host=${pd.host ?? ''};password=${pd.password ?? ''};version=${pd.version ?? '3'}`;
+        param = param.slice(0, param.indexOf('?'));
+      } catch {
+        /* 解不出就忽略 */
+      }
+    }
+  }
+
   if (param.includes('plugin=obfs-local') || param.includes('plugin=simple-obfs')) {
     const start = param.indexOf('plugin');
     const amp = param.indexOf('&', start);

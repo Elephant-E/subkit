@@ -14,7 +14,7 @@ import type { Settings } from '../store/settings.ts';
 import { clientBlocks, renderClientTemplate, toSurge, toQuanX, toLoon, toSurfboard, toQuantumult } from '../render/clients.ts';
 import { applyNaming } from '../render/naming.ts';
 import { toUris } from '../render/to-uri.ts';
-import { filterDisabled } from '../render/node-key.ts';
+import { filterDisabled, nodeKey } from '../render/node-key.ts';
 import type { Env } from './env.ts';
 import type { KV } from '../store/kv.ts';
 import { saveSourceStatus } from './status.ts';
@@ -375,8 +375,15 @@ export async function serveSubscription(
     headers['x-subkit-skipped'] = '0';
     // 源给的是链接列表时沿用原链接，并补上手动节点；否则把节点重新序列化成链接
     const manualUris = toUris(named.filter((n) => (n as { origin?: string }).origin === 'manual'));
-    const list = links.length > 0
-      ? Array.from(new Set([...links, ...manualUris]))
+    // 源给的是原始链接时，链接本身不经过节点过滤，需要按禁用列表剔除
+    const disabledSet = new Set(settings.disabledNodes ?? []);
+    const keptLinks = disabledSet.size === 0 ? links : links.filter((l) => {
+      const parsedLink = parseText(l);
+      if (parsedLink.length === 0) return true;
+      return parsedLink.some((n) => !disabledSet.has(nodeKey(n)));
+    });
+    const list = keptLinks.length > 0
+      ? Array.from(new Set([...keptLinks, ...manualUris]))
       : toUris(named);
     if (list.length === 0) return textError(422, 'unsupported nodes for base64');
     headers['x-subkit-nodes'] = String(list.length);
@@ -418,8 +425,13 @@ export async function serveSubscription(
   const version = config.version || '1.15';
   headers['x-subkit-version'] = version;
   const out = await build(buildInputFor(config, target, named, version));
-  headers['x-subkit-nodes'] = String(out.written);
-  headers['x-subkit-skipped'] = String(Math.max(0, named.length - out.written));
+  // 节点数按"实际写进配置的条目"统计：sing-box 还要算上 endpoints 里的 wireguard
+  const cfg = out.config as { outbounds?: Array<{ server?: string }>; endpoints?: unknown[] } | undefined;
+  const written = target === 'singbox' && cfg
+    ? (cfg.outbounds ?? []).filter((o) => o.server).length + (cfg.endpoints ?? []).length
+    : out.written;
+  headers['x-subkit-nodes'] = String(written);
+  headers['x-subkit-skipped'] = String(Math.max(0, named.length - written));
   const body = target === 'mihomo' ? (out.yaml ?? '') : (out.json ?? '');
   void notify(env, `#获取订阅\n格式 ${target} · ${named.length} 节点`);
   return new Response(body, {

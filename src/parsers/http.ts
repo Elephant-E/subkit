@@ -1,5 +1,5 @@
 import type { ParseResult, ProxyNode } from './types.ts';
-import { b64Decode, genName, parseQuery, toInt, asString, unquote } from './util.ts';
+import { b64Decode, parseQuery, toInt, asString, unquote } from './util.ts';
 import { splitUri, stripBrackets } from './uri.ts';
 
 export function parse(data: string): ParseResult {
@@ -22,7 +22,7 @@ export function parse(data: string): ParseResult {
   if (hp.length < 2) return null;
 
   const node: ProxyNode = {
-    tag: unquote(p.fragment) || `${genName()}_http`,
+    tag: unquote(p.fragment) || `${stripBrackets(hp[0])}:${toInt(hp[1])}`,
     type: 'http',
     server: stripBrackets(hp[0]),
     server_port: toInt(hp[1]),
@@ -33,8 +33,15 @@ export function parse(data: string): ParseResult {
   if (sni) node.tls = { enabled: false, server_name: sni };
   if (cred) {
     const sep = cred.indexOf(':');
-    node.username = sep >= 0 ? cred.slice(0, sep) : cred;
-    if (sep >= 0) node.password = cred.slice(sep + 1);
+    const dec = (v: string) => {
+      try {
+        return decodeURIComponent(v);
+      } catch {
+        return v;
+      }
+    };
+    node.username = dec(sep >= 0 ? cred.slice(0, sep) : cred);
+    if (sep >= 0) node.password = dec(cred.slice(sep + 1));
   }
   return node;
 }

@@ -129,3 +129,18 @@ test('每个客户端都可以有自己的模板（Surge 覆盖内置结构）',
   // 其它客户端不受影响，仍走内置结构
   assert.match(toLoon(nodes, '节点选择'), /\[Proxy Group\]/);
 });
+
+test('shadow-tls 与标准 https URL 都能正确解析', async () => {
+  const st = parseLine('ss://' + Buffer.from('aes-256-gcm:pass1').toString('base64url') + '@1.2.3.4:8388?plugin=shadow-tls%3Bhost%3Dst.example.com%3Bpassword%3Dpw%3Bversion%3D3#ST');
+  assert.equal(st[0]?.plugin, 'shadow-tls');
+  assert.match(String(st[0]?.plugin_opts), /host=st\.example\.com/);
+
+  const st2 = parseLine('ss://' + Buffer.from('aes-256-gcm:pass1').toString('base64url') + '@1.2.3.4:8388?shadow-tls=' + Buffer.from(JSON.stringify({ host: 'h', password: 'p', version: 3 })).toString('base64url') + '#ST2');
+  assert.equal(st2[0]?.plugin, 'shadow-tls');
+
+  const web = parseLine('https://user:p%40ss@h.example.com:8443#WEB');
+  assert.equal(web[0]?.type, 'http');
+  assert.equal(web[0]?.username, 'user');
+  assert.equal(web[0]?.password, 'p@ss');
+  assert.equal(web[0]?.tag, 'WEB');
+});

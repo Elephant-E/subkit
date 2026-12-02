@@ -1,10 +1,22 @@
 import type { ParseResult, ProxyNode } from './types.ts';
 import { b64Decode, genName, toInt, unquote } from './util.ts';
 import { splitUri, stripBrackets } from './uri.ts';
+import * as http from './http.ts';
 
 export function parse(data: string): ParseResult {
   const p = splitUri(data);
   if (!p) return null;
+
+  // 标准 URL 写法 https://user:pass@host:port#tag 直接按 http 解析后补 TLS
+  if (p.netloc.includes('@') && !p.netloc.includes('/')) {
+    const base = http.parse(data.replace(/^https:\/\//, 'http://'));
+    if (base && !Array.isArray(base)) {
+      const node = base as ProxyNode;
+      node.tls = { enabled: true, insecure: true, ...(node.tls ?? {}) };
+      if (!p.fragment) node.tag = `${node.server}:${node.server_port}`;
+      return node;
+    }
+  }
 
   let remark: string[];
   try {

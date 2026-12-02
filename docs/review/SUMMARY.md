@@ -744,3 +744,10 @@
 - **P1** 模板删除点不动（`label` 未定义）→ 分组改写时已补 `const label = b.dataset.name`，实测删除成功并自动解绑
 - **P1** 通用（base64）订阅在源有原始链接时漏掉手动节点 → 改为 `links ∪ 手动节点 URI` 去重合并，实测手动节点出现在输出里
 - **P3** 下拉两侧都放不下时右溢 → 加 `.sel-narrow` 夹取宽度
+
+### 第 2 轮功能复核修复（r18-code）
+
+- **P1** shadow-tls 参数全丢导致 mihomo 校验失败 → ss 解析补 `plugin=shadow-tls;host=…;password=…;version=…` 与 `?shadow-tls=<base64 json>` 两种写法，输出 `plugin-opts`；实测 mihomo `-t` 通过
+- **P1** base64 订阅在源给原始链接时绕过禁用 → 按 `disabledNodes` 逐条解析过滤链接（实测禁用后该行消失）
+- **P1** 标准 `https://user:pass@host:port#tag` 丢认证且 tag 随机 → 新走 http 解析后补 TLS，userinfo 做 percent-decode，无 tag 时用 `host:port` 兜底
+- **P2** sing-box `x-subkit-nodes` 漏算 endpoints 里的 wireguard → 按「outbounds 有 server 的条目 + endpoints 数量」统计
