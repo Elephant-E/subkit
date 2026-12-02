@@ -549,3 +549,11 @@
 - 复制按钮固定最小宽度 56px，消除「复制 → 已复制」的宽度抖动
 - 模板列表时间改为 `zh-CN` 本地格式（原先显示 UTC 且被截断）
 - 编辑模板的「内容」输入框给固定高度（360 / 最小 220），不再挤成一行
+
+### r15-sys 的 1 条 P1（重复路由绕过鉴权）
+
+- **根因**：早前多次字符串插入把 `/api/health`、`/api/nodes`、`/api/status`、`/api/configs`、`/api/settings`、`/api/sources` 各复制了 2–4 份，其中副本位于鉴权之前 → 未登录可读 `/api/nodes`（泄露节点 server/port/tag）与 `/api/status`
+- **修复**：重建 `/api` 分发顺序为 `health（公开）→ 鉴权 → nodes → status → configs → build → token → settings → sources → 404`，每个端点只剩一份
+- 实测：未登录 `/api/nodes`、`/api/status`、`/api/settings` 均 401，`/api/health` 200；带 cookie 全部 200
+- 顺带：失败源状态补上 `error` 文案（`fetch failed` / `no nodes parsed`），不再为 null
+- 新增回归测试：未登录访问 `/api/nodes`、`/api/status`、`/api/settings` 必须 401（测试 110/110）

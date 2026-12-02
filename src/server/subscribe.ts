@@ -265,7 +265,7 @@ export async function collectNodes(
     if (!r.ok) {
       failed.push(src);
       detail.push({ url: src, attempts: r.attempts, error: r.error });
-      await saveSourceStatus(kv, src, { nodes: 0, ok: false, error: r.error, userinfo: null });
+      await saveSourceStatus(kv, src, { nodes: 0, ok: false, error: r.error ?? 'fetch failed', userinfo: null });
       continue;
     }
     if (r.userinfo && !userinfo) userinfo = r.userinfo;
@@ -273,7 +273,7 @@ export async function collectNodes(
     if (parsed.length === 0) {
       failed.push(src);
       detail.push({ url: src, fmt: r.fmt, size: r.text.length, attempts: r.attempts });
-      await saveSourceStatus(kv, src, { nodes: 0, ok: false, error: r.error ?? 'no nodes', userinfo: r.userinfo });
+      await saveSourceStatus(kv, src, { nodes: 0, ok: false, error: r.error ?? 'no nodes parsed', userinfo: r.userinfo });
       continue;
     }
     await saveSourceStatus(kv, src, { nodes: parsed.length, ok: true, userinfo: r.userinfo });

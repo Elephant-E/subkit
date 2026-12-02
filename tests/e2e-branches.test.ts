@@ -191,3 +191,11 @@ test('手动节点：无需源也能出订阅，来源标为 manual', async () =
 
   await handleRequest(req('/api/settings', { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ manualNodes: [] }) }), env);
 });
+
+test('未登录不能读 /api/nodes 与 /api/status（防止重复路由绕过鉴权）', async () => {
+  const anon = (p: string) => new Request(`http://localhost${p}`);
+  assert.equal((await handleRequest(anon('/api/nodes'), env)).status, 401);
+  assert.equal((await handleRequest(anon('/api/status'), env)).status, 401);
+  assert.equal((await handleRequest(anon('/api/settings'), env)).status, 401);
+  assert.equal((await handleRequest(anon('/api/health'), env)).status, 200);
+});
