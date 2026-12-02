@@ -66,9 +66,12 @@ function enhanceSelect(sel) {
       const popW = Math.min(Math.max(pop.scrollWidth, btn.offsetWidth), viewportW - 32);
       const overflowLeftAnchor = Math.max(0, rect.left + popW - (viewportW - 8));
       const overflowRightAnchor = Math.max(0, popW - rect.right + 8);
-      wrap.classList.toggle('sel-end', overflowRightAnchor < overflowLeftAnchor);
+      const useRight = overflowRightAnchor < overflowLeftAnchor;
+      wrap.classList.toggle('sel-end', useRight);
+      pop.classList.toggle('sel-narrow', useRight ? overflowRightAnchor > 0 : overflowLeftAnchor > 0);
     } else {
       wrap.classList.remove('open', 'sel-up', 'sel-down-tight', 'sel-end');
+      pop.classList.remove('sel-narrow');
       pop.classList.add('hide');
     }
   });
@@ -583,6 +586,8 @@ async function fillSkeleton(kind) {
     /* 留空让用户自己写 */
   }
 }
+
+let validateTimer = null;
 
 async function validateContent() {
   const box = document.getElementById('edit-validate');

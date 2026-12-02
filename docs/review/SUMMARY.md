@@ -737,3 +737,10 @@
 - **P1** 仪表盘客户端矩阵硬编码第二份名称表 → 改用注入的 `CLIENTS`
 - **P2** `DELETE /api/configs` 服务端同步解绑（不再留「模板不存在」404）；`buildInputFor` 只接受已绑定模板（删掉 `DEFAULT_*` 死兜底）；4MB 上限改按 UTF-8 字节并返回 413；`docker-compose.yml` 去掉 `ADMIN_TOKEN`、改必填 `ADMIN_PATH`
 - 模板列表改为**单表按类型分组**：类型名作分组行（大写小字），列宽统一（名称/版本/更新/使用/操作），sing-box 有版本列
+
+### 第 1 轮 UI 复核修复（r17-ui）
+
+- **P1** `validateTimer` 未声明导致模板实时校验整体失效 → 补 `let validateTimer = null`（实测坏 JSON 会出行内报错）
+- **P1** 模板删除点不动（`label` 未定义）→ 分组改写时已补 `const label = b.dataset.name`，实测删除成功并自动解绑
+- **P1** 通用（base64）订阅在源有原始链接时漏掉手动节点 → 改为 `links ∪ 手动节点 URI` 去重合并，实测手动节点出现在输出里
+- **P3** 下拉两侧都放不下时右溢 → 加 `.sel-narrow` 夹取宽度

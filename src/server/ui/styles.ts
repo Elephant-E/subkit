@@ -229,6 +229,7 @@ th.r{text-align:left}
 .sel-opt.on{color:var(--accent);background:var(--accent-soft)}
 .sel-up .sel-pop{top:auto;bottom:calc(100% + 6px)}
 .sel-end .sel-pop{left:auto;right:0}
+.sel-pop.sel-narrow{max-width:calc(100vw - 40px)}
 .sel-up .sel-btn svg{transform:rotate(180deg)}
 .bar .sel{min-width:118px}
 input[type=checkbox]{accent-color:var(--accent);width:15px;height:15px;margin:0;cursor:pointer}
