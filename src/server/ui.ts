@@ -218,6 +218,8 @@ th.r{text-align:left}
   font-family:inherit;padding:7px 10px;border-radius:6px;cursor:pointer;white-space:nowrap;transition:.1s}
 .sel-opt:hover{background:var(--hover);color:var(--text)}
 .sel-opt.on{color:var(--accent);background:var(--accent-soft)}
+.sel-up .sel-pop{top:auto;bottom:calc(100% + 6px)}
+.sel-up .sel-btn svg{transform:rotate(180deg)}
 .bar .sel{min-width:118px}
 input[type=checkbox]{accent-color:var(--accent);width:15px;height:15px;margin:0;cursor:pointer}
 label.check{display:inline-flex;align-items:center;gap:8px;font-size:13px;color:var(--text-2);cursor:pointer}
@@ -534,8 +536,22 @@ function enhanceSelect(sel) {
     e.stopPropagation();
     const isOpen = wrap.classList.contains('open');
     closeAllSelects(wrap);
-    wrap.classList.toggle('open', !isOpen);
-    pop.classList.toggle('hide', isOpen);
+    if (!isOpen) {
+      wrap.classList.remove('sel-up');
+      wrap.classList.add('open');
+      pop.classList.remove('hide');
+      const rect = btn.getBoundingClientRect();
+      const popH = Math.min(pop.scrollHeight + 8, 272);
+      const viewportH = window.innerHeight || document.documentElement.clientHeight;
+      const spaceBelow = viewportH - rect.bottom - 12;
+      const spaceAbove = rect.top - 12;
+      const flipUp = spaceBelow < popH && spaceAbove > spaceBelow;
+      wrap.classList.toggle('sel-up', flipUp);
+      wrap.classList.toggle('sel-down-tight', !flipUp && spaceBelow < popH);
+    } else {
+      wrap.classList.remove('open', 'sel-up', 'sel-down-tight');
+      pop.classList.add('hide');
+    }
   });
   pop.addEventListener('click', (e) => {
     const opt = e.target.closest('.sel-opt');
