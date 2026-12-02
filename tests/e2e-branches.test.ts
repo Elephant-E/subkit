@@ -199,3 +199,25 @@ test('未登录不能读 /api/nodes 与 /api/status（防止重复路由绕过�
   assert.equal((await handleRequest(anon('/api/settings'), env)).status, 401);
   assert.equal((await handleRequest(anon('/api/health'), env)).status, 200);
 });
+
+test('解析预览接口：URI / base64 / Clash / 垃圾文本', async () => {
+  const parse = (text: string) => handleRequest(req('/api/parse', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ text }) }), env);
+
+  const uri = await (await parse('ss://YWVzLTI1Ni1nY206cGFzczE@1.1.1.1:8388#A\nbad-line')).json();
+  assert.equal(uri.count, 1);
+  assert.equal(uri.invalid.length, 1);
+  assert.equal(uri.nodes[0].tag, 'A');
+
+  const b64 = Buffer.from('ss://YWVzLTI1Ni1nY206cGFzczE@1.1.1.1:8388#A\nss://YWVzLTI1Ni1nY206cGFzczI@2.2.2.2:8388#B').toString('base64');
+  const encoded = await (await parse(b64)).json();
+  assert.equal(encoded.count, 2);
+
+  const clash = await (await parse('proxies:\n  - name: Y1\n    type: ss\n    server: 3.3.3.3\n    port: 8388\n    cipher: aes-256-gcm\n    password: p\n')).json();
+  assert.equal(clash.format, 'clash-yaml');
+  assert.equal(clash.count, 1);
+  assert.equal(clash.invalid.length, 0);
+
+  const junk = await (await parse('hello world')).json();
+  assert.equal(junk.count, 0);
+  assert.equal((await handleRequest(req('/api/parse', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({}) }), env)).status, 400);
+});

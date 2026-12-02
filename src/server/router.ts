@@ -6,6 +6,8 @@ import { handleBuild } from './routes/build.ts';
 import { handleConfigs } from './routes/configs.ts';
 import { getSettings, putSettings, getSources, putSources } from '../store/settings.ts';
 import { assertPublicTarget, collectNodes, maskPage, serveSubscription } from './subscribe.ts';
+import { detect } from '../fetch/detect.ts';
+import { parseText } from '../parsers/index.ts';
 import { nodeKey } from '../render/node-key.ts';
 import { supportedCount } from '../render/clients.ts';
 import { json, methodNotAllowed, textError } from './http.ts';
@@ -120,6 +122,31 @@ async function route(request: Request, env: Env): Promise<Response> {
 
   if (path.startsWith('/api/') && !(await adminOk(request, env))) {
     return json({ ok: false, message: 'unauthorized' }, 401);
+  }
+
+  if (path === '/api/parse') {
+    if (request.method !== 'POST') return methodNotAllowed('POST');
+    const body = (await request.json().catch(() => null)) as { text?: unknown } | null;
+    if (!body || typeof body.text !== 'string') return json({ ok: false, message: 'text 必须是字符串' }, 400);
+    const raw = body.text.slice(0, 200_000);
+    const detected = detect(raw);
+    const parsed = detected.nodes.length > 0 ? detected.nodes : parseText(detected.text || raw);
+    const isUriLike = detected.fmt === 'uri-list' || detected.fmt === 'base64' || detected.fmt === 'unknown';
+    const source = detected.fmt === 'base64' && detected.text ? detected.text : raw;
+    const lines = isUriLike ? source.split(/\r?\n/).map((x) => x.trim()).filter(Boolean) : [];
+    const invalid = isUriLike ? lines.filter((line) => parseText(line).length === 0) : [];
+    return json({
+      ok: true,
+      format: detected.fmt,
+      count: parsed.length,
+      invalid: invalid.slice(0, 20),
+      nodes: parsed.slice(0, 30).map((n) => ({
+        tag: String(n.tag ?? ''),
+        type: String(n.type ?? ''),
+        server: String(n.server ?? ''),
+        port: Number(n.server_port ?? 0),
+      })),
+    });
   }
 
   if (path === '/api/nodes') {

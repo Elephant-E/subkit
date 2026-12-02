@@ -81,6 +81,10 @@ header.page .sp{flex:1}
 #manual-nodes{width:calc(100% - 24px);margin:12px;height:150px;min-height:150px;font-size:12px;line-height:1.7;padding:10px 12px;
   background:var(--code);border:1px solid var(--border);border-radius:10px;white-space:pre-wrap;word-break:break-all;resize:vertical}
 #manual-nodes::placeholder{color:var(--text-3)}
+.parse-hint{margin:0 12px 12px;padding:8px 10px;border-radius:8px;background:var(--card-2);
+  border:1px solid var(--border);font-size:12px;color:var(--text-2);min-height:32px;line-height:1.6;word-break:break-all}
+.parse-hint.bad{border-color:#5a2a26;color:#ff9a90}
+.parse-hint.ok{border-color:#2c4f3a;color:#8fd3a6}
 #edit-content{height:360px;min-height:220px}
 .card>.body.tight{padding:0}
 textarea{width:100%;height:100%;min-height:120px;resize:none;background:var(--code);
@@ -315,7 +319,9 @@ label.check{display:inline-flex;align-items:center;gap:8px;font-size:13px;color:
         <div class="card-head"><span class="card-title">节点</span><span class="meta">每行一个节点链接，自动保存</span><span class="sp"></span>
           <button class="btn" id="save-manual">保存</button>
         </div>
-        <div class="body tight"><textarea id="manual-nodes" placeholder="ss://…&#10;vmess://…"></textarea></div>
+        <div class="body tight"><textarea id="manual-nodes" placeholder="ss://…&#10;vmess://…&#10;也可以直接粘贴 base64 / Clash YAML / sing-box JSON"></textarea>
+          <div class="parse-hint" id="manual-preview">粘贴后自动解析</div>
+        </div>
       </div>
       <div class="card">
         <div class="card-head"><span class="card-title">节点列表</span><span class="meta" id="node-meta"></span></div>
@@ -996,11 +1002,34 @@ async function saveManual(silent) {
   loadOverview();
 }
 
+let parseTimer = null;
+
+async function previewManual(text) {
+  const box = document.getElementById('manual-preview');
+  if (!box) return;
+  if (!text.trim()) { box.className = 'parse-hint'; box.textContent = '粘贴后自动解析'; return; }
+  const data = await api('/api/parse', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ text }) });
+  if (!data) { box.className = 'parse-hint bad'; box.textContent = '解析请求失败'; return; }
+  if (data.count === 0) {
+    box.className = 'parse-hint bad';
+    box.textContent = '没有解析出节点' + (data.invalid && data.invalid.length ? '，无法识别：' + data.invalid[0].slice(0, 60) : '');
+    return;
+  }
+  const names = (data.nodes || []).map((n) => n.tag).slice(0, 6).join('、');
+  const more = data.count > 6 ? ' 等 ' + data.count + ' 个' : '';
+  box.className = 'parse-hint ok';
+  box.textContent = '识别 ' + data.count + ' 个节点（' + data.format + '）：' + names + more +
+    (data.invalid && data.invalid.length ? '；另有 ' + data.invalid.length + ' 行无法识别' : '');
+}
+
 document.getElementById('manual-nodes').addEventListener('input', () => {
   const el = document.getElementById('manual-nodes');
   el.dataset.touched = '1';
+  const text = el.value;
   clearTimeout(manualTimer);
   manualTimer = setTimeout(() => { saveManual(true); }, 900);
+  clearTimeout(parseTimer);
+  parseTimer = setTimeout(() => { previewManual(text); }, 450);
 });
 
 document.getElementById('save-manual').addEventListener('click', () => saveManual(false));
