@@ -55,7 +55,7 @@ header.page .sp{flex:1}
 .btn:hover{background:var(--hover);border-color:#3d3e45}
 .btn.primary{background:#f0f0f2;border-color:#f0f0f2;color:#0c0c0e;font-weight:550}
 .btn.primary:hover{background:#fff;border-color:#fff}
-.btn.link{border:0;background:none;color:var(--text-2);height:auto;padding:2px 4px}
+.btn.link{border:0;background:none;color:var(--text-2);height:auto;padding:2px 4px;min-width:56px;text-align:center}
 .btn.link:hover{color:var(--text);background:none}
 .btn.link.danger:hover{color:#ff6b60}
 .btn svg{width:14px;height:14px}
@@ -78,6 +78,7 @@ header.page .sp{flex:1}
 .panel .body,.card>.body{flex:0 0 auto;min-height:0;padding:14px 16px}
 #output{min-height:200px;max-height:440px}
 #manual-nodes{height:120px;min-height:120px}
+#edit-content{height:360px;min-height:220px}
 .card>.body.tight{padding:0}
 textarea{width:100%;height:100%;min-height:120px;resize:none;background:var(--code);
   border:1px solid var(--border);border-radius:var(--r-sm);color:var(--text);padding:10px;outline:none;
@@ -225,7 +226,7 @@ label.check{display:inline-flex;align-items:center;gap:8px;font-size:13px;color:
       </button>
       <button data-view="configs">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 7h6M14 7h6M4 17h10M18 17h2"/><circle cx="12" cy="7" r="2"/><circle cx="16" cy="17" r="2"/></svg>
-        配置
+        模板
       </button>
       <button data-view="settings">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.6 1.6 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.6 1.6 0 0 0-1.8-.3 1.6 1.6 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.6 1.6 0 0 0-1-1.5 1.6 1.6 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.6 1.6 0 0 0 .3-1.8 1.6 1.6 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.6 1.6 0 0 0 1.5-1 1.6 1.6 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.6 1.6 0 0 0 1.8.3H9a1.6 1.6 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.6 1.6 0 0 0 1 1.5 1.6 1.6 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.6 1.6 0 0 0-.3 1.8V9a1.6 1.6 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.6 1.6 0 0 0-1.5 1z"/></svg>
@@ -335,16 +336,19 @@ label.check{display:inline-flex;align-items:center;gap:8px;font-size:13px;color:
           <label class="field"><span>mihomo</span><select id="bind-mihomo"></select></label>
         </div>
       </div>
-      <div class="card" class="card fill"><div id="config-list"></div></div>
+      <div class="card fill">
+        <div class="card-head"><span class="card-title">模板列表</span><span class="meta" id="config-count"></span></div>
+        <div class="fill" id="config-list"></div>
+      </div>
     </section>
 
     <section id="view-config-edit" class="view hide">
       <header class="page">
-        <h1 id="edit-title">新建配置</h1><span class="sp"></span>
+        <h1 id="edit-title">新建模板</h1><span class="sp"></span>
         <button class="btn" id="edit-cancel">取消</button>
         <button class="btn primary" id="edit-save">保存</button>
       </header>
-      <div class="card" class="card fill">
+      <div class="card fill">
         <div class="form">
           <label class="field"><span>名称</span><input type="text" id="edit-name"/></label>
           <div class="grid2">
@@ -358,7 +362,7 @@ label.check{display:inline-flex;align-items:center;gap:8px;font-size:13px;color:
               </select>
             </label>
           </div>
-          <label class="field"><span>内容</span><textarea id="edit-content" placeholder="{ }"></textarea></label>
+          <label class="field"><span>内容</span><textarea id="edit-content" class="tall" placeholder="{ }"></textarea></label>
           <div><button class="btn" id="edit-import">导入文件</button>
           <input type="file" id="edit-file" class="hide" accept=".txt,.yaml,.yml,.json"/></div>
         </div>
@@ -371,7 +375,7 @@ label.check{display:inline-flex;align-items:center;gap:8px;font-size:13px;color:
         <button class="btn primary" id="save-settings">保存</button>
       </header>
 
-      <div class="card" class="card scroll">
+      <div class="card scroll">
         <div class="card-head"><span class="card-title">访问</span></div>
         <div class="form">
           <div class="grid2">
@@ -802,13 +806,15 @@ async function loadConfigs() {
   $('bind-mihomo').innerHTML = configOptions(state.settings.mihomoConfigId || '', 'mihomo');
 
   const list = $('config-list');
-  if (!state.configs.length) { list.innerHTML = '<div class="empty">无配置</div>'; return; }
+  const countEl = document.getElementById('config-count');
+  if (countEl) countEl.textContent = state.configs.length + ' 个';
+  if (!state.configs.length) { list.innerHTML = '<div class="empty">还没有模板，点右上角「新建」</div>'; return; }
   list.innerHTML = '<table><thead><tr><th>名称</th><th>内核</th><th>版本</th><th>更新</th><th class="r"></th></tr></thead><tbody>' +
     state.configs.map((c) =>
       '<tr><td class="n">' + esc(c.name) +
       (c.id === state.settings.singboxConfigId || c.id === state.settings.mihomoConfigId ? '<span class="tag">使用中</span>' : '') +
       '</td><td>' + esc(c.core) + '</td><td>' + esc(c.version || '-') + '</td>' +
-      '<td class="mono">' + (c.updatedAt || '').slice(0, 16).replace('T', ' ') + '</td>' +
+      '<td class="mono">' + (c.updatedAt ? new Date(c.updatedAt).toLocaleString('zh-CN', { hour12: false }) : '-') + '</td>' +
       '<td class="r"><button class="btn link" data-edit="' + c.id + '">编辑</button> <button class="btn link danger" data-del="' + c.id + '">删除</button></td></tr>'
     ).join('') + '</tbody></table>';
   list.querySelectorAll('[data-edit]').forEach((b) => b.addEventListener('click', () => openEditor(b.dataset.edit)));
@@ -852,7 +858,7 @@ $('save-bind').addEventListener('click', async () => {
 
 async function openEditor(id) {
   state.editingId = id || null;
-  $('edit-title').textContent = id ? '编辑配置' : '新建配置';
+  $('edit-title').textContent = id ? '编辑模板' : '新建模板';
   if (id) {
     const c = (await (await fetch('/api/configs/' + id)).json()).item;
     $('edit-name').value = c.name; $('edit-core').value = c.core;
