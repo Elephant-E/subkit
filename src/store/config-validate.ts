@@ -13,9 +13,19 @@ function lineCol(text: string, position: number): { line: number; column: number
   return { line: lines.length, column: (lines[lines.length - 1]?.length ?? 0) + 1 };
 }
 
-/** 校验模板内容：sing-box 走 JSON，mihomo 走 YAML；错误信息带行列号。 */
-export function validateConfigText(core: 'singbox' | 'mihomo', text: string): ValidateResult {
+const TEXT_KINDS = ['surge', 'loon', 'quanx', 'surfboard', 'quantumult'];
+
+/** 校验模板内容：sing-box 走 JSON，mihomo 走 YAML，文本客户端检查占位符。 */
+export function validateConfigText(core: string, text: string): ValidateResult {
   const warnings: string[] = [];
+
+  if (TEXT_KINDS.includes(core)) {
+    const warnings: string[] = [];
+    const hasNodes = /\{nodes\}/.test(text) || /\{names\}/.test(text);
+    if (!hasNodes) warnings.push('模板里没有 {nodes} 或 {names}，节点不会被写入');
+    if (!/\{group\}/.test(text)) warnings.push('没有 {group}，分组名不会替换');
+    return { ok: true, warnings: warnings.slice(0, 4), summary: text.split('\n').length + ' 行' };
+  }
 
   if (/^\s*(ss|vmess|vless|trojan|hysteria2?|anytls|tuic):\/\//m.test(text)) {
     return {
@@ -93,11 +103,14 @@ export function validateConfigText(core: 'singbox' | 'mihomo', text: string): Va
 
 /** 格式化模板内容：sing-box 走 JSON 缩进，mihomo 走 YAML 重排。 */
 export function formatConfigText(
-  core: 'singbox' | 'mihomo',
+  core: string,
   text: string,
 ): { ok: true; content: string } | { ok: false; error: { message: string; line?: number; column?: number } } {
   const check = validateConfigText(core, text);
   if (!check.ok) return { ok: false, error: check.error ?? { message: '格式有误' } };
+  if (core !== 'singbox' && core !== 'mihomo') {
+    return { ok: true, content: text.trimEnd() + '\n' };
+  }
   if (core === 'singbox') {
     const data = JSON.parse(text) as unknown;
     return { ok: true, content: JSON.stringify(data, null, 2) + '\n' };

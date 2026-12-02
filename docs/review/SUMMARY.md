@@ -685,3 +685,13 @@
 - 新增 `POST /api/format`：sing-box 用 `JSON.stringify(_, null, 2)`，mihomo 用 `yaml.stringify`（2 空格缩进、不折行）
 - 模板弹窗加「格式化」按钮：格式化后立即重新校验并提示「已格式化为 JSON / YAML」
 - 内容有语法错误时格式化会拒绝，并复用校验的行列号提示
+
+### 每个客户端各自模板（7 类）
+
+- 模板类型扩展为 `singbox / mihomo / surge / loon / quanx / surfboard / quantumult`（`ConfigKind`）
+- 绑定关系改为 `settings.bindings: { kind: configId }`，每类互不影响；旧的 `singboxConfigId / mihomoConfigId` 兼容读取
+- 文本客户端模板支持占位符：`{nodes}` 节点行、`{names}` 节点名、`{group}` 分组名、`{rules}` 规则行、`{wg}` wireguard 段
+- 未绑定则用内置结构；绑定后整份输出换成模板渲染结果
+- 新增 `GET /api/skeleton?kind=` 返回该类型骨架（新建模板时自动填入）
+- 校验/格式化：sing-box=JSON、mihomo=YAML、文本=占位符检查（缺 `{nodes}` 会告警）
+- 实测：绑定自定义 Surge 模板后输出含自定义规则 `DOMAIN-SUFFIX,example.com,节点选择`，Loon 仍用内置结构

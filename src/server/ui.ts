@@ -447,8 +447,8 @@ label.check{display:inline-flex;align-items:center;gap:8px;font-size:13px;color:
         <div class="modal-body">
           <div class="form modal-form">
             <label class="field"><span>名称</span><input type="text" id="edit-name"/></label>
-            <label class="field"><span>内核</span>
-              <select id="edit-core"><option value="singbox">sing-box</option><option value="mihomo">mihomo</option></select>
+            <label class="field"><span>类型</span>
+              <select id="edit-core"><option value="singbox">sing-box</option><option value="mihomo">mihomo</option><option value="surge">Surge</option><option value="loon">Loon</option><option value="quanx">Quantumult X</option><option value="surfboard">Surfboard</option><option value="quantumult">Quantumult</option></select>
             </label>
             <div class="parse-hint full hide" id="core-note"></div>
             <label class="field" id="version-field"><span>版本</span>
@@ -920,10 +920,17 @@ $('save-settings').addEventListener('click', async () => {
   renderLinks();
 });
 
+const KIND_LABEL = {
+  singbox: 'sing-box', mihomo: 'mihomo', surge: 'Surge', loon: 'Loon',
+  quanx: 'Quantumult X', surfboard: 'Surfboard', quantumult: 'Quantumult',
+};
+
 function isBound(c) {
-  return c.core === 'mihomo'
-    ? state.settings.mihomoConfigId === c.id
-    : state.settings.singboxConfigId === c.id;
+  const map = state.settings.bindings || {};
+  if (map[c.core]) return map[c.core] === c.id;
+  if (c.core === 'mihomo') return state.settings.mihomoConfigId === c.id;
+  if (c.core === 'singbox') return state.settings.singboxConfigId === c.id;
+  return false;
 }
 
 function useCell(c) {
@@ -934,13 +941,11 @@ function useCell(c) {
 }
 
 async function bindConfig(id, core, on) {
-  const patch = core === 'mihomo'
-    ? { mihomoConfigId: on ? id : '' }
-    : { singboxConfigId: on ? id : '' };
+  const patch = { bindings: { [core]: on ? id : '' } };
   const data = await api('/api/settings', { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify(patch) });
   if (!data) return false;
   state.settings = data.item;
-  toast(on ? '已设为' + (core === 'mihomo' ? ' mihomo ' : ' sing-box ') + '模板' : '已取消绑定');
+  toast(on ? '已绑定 ' + (KIND_LABEL[core] || core) + ' 模板' : '已取消 ' + (KIND_LABEL[core] || core) + ' 绑定');
   return true;
 }
 
@@ -954,11 +959,11 @@ async function loadConfigs() {
   const countEl = document.getElementById('config-count');
   if (countEl) countEl.textContent = state.configs.length + ' 个';
   if (!state.configs.length) { list.innerHTML = '<div class="empty">还没有模板，点右上角「新建」</div>'; return; }
-  list.innerHTML = '<table><thead><tr><th>名称</th><th>内核</th><th>版本</th><th>更新</th><th class="r">使用</th><th class="r"></th></tr></thead><tbody>' +
+  list.innerHTML = '<table><thead><tr><th>名称</th><th>类型</th><th>版本</th><th>更新</th><th class="r">使用</th><th class="r"></th></tr></thead><tbody>' +
     state.configs.map((c) =>
       '<tr><td class="n">' + esc(c.name) +
       (c.id === state.settings.singboxConfigId || c.id === state.settings.mihomoConfigId ? '<span class="tag">使用中</span>' : '') +
-      '</td><td>' + esc(c.core) + '</td><td>' + esc(c.version || '-') + '</td>' +
+      '</td><td>' + esc(KIND_LABEL[c.core] || c.core) + '</td><td>' + esc(c.version || '-') + '</td>' +
       '<td class="mono">' + (c.updatedAt ? new Date(c.updatedAt).toLocaleString('zh-CN', { hour12: false }) : '-') + '</td>' +
       useCell(c) +
       '<td class="r"><button class="btn link" data-edit="' + esc(c.id) + '">编辑</button> <button class="btn link danger" data-del="' + esc(c.id) + '" data-name="' + esc(c.name) + '">删除</button></td></tr>'
@@ -1003,7 +1008,10 @@ async function openEditor(id) {
     $('edit-version').value = c.version || '1.15'; $('edit-content').value = c.content;
   } else {
     $('edit-name').value = ''; $('edit-core').value = 'singbox';
-    $('edit-version').value = '1.15'; $('edit-content').value = '';
+    $('edit-version').value = '1.15';
+    $('edit-content').value = '';
+    $('edit-content').dataset.skeleton = '1';
+    fillSkeleton('singbox');
   }
   syncVersionField();
   editLastFocused = document.activeElement;
@@ -1022,17 +1030,41 @@ function closeEditModal() {
 }
 
 function syncVersionField() {
-  const isMihomo = $('edit-core').value === 'mihomo';
-  $('version-field').classList.toggle('hide', isMihomo);
+  const kind = $('edit-core').value;
+  const isSingbox = kind === 'singbox';
+  $('version-field').classList.toggle('hide', !isSingbox);
   const note = document.getElementById('core-note');
   if (note) {
-    note.textContent = isMihomo ? 'mihomo 不区分版本，内容按 Clash / mihomo YAML 解析' : '';
-    note.classList.toggle('hide', !isMihomo);
+    const hints = {
+      mihomo: 'mihomo 不区分版本，内容按 Clash / mihomo YAML 解析',
+      surge: '文本客户端模板：{nodes} 节点行、{names} 节点名、{group} 分组名、{rules} 规则行',
+      loon: '文本客户端模板：{nodes} 节点行、{names} 节点名、{group} 分组名、{rules} 规则行',
+      quanx: '文本客户端模板：{nodes} 节点行、{names} 节点名、{group} 分组名、{rules} 规则行',
+      surfboard: '文本客户端模板：{nodes} 节点行、{names} 节点名、{group} 分组名、{rules} 规则行',
+      quantumult: '文本客户端模板：{nodes} 节点行、{names} 节点名、{group} 分组名、{rules} 规则行',
+    };
+    note.textContent = hints[kind] || '';
+    note.classList.toggle('hide', !hints[kind]);
   }
   validateContent();
 }
 
 let validateTimer = null;
+
+async function fillSkeleton(kind) {
+  const ta = $('edit-content');
+  try {
+    const res = await fetch('/api/skeleton?kind=' + encodeURIComponent(kind));
+    const data = await res.json();
+    if (data && data.ok) {
+      ta.value = data.content;
+      ta.dataset.skeleton = '1';
+      validateContent();
+    }
+  } catch {
+    /* 忽略，留空让用户自己写 */
+  }
+}
 
 async function validateContent() {
   const box = document.getElementById('edit-validate');
@@ -1059,8 +1091,10 @@ async function validateContent() {
     return;
   }
   const warn = data.warnings && data.warnings.length ? '；' + data.warnings[0] : '';
+  const kind = $('edit-core').value;
+  const label = kind === 'mihomo' ? 'YAML 正常' : kind === 'singbox' ? 'JSON 正常' : '模板正常';
   box.className = 'parse-hint full ok';
-  box.textContent = ($('edit-core').value === 'mihomo' ? 'YAML 正常' : 'JSON 正常') + warn;
+  box.textContent = label + (data.summary ? '（' + data.summary + '）' : '') + warn;
 }
 
 $('set-version').addEventListener('change', async () => {
@@ -1072,7 +1106,13 @@ $('set-version').addEventListener('change', async () => {
 });
 
 $('new-config').addEventListener('click', () => openEditor(null));
-$('edit-core').addEventListener('change', syncVersionField);
+$('edit-core').addEventListener('change', () => {
+  const ta = $('edit-content');
+  const kind = $('edit-core').value;
+  if (!ta.value.trim() || ta.dataset.skeleton === '1') fillSkeleton(kind);
+  syncVersionField();
+});
+$('edit-content').addEventListener('input', () => { $('edit-content').dataset.skeleton = '0'; });
 $('edit-format').addEventListener('click', async () => {
   const ta = $('edit-content');
   if (!ta.value.trim()) { toast('内容为空', true); return; }

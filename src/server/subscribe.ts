@@ -5,10 +5,10 @@ import { fetchSubscription } from '../fetch/subfetch.ts';
 import { parseText } from '../parsers/index.ts';
 import { detect } from '../fetch/detect.ts';
 import type { ProxyNode } from '../parsers/types.ts';
-import { ConfigNotFoundError, getConfig, type ConfigEntry } from '../store/configs.ts';
+import { ConfigNotFoundError, getConfig, type ConfigEntry, type ConfigKind } from '../store/configs.ts';
 import type { Settings } from '../store/settings.ts';
 import { DEFAULT_SINGBOX, DEFAULT_MIHOMO } from '../render/defaults.ts';
-import { toSurge, toQuanX, toLoon, toSurfboard, toQuantumult, supportedCount } from '../render/clients.ts';
+import { clientBlocks, renderClientTemplate, toSurge, toQuanX, toLoon, toSurfboard, toQuantumult } from '../render/clients.ts';
 import { applyNaming } from '../render/naming.ts';
 import { toUris } from '../render/to-uri.ts';
 import { filterDisabled } from '../render/node-key.ts';
@@ -377,17 +377,20 @@ export async function notify(env: Env, text: string): Promise<void> {
 
 export async function pickConfigByCore(
   env: Env,
-  bound: { singboxConfigId?: string; mihomoConfigId?: string },
-  core: 'singbox' | 'mihomo',
+  bound: { singboxConfigId?: string; mihomoConfigId?: string; bindings?: Record<string, string> },
+  core: ConfigKind,
 ): Promise<ConfigEntry | null> {
-  const id = core === 'mihomo' ? bound.mihomoConfigId : bound.singboxConfigId;
+  const id =
+    bound.bindings?.[core] ??
+    (core === 'mihomo' ? bound.mihomoConfigId : core === 'singbox' ? bound.singboxConfigId : undefined);
   if (!id) return null;
   const config = await getConfig(env.KV, id);
   if (!config) throw new ConfigNotFoundError('绑定的模板不存在');
   return config.core === core ? config : null;
 }
 
-export function buildInputFor(config: ConfigEntry | null, core: 'singbox' | 'mihomo', nodes: ProxyNode[], version?: string) {
+export function buildInputFor(config: ConfigEntry | null, kind: ConfigKind, nodes: ProxyNode[], version?: string) {
+  const core: 'singbox' | 'mihomo' = kind === 'mihomo' ? 'mihomo' : 'singbox';
   const tpl = config ? config.content : null;
   return {
     core,
@@ -472,13 +475,16 @@ export async function serveSubscription(
   }
 
   if (target === 'surge' || target === 'quanx' || target === 'loon' || target === 'surfboard' || target === 'quantumult') {
-    const text =
+    const builtin =
       target === 'surge' ? toSurge(named, group) :
       target === 'quanx' ? toQuanX(named, group) :
       target === 'loon' ? toLoon(named, group) :
       target === 'surfboard' ? toSurfboard(named, group) : toQuantumult(named, group);
-    if (!text) return textError(422, 'unsupported nodes for ' + target);
-    const ok = supportedCount(target, named);
+    if (!builtin) return textError(422, 'unsupported nodes for ' + target);
+    const tplConfig = await pickConfigByCore(env, settings, target);
+    const blocks = clientBlocks(target, named, group);
+    const text = tplConfig ? renderClientTemplate(tplConfig.content, blocks) : builtin;
+    const ok = blocks.count;
     headers['x-subkit-nodes'] = String(ok);
     headers['x-subkit-skipped'] = String(named.length - ok);
     await recordRequest({ ...logBase, at: new Date().toISOString(), nodes: ok, skipped: named.length - ok, ms: Date.now() - started }, env.KV);

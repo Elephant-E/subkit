@@ -1,9 +1,12 @@
 import {
+  CONFIG_KINDS,
   ConfigNotFoundError,
   deleteConfig,
   getConfig,
+  isConfigKind,
   listConfigs,
   saveConfig,
+  validateTextConfig,
   validateConfig,
   validateYamlConfig,
   type ConfigEntry,
@@ -30,12 +33,15 @@ export async function handleConfigs(request: Request, env: Env, id?: string): Pr
     }
     if (body.name.trim().length > 60) return json({ ok: false, message: 'name 最长 60 字符' }, 400);
     if (typeof body.content !== 'string') return json({ ok: false, message: 'content 必须是字符串' }, 400);
-    if (body.core !== undefined && body.core !== 'singbox' && body.core !== 'mihomo') {
-      return json({ ok: false, message: 'core 只能是 singbox 或 mihomo' }, 400);
+    if (body.core !== undefined && !isConfigKind(body.core)) {
+      return json({ ok: false, message: 'core 只能是 ' + CONFIG_KINDS.join(' / ') }, 400);
     }
-    const check = body.core === 'mihomo' ? validateYamlConfig(body.content) : validateConfig(body.content);
+    const core = body.core ?? 'singbox';
+    const check =
+      core === 'mihomo' ? validateYamlConfig(body.content)
+        : core === 'singbox' ? validateConfig(body.content)
+          : validateTextConfig(body.content);
     if (!check.ok) return json({ ok: false, message: check.message }, 400);
-    const core = body.core === 'mihomo' ? 'mihomo' : 'singbox';
     const allowed = ['1.11', '1.12', '1.13', '1.14', '1.15'];
     const version = core === 'singbox' ? (allowed.includes(String(body.version)) ? String(body.version) : '1.15') : undefined;
     try {

@@ -9,6 +9,8 @@ import { assertPublicTarget, collectNodes, maskPage, serveSubscription } from '.
 import { detect } from '../fetch/detect.ts';
 import { parseText } from '../parsers/index.ts';
 import { formatConfigText, validateConfigText } from '../store/config-validate.ts';
+import { isConfigKind } from '../store/configs.ts';
+import { TEMPLATE_SKELETONS } from '../render/defaults.ts';
 import { nodeKey } from '../render/node-key.ts';
 import { supportedCount } from '../render/clients.ts';
 import { json, methodNotAllowed, textError } from './http.ts';
@@ -117,11 +119,18 @@ async function route(request: Request, env: Env): Promise<Response> {
 
   if (path === '/api/health') return json({ ok: true });
 
+  if (path === '/api/skeleton') {
+    if (request.method !== 'GET') return methodNotAllowed('GET');
+    const kind = url.searchParams.get('kind') ?? 'singbox';
+    const content = TEMPLATE_SKELETONS[kind] ?? TEMPLATE_SKELETONS.singbox;
+    return json({ ok: true, kind, content });
+  }
+
   if (path === '/api/validate') {
     if (request.method !== 'POST') return methodNotAllowed('POST');
     const body = (await request.json().catch(() => null)) as { core?: unknown; content?: unknown } | null;
     if (!body || typeof body.content !== 'string') return json({ ok: false, message: 'content 必须是字符串' }, 400);
-    const core = body.core === 'mihomo' ? 'mihomo' : 'singbox';
+    const core = isConfigKind(body.core) ? body.core : 'singbox';
     const text = body.content;
     if (!text.trim()) return json({ ok: true, empty: true, message: '内容为空' });
     const result = validateConfigText(core, text);
@@ -132,7 +141,7 @@ async function route(request: Request, env: Env): Promise<Response> {
     if (request.method !== 'POST') return methodNotAllowed('POST');
     const body = (await request.json().catch(() => null)) as { core?: unknown; content?: unknown } | null;
     if (!body || typeof body.content !== 'string') return json({ ok: false, message: 'content 必须是字符串' }, 400);
-    const core = body.core === 'mihomo' ? 'mihomo' : 'singbox';
+    const core = isConfigKind(body.core) ? body.core : 'singbox';
     const out = formatConfigText(core, body.content);
     if (!out.ok) return json({ ok: false, core, error: out.error });
     return json({ ok: true, core, content: out.content });

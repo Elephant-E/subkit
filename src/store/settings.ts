@@ -7,6 +7,7 @@ export type Settings = {
   version?: number;
   singboxConfigId?: string;
   mihomoConfigId?: string;
+  bindings?: Record<string, string>;
   groupName?: string;
   mask?: { mode: 'off' | 'nginx' | 'redirect' | 'proxy'; target?: string };
   naming?: { emoji?: boolean; prefix?: boolean; sort?: boolean };
@@ -67,6 +68,22 @@ function num(v: unknown): number | undefined {
   return Number.isFinite(n) && n >= 0 ? Math.min(n, 1e10) : undefined;
 }
 
+function mergeBindings(
+  cur: Record<string, string> | undefined,
+  input: unknown,
+): Record<string, string> | undefined {
+  if (input === undefined) return cur;
+  if (!input || typeof input !== 'object') return cur;
+  const next: Record<string, string> = { ...(cur ?? {}) };
+  for (const [k, v] of Object.entries(input as Record<string, unknown>)) {
+    if (typeof v === 'string') {
+      if (v) next[k] = v;
+      else delete next[k];
+    }
+  }
+  return next;
+}
+
 export async function putSettings(kv: KV, input: Partial<Settings>): Promise<Settings> {
   return withLock('settings', () => writeSettings(kv, input));
 }
@@ -93,6 +110,7 @@ async function mergeWrite(kv: KV, input: Partial<Settings>): Promise<Settings | 
     token: str(input.token) ?? cur.token,
     singboxConfigId: input.singboxConfigId !== undefined ? str(input.singboxConfigId) : cur.singboxConfigId,
     mihomoConfigId: input.mihomoConfigId !== undefined ? str(input.mihomoConfigId) : cur.mihomoConfigId,
+    bindings: mergeBindings(cur.bindings, input.bindings),
     groupName: plain(input.groupName, 60) ?? cur.groupName,
     mask: {
       mode: maskMode as 'off' | 'nginx' | 'redirect' | 'proxy',

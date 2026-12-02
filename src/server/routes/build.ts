@@ -1,4 +1,5 @@
 import { build } from '../../pipeline.ts';
+import type { ConfigKind } from '../../store/configs.ts';
 import { getConfig, validateConfig, validateYamlConfig, type ConfigEntry } from '../../store/configs.ts';
 import { getSettings } from '../../store/settings.ts';
 import { buildInputFor, collectNodes } from '../subscribe.ts';
@@ -65,7 +66,9 @@ export async function handleBuild(request: Request, env: Env): Promise<Response>
   }
 
   const settingsForBuild = settingsNow;
-  const core = config ? config.core : body.core === 'mihomo' ? 'mihomo' : 'singbox';
+  const core: ConfigKind = config
+    ? config.core
+    : body.core === 'mihomo' ? 'mihomo' : 'singbox';
   const version = config?.version || settingsForBuild.defaultVersion || '1.15';
   let out;
   try {

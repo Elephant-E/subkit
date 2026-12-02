@@ -2,10 +2,17 @@ import { parse as parseYaml } from 'yaml';
 import type { KV } from './kv.ts';
 import { newId, withLock } from './kv.ts';
 
+export const CONFIG_KINDS = ['singbox', 'mihomo', 'surge', 'loon', 'quanx', 'surfboard', 'quantumult'] as const;
+export type ConfigKind = (typeof CONFIG_KINDS)[number];
+
+export function isConfigKind(v: unknown): v is ConfigKind {
+  return typeof v === 'string' && (CONFIG_KINDS as readonly string[]).includes(v);
+}
+
 export type ConfigEntry = {
   id: string;
   name: string;
-  core: 'singbox' | 'mihomo';
+  core: ConfigKind;
   version?: string;
   content: string;
   createdAt: string;
@@ -29,6 +36,13 @@ export function validateYamlConfig(content: string): { ok: boolean; message?: st
   } catch (err) {
     return { ok: false, message: `不是合法 YAML: ${(err as Error).message}` };
   }
+}
+
+export function validateTextConfig(content: string): { ok: boolean; message?: string } {
+  const text = content.trim();
+  if (!text) return { ok: false, message: '内容为空' };
+  if (text.length > 200_000) return { ok: false, message: '内容过大' };
+  return { ok: true };
 }
 
 export function validateConfig(content: string): { ok: boolean; message?: string } {
@@ -60,7 +74,7 @@ export async function getConfig(kv: KV, id: string): Promise<ConfigEntry | null>
 
 async function writeConfig(
   kv: KV,
-  input: { id?: string; name: string; core: 'singbox' | 'mihomo'; version?: string; content: string },
+  input: { id?: string; name: string; core: ConfigKind; version?: string; content: string },
   now: string,
 ): Promise<ConfigEntry> {
   const existing = input.id ? await getConfig(kv, input.id) : null;
@@ -81,7 +95,7 @@ async function writeConfig(
 
 export async function saveConfig(
   kv: KV,
-  input: { id?: string; name: string; core: 'singbox' | 'mihomo'; version?: string; content: string },
+  input: { id?: string; name: string; core: ConfigKind; version?: string; content: string },
 ): Promise<ConfigEntry> {
   const now = new Date().toISOString();
   if (input.id) return withLock(`config:${input.id}`, () => writeConfig(kv, input, now));

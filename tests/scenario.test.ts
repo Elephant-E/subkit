@@ -4,7 +4,10 @@ import { parseLine } from '../src/parsers/index.ts';
 import { applyNaming } from '../src/render/naming.ts';
 import { buildSingbox } from '../src/render/singbox.ts';
 import { buildMihomo } from '../src/render/mihomo.ts';
-import { toSurge, toLoon, toQuanX, toSurfboard, toQuantumult, supportedCount } from '../src/render/clients.ts';
+import { clientBlocks, renderClientTemplate, toSurge, toLoon, toQuanX, toSurfboard, toQuantumult, supportedCount } from '../src/render/clients.ts';
+import { MemoryKV } from '../src/store/kv.ts';
+import { getSettings, putSettings } from '../src/store/settings.ts';
+import { saveConfig } from '../src/store/configs.ts';
 import { DEFAULT_SINGBOX, DEFAULT_MIHOMO } from '../src/render/defaults.ts';
 import type { ProxyNode } from '../src/parsers/types.ts';
 
@@ -98,4 +101,31 @@ test('REALITY 节点在 QuanX 被跳过，在 Surge/Loon 保留', () => {
   assert.equal(supportedCount('quanx', [reality]), 0);
   assert.equal(supportedCount('surge', [reality]), 1);
   assert.equal(supportedCount('loon', [reality]), 1);
+});
+
+test('每个客户端都可以有自己的模板（Surge 覆盖内置结构）', async () => {
+  const env = { KV: new MemoryKV(), ADMIN_PATH: 'panel' } as never;
+  const kv = (env as unknown as { KV: MemoryKV }).KV;
+  await putSettings(kv, { enabled: true, token: 'tk', groupName: '节点选择' });
+
+  const content = '[Proxy]\n{nodes}\n\n[Proxy Group]\n{group} = select, {names}\n\n[Rule]\nDOMAIN-SUFFIX,example.com,{group}\nFINAL,{group}\n';
+  const saved = await saveConfig(kv, { name: '自定义 Surge', core: 'surge', content });
+  await putSettings(kv, { bindings: { surge: saved.id } });
+
+  const nodes = [
+    { type: 'shadowsocks', tag: '香港 01', server: '1.1.1.1', server_port: 8388, method: 'aes-256-gcm', password: 'p' },
+    { type: 'trojan', tag: '德国 01', server: 'de.example.com', server_port: 443, password: 'pw', tls: { enabled: true, server_name: 'de.example.com' } },
+  ] as never;
+
+  const settings = await getSettings(kv);
+  assert.equal(settings.bindings?.surge, saved.id);
+
+  const blocks = clientBlocks('surge', nodes, '节点选择');
+  const text = renderClientTemplate(content, blocks);
+  assert.match(text, /DOMAIN-SUFFIX,example\.com,节点选择/);
+  assert.match(text, /香港 01 = ss, 1\.1\.1\.1, 8388/);
+  assert.match(text, /节点选择 = select, 香港 01, 德国 01/);
+
+  // 其它客户端不受影响，仍走内置结构
+  assert.match(toLoon(nodes, '节点选择'), /\[Proxy Group\]/);
 });

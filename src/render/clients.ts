@@ -375,7 +375,16 @@ function renameLine(format: Format, line: string, from: string, to: string): str
   return line.replace(new RegExp(`^${esc}(?=\\s*=)`), to);
 }
 
-function build(nodes: ProxyNode[], group: string, fn: (n: ProxyNode) => string | null, format: Format): string {
+export type ClientBlocks = {
+  nodes: string;
+  names: string;
+  group: string;
+  rules: string;
+  wg: string;
+  count: number;
+};
+
+function collect(nodes: ProxyNode[], fn: (n: ProxyNode) => string | null, format: Format) {
   const lines: string[] = [];
   const names: string[] = [];
   const sections: string[] = [];
@@ -397,6 +406,36 @@ function build(nodes: ProxyNode[], group: string, fn: (n: ProxyNode) => string |
     names.push(finalName);
     if (node.type === 'wireguard') sections.push(wgSection({ ...node, tag: finalName }));
   }
+  return { lines, names, sections };
+}
+
+/** 取出各客户端模板可用的片段，供「每个客户端各自模板」替换占位符。 */
+export function clientBlocks(format: Format, nodes: ProxyNode[], group: string): ClientBlocks {
+  const fn = RENDERERS[format];
+  const { lines, names, sections } = collect(nodes, fn, format);
+  const rules = format === 'quanx' ? `final, ${group}` : `FINAL,${group}`;
+  return {
+    nodes: lines.join('\n'),
+    names: names.join(', '),
+    group,
+    rules,
+    wg: sections.join('\n'),
+    count: names.length,
+  };
+}
+
+/** 用占位符渲染客户端模板：{nodes} {names} {group} {rules} {wg} */
+export function renderClientTemplate(template: string, blocks: ClientBlocks): string {
+  return template
+    .replace(/\{nodes\}/g, blocks.nodes)
+    .replace(/\{names\}/g, blocks.names)
+    .replace(/\{group\}/g, blocks.group)
+    .replace(/\{rules\}/g, blocks.rules)
+    .replace(/\{wg\}/g, blocks.wg);
+}
+
+function build(nodes: ProxyNode[], group: string, fn: (n: ProxyNode) => string | null, format: Format): string {
+  const { lines, names, sections } = collect(nodes, fn, format);
   if (names.length === 0) return '';
 
   if (format === 'surfboard') {
