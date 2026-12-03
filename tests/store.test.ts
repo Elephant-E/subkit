@@ -150,3 +150,22 @@ test('旧数据里的 naming 字段会被清理掉', async () => {
   assert.equal(Object.prototype.hasOwnProperty.call(raw, 'naming'), false);
   assert.equal(raw.token, 'abc');
 });
+
+test('源状态：删除源后陈旧状态被清理，读取只返回当前源', async () => {
+  const { saveSourceStatus, listSourceStatus, pruneSourceStatus } = await import('../src/server/status.ts');
+  const kv = new MemoryKV();
+  const a = 'https://a.example/1';
+  const b = 'https://b.example/2';
+  await saveSourceStatus(kv, a, { nodes: 3, ok: true });
+  await saveSourceStatus(kv, b, { nodes: 0, ok: false, error: 'HTTP 403' });
+  assert.equal((await listSourceStatus(kv)).length, 2);
+
+  // 只保留 a：b 被视为过期
+  assert.equal((await listSourceStatus(kv, [a])).length, 1);
+  assert.equal((await listSourceStatus(kv, [a]))[0].ok, true);
+
+  const removed = await pruneSourceStatus(kv, [a]);
+  assert.equal(removed, 1);
+  assert.equal((await listSourceStatus(kv)).length, 1);
+  assert.equal((await listSourceStatus(kv))[0].host, 'a.example/1');
+});

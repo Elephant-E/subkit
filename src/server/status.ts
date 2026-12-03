@@ -77,9 +77,29 @@ export async function saveSourceStatus(
   }
 }
 
-export async function listSourceStatus(kv: KV): Promise<SourceStatus[]> {
+/** 删除已不在订阅源列表里的历史状态（换源/删源后不留幽灵条目）。 */
+export async function pruneSourceStatus(kv: KV | undefined, urls: string[]): Promise<number> {
+  if (!kv) return 0;
+  const keep = new Set(await Promise.all(urls.map((u) => srcKey(u))));
+  let removed = 0;
   try {
-    const keys = await kv.list(SRC_PREFIX);
+    for (const key of await kv.list(SRC_PREFIX)) {
+      if (keep.has(key)) continue;
+      await kv.delete(key);
+      removed += 1;
+    }
+  } catch {
+    /* 清理失败不影响主流程 */
+  }
+  return removed;
+}
+
+/** 传入 urls 时只返回这些源的状态，防止已删除源的历史条目混进面板。 */
+export async function listSourceStatus(kv: KV, urls?: string[]): Promise<SourceStatus[]> {
+  try {
+    const keepSet = new Set(urls ? await Promise.all(urls.map((u) => srcKey(u))) : []);
+    const all = await kv.list(SRC_PREFIX);
+    const keys = urls ? all.filter((k) => keepSet.has(k)) : all;
     const out: SourceStatus[] = [];
     for (const key of keys) {
       const raw = await kv.get(key);

@@ -1,5 +1,6 @@
 import { getSettings, publicSettings, putSettings, getSources, putSources } from '../../../store/settings.ts';
 import { assertPublicTarget } from '../../ssrf.ts';
+import { pruneSourceStatus } from '../../status.ts';
 import { json, methodNotAllowed } from '../../http.ts';
 import type { Env } from '../../env.ts';
 
@@ -35,7 +36,9 @@ export async function handleSettings(request: Request, env: Env, path: string): 
       const body = (await request.json().catch(() => null)) as { sources?: unknown } | null;
       if (!body || !Array.isArray(body.sources)) return json({ ok: false, message: 'sources 必须是数组' }, 400);
       const sources = body.sources.filter((x): x is string => typeof x === 'string' && x.trim() !== '');
-      return json({ ok: true, items: await putSources(env.KV, sources) });
+      const items = await putSources(env.KV, sources);
+      await pruneSourceStatus(env.KV, items);
+      return json({ ok: true, items });
     }
   }
   return null;

@@ -62,7 +62,8 @@ export async function handleNodes(request: Request, env: Env, url: URL, path: st
 
   if (path === '/api/status') {
     if (request.method !== 'GET') return methodNotAllowed('GET');
-    const [sourceStatus, sources] = await Promise.all([listSourceStatus(env.KV), getSources(env.KV)]);
+    const sources = await getSources(env.KV);
+    const sourceStatus = await listSourceStatus(env.KV, sources);
     const settingsNow = await getSettings(env.KV);
     return json({
       ok: true,
