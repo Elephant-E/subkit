@@ -80,16 +80,6 @@ export async function serveSubscription(
   const uaVersion = adaptive ? versionFromUA(ua) : null;
   const version = target === 'singbox' ? (wantedVersion ?? uaVersion ?? undefined) : undefined;
 
-  // 临时诊断：记录最近一次订阅请求的 UA 与判定结果
-  void env.KV.put('diag:ua', JSON.stringify({
-    ua,
-    version: version ?? null,
-    target,
-    adaptive,
-    query: url.search,
-    at: Date.now(),
-  })).catch(() => undefined);
-
   const output = await RENDERERS[target]({ env, settings, target, named, links, group, version });
   if (output instanceof Response) return output;
 

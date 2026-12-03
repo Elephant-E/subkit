@@ -33,7 +33,11 @@ export function versionFromQuery(url: URL): SingboxVersion | null | 'invalid' {
 
 /** sing-box 系客户端 UA 里的版本号（SFA/1.11.0、SFI/1.12.3、sing-box 1.14…）；低于 1.11 按 1.11 处理。 */
 export function versionFromUA(ua: string): SingboxVersion | null {
-  const m = ua.match(/(?:SFA|SFI|SFM|sing-?box|karing|hiddify)[\s/v]*([0-9]+\.[0-9]+)/i);
+  const brand = /(SFA|SFI|SFM|sing-?box|karing|hiddify)/i.test(ua);
+  if (!brand) return null;
+  // 「SFI/1.12.3」「sing-box 1.14.7」直接带版本；「SFM (1.13.9)」这种只取 UA 里第一个版本号
+  const m = ua.match(/(?:SFA|SFI|SFM|sing-?box|karing|hiddify)[\s/v(]*([0-9]+\.[0-9]+)/i)
+    ?? ua.match(/([0-9]+\.[0-9]+)/);
   if (!m) return null;
   const raw = m[1];
   const supported = VERSIONS.find((v) => Number(v) >= Number(raw));

@@ -45,3 +45,12 @@ test('UA 里嗅探 sing-box 版本', async () => {
   assert.equal(versionFromUA('SFM/1.20.0'), '1.15');
   assert.equal(versionFromUA('Mozilla/5.0'), null);
 });
+
+test('UA 版本匹配覆盖各家写法（含括号形式）', async () => {
+  const { versionFromUA } = await import('../src/server/targets.ts');
+  assert.equal(versionFromUA('SFI (sing-box 1.14.7; language zh-Hans_HK)'), '1.14');
+  assert.equal(versionFromUA('SFM (1.13.9)'), '1.13');
+  assert.equal(versionFromUA('SFA (sing-box 1.11.0; language zh-Hans)'), '1.11');
+  assert.equal(versionFromUA('karing 1.12.0'), '1.12');
+  assert.equal(versionFromUA('Go-http-client/2.0'), null);
+});
