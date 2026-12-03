@@ -1,6 +1,5 @@
-import { parseText } from '../parsers/index.ts';
 import type { ProxyNode } from '../parsers/types.ts';
-import { detect } from '../fetch/detect.ts';
+import { ingest } from './ingest.ts';
 import { MAX_NODES } from '../pipeline.ts';
 import { fetchSubscription } from '../fetch/subfetch.ts';
 import { saveSourceStatus } from './status.ts';
@@ -85,7 +84,7 @@ export async function collectNodes(
   let userinfo: string | null = null;
 
   for (const link of manual) {
-    const parsedManual = parseText(link);
+    const parsedManual = ingest(link).nodes;
     if (parsedManual.length > 0) nodes.push(...parsedManual.map((n) => ({ ...n, origin: 'manual' })));
     else if (link.trim()) links.push(link.trim());
   }
@@ -104,7 +103,7 @@ export async function collectNodes(
       remote.push(src);
       continue;
     }
-    nodes.push(...parseText(src).map((n) => ({ ...n, origin: 'inline' })));
+    nodes.push(...ingest(src).nodes.map((n) => ({ ...n, origin: 'inline' })));
     links.push(...src.split(/\r?\n/).map((x) => x.trim()).filter(Boolean));
   }
 
@@ -123,8 +122,7 @@ export async function collectNodes(
       batch.map(async (src) => {
         const cached = noCache ? null : await readCache(kv, src);
         if (cached && Date.now() - cached.ts < CACHE_TTL_MS) {
-          const cachedDetect = detect(cached.text);
-          const nodes = cachedDetect.nodes.length > 0 ? cachedDetect.nodes : parseText(cached.text);
+          const nodes = ingest(cached.text).nodes;
           return {
             src,
             r: { ok: nodes.length > 0, fmt: cached.fmt, text: cached.text, nodes, status: 200, attempts: [], userinfo: cached.userinfo ?? null },
@@ -135,8 +133,7 @@ export async function collectNodes(
         if (!r.ok || r.text.length === 0) {
           const stale = cached && Date.now() - cached.ts < CACHE_STALE_MS ? cached : null;
           if (stale) {
-            const staleDetect = detect(stale.text);
-            const nodes = staleDetect.nodes.length > 0 ? staleDetect.nodes : parseText(stale.text);
+            const nodes = ingest(stale.text).nodes;
             if (nodes.length > 0) {
               return {
                 src,
@@ -159,7 +156,7 @@ export async function collectNodes(
       continue;
     }
     if (r.userinfo && !userinfo) userinfo = r.userinfo;
-    const parsed = r.nodes.length > 0 ? r.nodes : parseText(r.text);
+    const parsed = r.nodes.length > 0 ? r.nodes : ingest(r.text).nodes;
     if (parsed.length === 0) {
       failed.push(src);
       detail.push({ url: src, fmt: r.fmt, size: r.text.length, attempts: r.attempts });

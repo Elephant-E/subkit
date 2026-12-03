@@ -40,6 +40,8 @@ export type ProxyNode = {
   server?: string;
   server_port?: number;
   [key: string]: unknown;
+  /** 来源：'manual' 手动节点、'inline' 内联文本，或订阅源的 host */
+  origin?: string;
   detour?: string;
   tls?: Tls;
   transport?: Transport;

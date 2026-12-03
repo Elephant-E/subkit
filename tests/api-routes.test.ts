@@ -92,14 +92,26 @@ test('未知 /api 路径 404，未鉴权 401', async () => {
   assert.equal((await handleRequest(anon, env)).status, 401);
 });
 
-test('POST /api/extract 从 YAML/JSON 里抽取可复用链接', async () => {
+test('POST /api/parse 同时返回可导入链接', async () => {
   const yaml = 'proxies:\n  - name: A\n    type: ss\n    server: 1.1.1.1\n    port: 8388\n    cipher: aes-256-gcm\n    password: p\n';
-  const data = await json(await handleRequest(await req('/api/extract', { method: 'POST', body: JSON.stringify({ text: yaml }) }), env));
+  const data = await json(await handleRequest(await req('/api/parse', { method: 'POST', body: JSON.stringify({ text: yaml }) }), env));
   assert.equal(data.ok, true);
   assert.equal(data.count, 1);
+  assert.equal(data.exported, 1);
   assert.match(String((data.uris as unknown as string[])[0]), /^ss:\/\//);
 
   const jsonCfg = JSON.stringify({ outbounds: [{ type: 'shadowsocks', tag: 'B', server: '2.2.2.2', server_port: 8388, method: 'aes-256-gcm', password: 'p' }] });
-  const data2 = await json(await handleRequest(await req('/api/extract', { method: 'POST', body: JSON.stringify({ text: jsonCfg }) }), env));
+  const data2 = await json(await handleRequest(await req('/api/parse', { method: 'POST', body: JSON.stringify({ text: jsonCfg }) }), env));
   assert.equal(data2.count, 1);
+});
+
+test('ingest：URI 列表 / base64 / Clash / sing-box 都能统一成节点', async () => {
+  const { ingest, importableUris } = await import('../src/server/ingest.ts');
+  const uri = 'ss://YWVzLTI1Ni1nY206cGFzczE@1.1.1.1:8388#A';
+  assert.equal(ingest(uri).nodes.length, 1);
+  assert.equal(ingest(Buffer.from(uri).toString('base64')).nodes.length, 1);
+  const clash = 'proxies:\n  - name: B\n    type: ss\n    server: 2.2.2.2\n    port: 8388\n    cipher: aes-256-gcm\n    password: p\n';
+  assert.equal(ingest(clash).nodes.length, 1);
+  assert.equal(importableUris(ingest(clash).nodes).length, 1);
+  assert.equal(ingest('这不是节点').nodes.length, 0);
 });

@@ -80,7 +80,7 @@ $('node-file').addEventListener('change', async (e) => {
   if (!f) return;
   const text = await f.text();
   input.value = '';
-  const data = await api('/api/extract', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ text }) });
+  const data = await api('/api/parse', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ text }) });
   if (!data) return;
   if (!data.count) { toast('文件里没有可识别的节点', true); return; }
   const box = $('manual-nodes');

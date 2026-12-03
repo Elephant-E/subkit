@@ -1,12 +1,10 @@
 import { TEMPLATE_SKELETONS } from '../../../render/defaults.ts';
 import { formatConfigText, validateConfigText } from '../../../store/config-validate.ts';
 import { isConfigKind } from '../../../store/configs.ts';
-import { detect } from '../../../fetch/detect.ts';
 import { fetchSubscription } from '../../../fetch/subfetch.ts';
 import { checkTarget } from '../../ssrf.ts';
 import { getSettings } from '../../../store/settings.ts';
-import { parseText } from '../../../parsers/index.ts';
-import { toUris } from '../../../render/to-uri.ts';
+import { importableUris, ingest } from '../../ingest.ts';
 import { json, methodNotAllowed } from '../../http.ts';
 import type { Env } from '../../env.ts';
 
@@ -39,17 +37,6 @@ export async function handleTools(request: Request, env: Env, url: URL, path: st
     return json({ ok: true, core, content: out.content });
   }
 
-  if (path === '/api/extract') {
-    if (request.method !== 'POST') return methodNotAllowed('POST');
-    const body = (await request.json().catch(() => null)) as { text?: unknown } | null;
-    if (!body || typeof body.text !== 'string') return json({ ok: false, message: 'text 必须是字符串' }, 400);
-    const raw = body.text.slice(0, 4 * 1024 * 1024);
-    const detected = detect(raw);
-    const nodes = detected.nodes.length > 0 ? detected.nodes : parseText(detected.text || raw);
-    const uris = toUris(nodes);
-    return json({ ok: true, format: detected.fmt, count: nodes.length, exported: uris.length, uris });
-  }
-
   if (path === '/api/source-test') {
     if (request.method !== 'POST') return methodNotAllowed('POST');
     const body = (await request.json().catch(() => null)) as { url?: unknown } | null;
@@ -74,19 +61,16 @@ export async function handleTools(request: Request, env: Env, url: URL, path: st
     if (request.method !== 'POST') return methodNotAllowed('POST');
     const body = (await request.json().catch(() => null)) as { text?: unknown } | null;
     if (!body || typeof body.text !== 'string') return json({ ok: false, message: 'text 必须是字符串' }, 400);
-    const raw = body.text.slice(0, 200_000);
-    const detected = detect(raw);
-    const parsed = detected.nodes.length > 0 ? detected.nodes : parseText(detected.text || raw);
-    const isUriLike = detected.fmt === 'uri-list' || detected.fmt === 'base64' || detected.fmt === 'unknown';
-    const source = detected.fmt === 'base64' && detected.text ? detected.text : raw;
-    const lines = isUriLike ? source.split(/\r?\n/).map((x) => x.trim()).filter(Boolean) : [];
-    const invalid = isUriLike ? lines.filter((line) => parseText(line).length === 0) : [];
+    const result = ingest(body.text);
+    const uris = importableUris(result.nodes);
     return json({
       ok: true,
-      format: detected.fmt,
-      count: parsed.length,
-      invalid: invalid.slice(0, 20),
-      nodes: parsed.slice(0, 30).map((n) => ({
+      format: result.format,
+      count: result.nodes.length,
+      exported: uris.length,
+      invalid: result.invalid.slice(0, 20),
+      uris,
+      nodes: result.nodes.slice(0, 30).map((n) => ({
         tag: String(n.tag ?? ''),
         type: String(n.type ?? ''),
         server: String(n.server ?? ''),

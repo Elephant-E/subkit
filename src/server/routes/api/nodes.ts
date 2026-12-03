@@ -31,7 +31,7 @@ export async function handleNodes(request: Request, env: Env, url: URL, path: st
         type: String(n.type ?? ''),
         server: String(n.server ?? ''),
         port: Number(n.server_port ?? 0),
-        origin: String((n as { origin?: string }).origin ?? ''),
+        origin: String(n.origin ?? ''),
         transport: String((n.transport as { type?: string } | undefined)?.type ?? ''),
         tls: Boolean(n.tls?.enabled),
         disabled: disabled.has(key),
