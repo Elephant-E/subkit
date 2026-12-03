@@ -73,6 +73,23 @@ async function saveManual(silent) {
   loadOverview();
 }
 
+$('pick-node-file').addEventListener('click', () => $('node-file').click());
+$('node-file').addEventListener('change', async (e) => {
+  const input = e.target;
+  const f = input.files && input.files[0];
+  if (!f) return;
+  const text = await f.text();
+  input.value = '';
+  const data = await api('/api/extract', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ text }) });
+  if (!data) return;
+  if (!data.count) { toast('文件里没有可识别的节点', true); return; }
+  const box = $('manual-nodes');
+  const existing = box.value.split(NL).map((x) => x.trim()).filter(Boolean);
+  const merged = Array.from(new Set([...existing, ...(data.uris || [])]));
+  box.value = merged.join(NL);
+  toast('已导入 ' + data.exported + ' 个节点，记得点保存');
+});
+
 let parseTimer = null;
 
 let lastParseToast = '';

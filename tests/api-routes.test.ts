@@ -91,3 +91,15 @@ test('未知 /api 路径 404，未鉴权 401', async () => {
   const anon = new Request('http://localhost/api/clients');
   assert.equal((await handleRequest(anon, env)).status, 401);
 });
+
+test('POST /api/extract 从 YAML/JSON 里抽取可复用链接', async () => {
+  const yaml = 'proxies:\n  - name: A\n    type: ss\n    server: 1.1.1.1\n    port: 8388\n    cipher: aes-256-gcm\n    password: p\n';
+  const data = await json(await handleRequest(await req('/api/extract', { method: 'POST', body: JSON.stringify({ text: yaml }) }), env));
+  assert.equal(data.ok, true);
+  assert.equal(data.count, 1);
+  assert.match(String((data.uris as unknown as string[])[0]), /^ss:\/\//);
+
+  const jsonCfg = JSON.stringify({ outbounds: [{ type: 'shadowsocks', tag: 'B', server: '2.2.2.2', server_port: 8388, method: 'aes-256-gcm', password: 'p' }] });
+  const data2 = await json(await handleRequest(await req('/api/extract', { method: 'POST', body: JSON.stringify({ text: jsonCfg }) }), env));
+  assert.equal(data2.count, 1);
+});

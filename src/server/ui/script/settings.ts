@@ -88,23 +88,6 @@ $('enabled').addEventListener('change', async () => {
   toast(state.settings.enabled ? '已开启订阅' : '已关闭订阅');
 });
 
-$('pick').addEventListener('click', () => $('file').click());
-$('file').addEventListener('change', async (e) => {
-  const f = e.target.files && e.target.files[0];
-  if (!f) return;
-  const text = await f.text();
-  const urls = text.split(new RegExp('[' + String.fromCharCode(10, 13) + ']+')).map((x) => x.trim())
-    .filter((x) => x.indexOf('http://') === 0 || x.indexOf('https://') === 0);
-  if (urls.length === 0) { toast('文件里没有订阅链接', true); return; }
-  const data = await api('/api/sources', { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ sources: [...(state.sources || []), ...urls] }) });
-  if (!data) return;
-  toast('已导入 ' + urls.length + ' 条，正在拉取节点…');
-  const fetched = await api('/api/nodes?refresh=1');
-  await loadSources();
-  await loadNodes();
-  if (fetched) toast('已导入 ' + urls.length + ' 条，解析 ' + fetched.enabled + ' 个节点');
-});
-
 async function loadSettings() {
   const s = (await (await fetch('/api/settings')).json()).item;
   state.settings = s;

@@ -6,6 +6,7 @@ import { fetchSubscription } from '../../../fetch/subfetch.ts';
 import { checkTarget } from '../../ssrf.ts';
 import { getSettings } from '../../../store/settings.ts';
 import { parseText } from '../../../parsers/index.ts';
+import { toUris } from '../../../render/to-uri.ts';
 import { json, methodNotAllowed } from '../../http.ts';
 import type { Env } from '../../env.ts';
 
@@ -36,6 +37,17 @@ export async function handleTools(request: Request, env: Env, url: URL, path: st
     const out = formatConfigText(core, body.content);
     if (!out.ok) return json({ ok: false, core, error: out.error });
     return json({ ok: true, core, content: out.content });
+  }
+
+  if (path === '/api/extract') {
+    if (request.method !== 'POST') return methodNotAllowed('POST');
+    const body = (await request.json().catch(() => null)) as { text?: unknown } | null;
+    if (!body || typeof body.text !== 'string') return json({ ok: false, message: 'text 必须是字符串' }, 400);
+    const raw = body.text.slice(0, 4 * 1024 * 1024);
+    const detected = detect(raw);
+    const nodes = detected.nodes.length > 0 ? detected.nodes : parseText(detected.text || raw);
+    const uris = toUris(nodes);
+    return json({ ok: true, format: detected.fmt, count: nodes.length, exported: uris.length, uris });
   }
 
   if (path === '/api/source-test') {

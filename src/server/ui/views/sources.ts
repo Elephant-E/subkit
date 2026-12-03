@@ -5,8 +5,6 @@ export const VIEW = `<section id="view-sources" class="view hide">
         
         <span class="sp"></span>
         <button class="btn primary" id="add-source">添加</button>
-        <button class="btn" id="pick">导入文件</button>
-        <input type="file" id="file" class="hide" accept=".txt,.yaml,.yml,.json,.conf"/>
       </header>
 
       <div class="card">

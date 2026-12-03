@@ -12,6 +12,8 @@ export const VIEW = `<section id="view-nodes" class="view hide">
       </header>
       <div class="card">
         <div class="card-head"><span class="card-title">节点</span><span class="sp"></span>
+          <button class="btn" id="pick-node-file">导入文件</button>
+          <input type="file" id="node-file" class="hide" accept=".txt,.yaml,.yml,.json,.conf"/>
           <button class="btn" id="save-manual">保存</button>
         </div>
         <div class="body tight"><textarea id="manual-nodes" placeholder="节点链接 / base64 / Clash YAML / sing-box JSON"></textarea>
