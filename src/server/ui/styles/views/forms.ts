@@ -1,6 +1,6 @@
 export const PART = `
 /* 分组列表：节点 / 模板共用 */
-.grp-list{display:flex;flex-direction:column;gap:10px;padding:12px 0 14px}
+.grp-list{display:flex;flex-direction:column;gap:10px;padding:12px 14px 14px}
 .grp{border:1px solid var(--border);border-radius:10px;overflow:hidden;background:var(--card-2)}
 .grp-head{display:flex;align-items:center;gap:8px;height:40px;padding:0 16px 0 6px;background:var(--hover);
   border-bottom:1px solid var(--border);cursor:pointer;user-select:none}
@@ -69,7 +69,7 @@ td{padding:8px 12px;border-bottom:1px solid var(--border);color:var(--text-2);ve
 tbody tr:last-child td{border-bottom:0}
 tbody tr:hover td{background:var(--hover)}
 @media (max-width:640px){
-  .grp-list{gap:8px;padding:8px 0 10px}
+  .grp-list{gap:8px;padding:8px 10px 10px}
   .grp-row{height:auto;min-height:44px;padding:8px 12px;gap:10px}
   .row-main{flex-direction:column;align-items:flex-start;gap:2px}
   .row-meta{white-space:normal;line-height:1.4}
