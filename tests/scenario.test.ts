@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert';
 import { parseLine } from '../src/parsers/index.ts';
 import { applyNaming } from '../src/render/naming.ts';
-import { buildSingbox } from '../src/render/singbox.ts';
+import { buildSingbox } from '../src/render/singbox/index.ts';
 import { buildMihomo } from '../src/render/mihomo.ts';
 import { clientBlocks, renderClientTemplate, toSurge, toLoon, toQuanX, toSurfboard, toQuantumult, supportedCount } from '../src/render/clients/index.ts';
 import { MemoryKV } from '../src/store/kv.ts';

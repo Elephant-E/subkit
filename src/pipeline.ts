@@ -1,7 +1,7 @@
 import { fetchSubscription, type FetchOptions } from './fetch/subfetch.ts';
 import { parseText } from './parsers/index.ts';
 import type { ProxyNode } from './parsers/types.ts';
-import { buildSingbox } from './render/singbox.ts';
+import { buildSingbox } from './render/singbox/index.ts';
 import { buildMihomo, type MihomoTemplate } from './render/mihomo.ts';
 import { toYaml } from './render/yaml.ts';
 import { parseVersion, type SingboxVersion } from './render/version.ts';

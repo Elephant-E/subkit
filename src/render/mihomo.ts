@@ -1,6 +1,6 @@
 import type { ProxyNode } from '../parsers/types.ts';
-import type { Filter } from './singbox.ts';
-import { applyFilters } from './singbox.ts';
+import type { Filter } from './singbox/index.ts';
+import { applyFilters } from './singbox/index.ts';
 
 type AnyObj = Record<string, unknown>;
 

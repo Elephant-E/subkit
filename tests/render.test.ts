@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert';
 import { readFileSync } from 'node:fs';
 import { parseText } from '../src/parsers/index.ts';
-import { buildSingbox } from '../src/render/singbox.ts';
+import { buildSingbox } from '../src/render/singbox/index.ts';
 import { buildMihomo } from '../src/render/mihomo.ts';
 import { TEST_MIHOMO } from './fixtures/templates.ts';
 import { toYaml } from '../src/render/yaml.ts';
@@ -136,7 +136,7 @@ test('YAML：控制字符转义后可往返', async () => {
 });
 
 test('sing-box：单组被过滤清空时整组移除而不是留空数组', async () => {
-  const { buildSingbox } = await import('../src/render/singbox.ts');
+  const { buildSingbox } = await import('../src/render/singbox/index.ts');
   const cfg = buildSingbox(
     { outbounds: [{ type: 'selector', tag: 'P', outbounds: ['{all}'], filter: [{ action: 'include', keywords: ['none'] }] }] } as never,
     { main: [{ tag: 'A', type: 'shadowsocks', server: '1.1.1.1', server_port: 1 }] } as never,
@@ -146,7 +146,7 @@ test('sing-box：单组被过滤清空时整组移除而不是留空数组', asy
 });
 
 test('DNS 双向适配：旧式模板 → 1.11 与 1.15 都合法', async () => {
-  const { buildSingbox } = await import('../src/render/singbox.ts');
+  const { buildSingbox } = await import('../src/render/singbox/index.ts');
   const tpl = {
     dns: { servers: [{ tag: 'd', address: 'local' }, { tag: 'f', address: 'fakeip', inet4_range: '198.18.0.0/15' }], final: 'd' },
     route: { final: 'P' },
