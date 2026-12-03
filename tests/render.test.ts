@@ -50,7 +50,7 @@ test('mihomo 输出可序列化且节点数匹配', () => {
 });
 
 test('Surge 语法符合官方参数形式', async () => {
-  const { toSurge } = await import('../src/render/clients.ts');
+  const { toSurge } = await import('../src/render/clients/index.ts');
   const nodes = [
     { type: 'socks', tag: 'S5', server: '1.1.1.1', server_port: 1080, username: 'u', password: 'p' },
     { type: 'shadowsocks', tag: 'SS', server: '1.2.3.4', server_port: 8388, method: 'aes-256-gcm', password: 'pw' },
@@ -64,7 +64,7 @@ test('Surge 语法符合官方参数形式', async () => {
 });
 
 test('Surge 输出 wireguard 段与 reality 字段', async () => {
-  const { toSurge } = await import('../src/render/clients.ts');
+  const { toSurge } = await import('../src/render/clients/index.ts');
   const wg = {
     type: 'wireguard', tag: 'WG', address: ['10.0.0.2/32'], private_key: 'priv=',
     peers: [{ address: '1.2.3.4', port: 51820, public_key: 'pub=' }], mtu: 1280,
@@ -97,7 +97,7 @@ test('mihomo 合并模板自带 proxies 并保证分组非空', async () => {
 });
 
 test('Surfboard 输出 wireguard 段', async () => {
-  const { toSurfboard } = await import('../src/render/clients.ts');
+  const { toSurfboard } = await import('../src/render/clients/index.ts');
   const wg = {
     type: 'wireguard', tag: 'WG', address: ['10.0.0.2/32'], private_key: 'pk',
     peers: [{ address: '1.2.3.4', port: 51820, public_key: 'pub' }], mtu: 1280,
@@ -188,7 +188,7 @@ test('YAML：布尔与特殊数值按字符串输出', async () => {
 });
 
 test('文本客户端：重名节点自动加序号', async () => {
-  const { toSurge, toQuanX } = await import('../src/render/clients.ts');
+  const { toSurge, toQuanX } = await import('../src/render/clients/index.ts');
   const dup = [
     { type: 'shadowsocks', tag: 'HK', server: '1.1.1.1', server_port: 8388, method: 'aes-256-gcm', password: 'p' },
     { type: 'shadowsocks', tag: 'HK', server: '2.2.2.2', server_port: 8388, method: 'aes-256-gcm', password: 'p' },

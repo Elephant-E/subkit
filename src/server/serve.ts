@@ -4,7 +4,7 @@ import { textError } from './http.ts';
 import type { ProxyNode } from '../parsers/types.ts';
 import { ConfigNotFoundError, getConfig, type ConfigEntry, type ConfigKind } from '../store/configs.ts';
 import type { Settings } from '../store/settings.ts';
-import { clientBlocks, renderClientTemplate, toSurge, toQuanX, toLoon, toSurfboard, toQuantumult } from '../render/clients.ts';
+import { clientBlocks, renderClientTemplate, toSurge, toQuanX, toLoon, toSurfboard, toQuantumult } from '../render/clients/index.ts';
 import { applyNaming } from '../render/naming.ts';
 import { toUris } from '../render/to-uri.ts';
 import { filterDisabled, nodeKey } from '../render/node-key.ts';

@@ -17,7 +17,7 @@ import { formatConfigText, validateConfigText } from '../store/config-validate.t
 import { isConfigKind } from '../store/configs.ts';
 import { TEMPLATE_SKELETONS } from '../render/defaults.ts';
 import { nodeKey } from '../render/node-key.ts';
-import { supportedCount } from '../render/clients.ts';
+import { supportedCount } from '../render/clients/index.ts';
 import { json, methodNotAllowed, textError } from './http.ts';
 import { adminLimit, applyLimits, clientKey, rateLimited, setTrustProxy, subLimit, tooMany } from './rate-limit.ts';
 export { resetRateLimit } from './rate-limit.ts';
@@ -72,6 +72,7 @@ async function route(request: Request, env: Env): Promise<Response> {
     const expected = await panelCookieValue(adminSeg, panelSalt);
     const got = readCookie(request.headers.get('cookie') ?? '', 'subkit_panel');
     if (!timingSafeEqual(got, expected)) {
+      // 只对鉴权失败计数，已登录的管理请求不受影响
       if (rateLimited(clientKey(request, 'admin'), adminLimit())) return tooMany();
       return json({ ok: false, message: 'unauthorized' }, 401);
     }

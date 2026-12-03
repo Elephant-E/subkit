@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert';
-import { toSurge, toQuanX, toLoon, toSurfboard, toQuantumult, supportedCount } from '../src/render/clients.ts';
+import { toSurge, toQuanX, toLoon, toSurfboard, toQuantumult, supportedCount } from '../src/render/clients/index.ts';
 
 const ss = { type: 'shadowsocks', tag: 'SS', server: '1.2.3.4', server_port: 8388, method: 'aes-256-gcm', password: 'pw' } as never;
 const vmessWs = {
