@@ -3,7 +3,7 @@ import assert from 'node:assert';
 import { adaptDns, buildSingbox } from '../src/render/singbox/index.ts';
 import { buildMihomo } from '../src/render/mihomo/index.ts';
 import { toSurge, toQuanX, supportedCount } from '../src/render/clients/index.ts';
-import { applyNaming } from '../src/render/naming.ts';
+import { unifyNames } from '../src/render/naming.ts';
 import { parseVersion, capability } from '../src/render/version.ts';
 
 const ss = { tag: 'A', type: 'shadowsocks', server: '1.1.1.1', server_port: 8388, method: 'aes-256-gcm', password: 'p' };
@@ -76,32 +76,16 @@ test('客户端：不支持的协议返回空与计数', () => {
   assert.ok(toQuanX([ss as never]).includes('shadowsocks=1.1.1.1:8388'));
 });
 
-test('命名：emoji、前缀、大写代码、去控制字符', () => {
-  const nodes = [
-    { tag: '香港 01', type: 'ss' },
-    { tag: 'HK-02', type: 'ss' },
-    { tag: 'bad\u0000name', type: 'ss' },
-  ] as never[];
-  const out = applyNaming(nodes, { emoji: true, prefix: false } as never);
-  assert.ok(out[0].tag.includes('🇭🇰'));
-  assert.ok(out[1].tag.includes('HK'));
-  assert.ok(!out[2].tag.includes('\u0000'));
-});
-
-test('改名规则：字面量、正则、顺序与 detour 同步', async () => {
-  const { parseRenameRules, applyRenameRules } = await import('../src/render/naming.ts');
-  const rules = parseRenameRules('香港=>HK\n/^日本-?/i=>JP-\n# 注释行\n无效行');
-  assert.equal(rules.length, 2);
-  assert.equal(applyRenameRules('香港 01', rules), 'HK 01');
-  assert.equal(applyRenameRules('日本-东京', rules), 'JP-东京');
-  assert.equal(applyRenameRules('日本 大阪', rules), 'JP- 大阪');
-
+test('命名：统一格式、去控制字符、detour 同步', () => {
   const nodes = [
     { tag: '香港 01', type: 'ss' },
     { tag: '香港 01 影子', type: 'shadowtls' },
     { tag: '香港 01', type: 'ss', detour: '香港 01 影子' },
+    { tag: 'bad\u0000name', type: 'ss' },
   ] as never[];
-  const out = applyNaming(nodes, { rename: '香港=>HK' } as never);
-  assert.equal(out[0].tag, 'HK 01');
-  assert.equal((out[2] as { detour?: string }).detour, 'HK 01 影子');
+  const out = unifyNames(nodes);
+  assert.equal(out[0].tag, '🇭🇰 香港 01');
+  assert.equal(out[1].tag, '🇭🇰 香港 02');
+  assert.equal((out[2] as { detour?: string }).detour, '🇭🇰 香港 02');
+  assert.ok(!String(out[3].tag).includes('\u0000'));
 });

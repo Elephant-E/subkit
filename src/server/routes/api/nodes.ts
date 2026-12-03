@@ -1,6 +1,7 @@
 import { CLIENTS } from '../../../shared/clients.ts';
 import { getSettings, getSources } from '../../../store/settings.ts';
 import { supportedCount } from '../../../render/clients/index.ts';
+import { regionOf } from '../../../render/naming.ts';
 import { nodeKey } from '../../../render/node-key.ts';
 import { collectNodes } from '../../nodes.ts';
 import { listSourceStatus } from '../../status.ts';
@@ -29,6 +30,8 @@ export async function handleNodes(request: Request, env: Env, url: URL, path: st
         key,
         tag: String(n.tag ?? ''),
         type: String(n.type ?? ''),
+        country: regionOf(String(n.tag ?? ''))?.label ?? '未识别',
+        flag: regionOf(String(n.tag ?? ''))?.flag ?? '',
         server: String(n.server ?? ''),
         port: Number(n.server_port ?? 0),
         origin: String(n.origin ?? ''),

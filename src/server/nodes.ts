@@ -1,5 +1,6 @@
 import type { ProxyNode } from '../parsers/types.ts';
 import { ingest } from './ingest.ts';
+import { isJunkName } from '../render/naming.ts';
 import { MAX_NODES } from '../pipeline.ts';
 import { fetchSubscription } from '../fetch/subfetch.ts';
 import { saveSourceStatus } from './status.ts';
@@ -176,8 +177,11 @@ export async function collectNodes(
     }
   }
 
-  const unique = dedupeNodes(nodes);
-  const dropped = Math.max(0, unique.length - MAX_NODES);
+  // 机场常把「官网 / 剩余流量 / 到期 / 客服」等塞进订阅，这些不是节点
+  const deduped = dedupeNodes(nodes);
+  const unique = deduped.filter((n) => !isJunkName(n.tag));
+  const junk = deduped.length - unique.length;
+  const dropped = junk + Math.max(0, unique.length - MAX_NODES);
   return {
     nodes: unique.slice(0, MAX_NODES),
     failed,

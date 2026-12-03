@@ -114,16 +114,17 @@ test('http 不强制 TLS，https 才开', async () => {
   assert.equal(parseLine(`https://${b('u:p@1.2.3.4:8443')}`)[0].tls?.enabled, true);
 });
 
-test('naming：不误判小写单词、支持 CN、去重不撞名', async () => {
-  const { applyNaming } = await import('../src/render/naming.ts');
-  const out = applyNaming(
-    [{ tag: 'my node' }, { tag: 'China CH' }, { tag: 'HK-01' }, { tag: 'A' }, { tag: 'A' }, { tag: 'A' }] as never[],
-    { emoji: true },
-  ).map((n) => n.tag);
-  assert.equal(out[0], 'my node');
-  assert.ok(out[1].startsWith('🇨🇳'));
-  assert.ok(out[2].startsWith('🇭🇰'));
-  assert.equal(new Set(out.slice(3)).size, 3);
+test('naming：统一成「国旗 地区 序号」，认不出保持原名', async () => {
+  const { unifyNames } = await import('../src/render/naming.ts');
+  const out = unifyNames(
+    [{ tag: 'my node' }, { tag: 'China CH' }, { tag: 'HK-01' }, { tag: 'A' }, { tag: 'A' }] as never[],
+  );
+  assert.equal(out[0].tag, 'my node 01');
+  assert.equal(out[1].tag, '🇨🇳 中国 01');
+  assert.equal(out[2].tag, '🇭🇰 香港 01');
+  assert.deepEqual(out.slice(3).map((n) => n.tag), ['A 01', 'A 02']);
+  assert.equal(out[2].country, '香港');
+  assert.equal(out[2].flag, '🇭🇰');
 });
 
 test('YAML：控制字符转义后可往返', async () => {

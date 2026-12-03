@@ -1,4 +1,7 @@
 export const PART = `
+tr.grp td{background:var(--card-2);padding:8px 12px;border-top:1px solid var(--border)}
+tr.grp .grp-check{display:inline-flex;align-items:center;gap:8px;font-weight:600}
+tr.grp .grp-meta{margin-left:10px;font-size:12px;color:var(--text-3)}
 #set-rename{height:120px;min-height:120px;width:100%;font-family:ui-monospace,"SF Mono",monospace;font-size:12px;line-height:1.7}.urls .row{display:flex;align-items:center;gap:14px;padding:11px 16px;border-bottom:1px solid var(--border);cursor:pointer;transition:background .12s}
 .urls .row:hover{background:var(--hover)}
 .urls .row:last-child{border-bottom:0}

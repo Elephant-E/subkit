@@ -31,24 +31,47 @@ function renderNodes() {
   const q = (document.getElementById('node-search').value || '').trim().toLowerCase();
   const type = document.getElementById('node-type').value;
   const origin = document.getElementById('node-origin').value;
-  const list = (state.nodes || []).filter((n) =>
+  const all = state.nodes || [];
+  const list = all.filter((n) =>
     (!origin || n.origin === origin) && (!type || n.type === type) &&
     (!q || n.tag.toLowerCase().includes(q) || n.server.toLowerCase().includes(q) || n.type.includes(q)));
-  document.getElementById('node-count').textContent = list.filter((n) => !n.disabled).length + ' / ' + (state.nodes || []).length;
+  document.getElementById('node-count').textContent = all.filter((n) => !n.disabled).length + ' / ' + all.length;
+
   const byType = {};
-  list.forEach((n) => { byType[n.type] = (byType[n.type] || 0) + 1; });
+  all.forEach((n) => { byType[n.type] = (byType[n.type] || 0) + 1; });
   document.getElementById('node-meta').textContent = Object.entries(byType).map(([k, v]) => k + ' ' + v).join(' · ');
+
   const body = document.getElementById('node-body');
   if (list.length === 0) {
     body.innerHTML = '<tr><td colspan="7" class="empty">没有节点</td></tr>';
     return;
   }
-  body.innerHTML = list.map((n) =>
-    '<tr><td class="n" title="' + esc(n.tag) + '">' + esc(n.tag) + '</td><td>' + esc(n.type) + '</td><td class="mono" title="' + esc(n.server) + '">' + esc(n.server) +
-    '</td><td class="mono">' + esc(String(n.port)) + '</td><td>' + esc(n.transport || '-') + '</td>' +
-    '<td class="mono">' + esc(n.origin || '-') + '</td>' +
-    '<td class="r"><label class="switch" aria-label="启用 ' + esc(n.tag) + '"><input type="checkbox" data-node="' + esc(n.key) + '" aria-label="启用 ' + esc(n.tag) + '"' + (n.disabled ? '' : ' checked') +
-    '/><span class="track"></span></label></td></tr>').join('');
+
+  const groups = new Map();
+  list.forEach((n) => {
+    const key = n.country || '未识别';
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key).push(n);
+  });
+
+  const rows = [];
+  Array.from(groups.entries()).sort((a, b) => b[1].length - a[1].length).forEach(([country, nodes]) => {
+    const flag = nodes[0].flag || '';
+    const on = nodes.filter((n) => !n.disabled).length;
+    const allOn = on === nodes.length;
+    rows.push('<tr class="grp"><td colspan="7"><label class="check grp-check"><input type="checkbox" data-grp="' + esc(country) + '"' +
+      (allOn ? ' checked' : '') + '/><span>' + esc(flag ? flag + ' ' + country : country) + '</span></label>' +
+      '<span class="grp-meta">' + on + ' / ' + nodes.length + '</span></td></tr>');
+    nodes.forEach((n) => {
+      rows.push('<tr><td class="n" title="' + esc(n.tag) + '">' + esc(n.tag) + '</td><td>' + esc(n.type) + '</td><td class="mono" title="' + esc(n.server) + '">' + esc(n.server) +
+        '</td><td class="mono">' + esc(String(n.port)) + '</td><td>' + esc(n.transport || '-') + '</td>' +
+        '<td class="mono">' + esc(n.origin || '-') + '</td>' +
+        '<td class="r"><label class="switch" aria-label="启用 ' + esc(n.tag) + '"><input type="checkbox" data-node="' + esc(n.key) + '" aria-label="启用 ' + esc(n.tag) + '"' + (n.disabled ? '' : ' checked') +
+        '/><span class="track"></span></label></td></tr>');
+    });
+  });
+  body.innerHTML = rows.join('');
+
   body.querySelectorAll('[data-node]').forEach((el) => el.addEventListener('change', async () => {
     const key = el.dataset.node;
     const disabled = new Set((state.settings.disabledNodes || []));
@@ -57,6 +80,19 @@ function renderNodes() {
     if (!item) { el.checked = !el.checked; return; }
     const node = state.nodes.find((x) => x.key === key);
     if (node) node.disabled = !el.checked;
+    renderNodes();
+  }));
+
+  body.querySelectorAll('[data-grp]').forEach((el) => el.addEventListener('change', async () => {
+    const country = el.dataset.grp;
+    const nodes = (state.nodes || []).filter((n) => (n.country || '未识别') === country);
+    const disabled = new Set((state.settings.disabledNodes || []));
+    if (el.checked) nodes.forEach((n) => disabled.delete(n.key));
+    else nodes.forEach((n) => disabled.add(n.key));
+    const item = await saveDisabled(Array.from(disabled));
+    if (!item) { el.checked = !el.checked; return; }
+    nodes.forEach((n) => { n.disabled = !el.checked; });
+    toast((el.checked ? '已启用 ' : '已禁用 ') + country + '（' + nodes.length + ' 个）');
     renderNodes();
   }));
 }

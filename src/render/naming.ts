@@ -1,166 +1,128 @@
+/** 节点命名与分组：统一成「国旗 + 地区 + 序号」，并识别机场自带的垃圾节点。 */
 import type { ProxyNode } from '../parsers/types.ts';
 
-type Rule = readonly [RegExp, string];
+export type Region = { key: string; label: string; flag: string };
 
-const NAME_RULES: Rule[] = [
-  [/香港|hong ?kong|hk/i, '🇭🇰'],
-  [/台湾|台北|taiwan|taipei/i, '🇹🇼'],
-  [/日本|东京|大阪|japan|tokyo|osaka/i, '🇯🇵'],
-  [/新加坡|狮城|singapore/i, '🇸🇬'],
-  [/美国|洛杉矶|硅谷|西雅图|united ?states|los ?angeles|seattle/i, '🇺🇸'],
-  [/韩国|首尔|korea|seoul/i, '🇰🇷'],
-  [/德国|法兰克福|germany|frankfurt/i, '🇩🇪'],
-  [/英国|伦敦|britain|london/i, '🇬🇧'],
-  [/法国|巴黎|france|paris/i, '🇫🇷'],
-  [/荷兰|阿姆斯特丹|netherlands|amsterdam/i, '🇳🇱'],
-  [/俄罗斯|莫斯科|russia|moscow/i, '🇷🇺'],
-  [/加拿大|canada/i, '🇨🇦'],
-  [/澳大利亚|悉尼|australia|sydney/i, '🇦🇺'],
-  [/印度|孟买|india|mumbai/i, '🇮🇳'],
-  [/土耳其|turkey/i, '🇹🇷'],
-  [/巴西|brazil/i, '🇧🇷'],
-  [/阿根廷|argentina/i, '🇦🇷'],
-  [/马来西亚|吉隆坡|malaysia|kuala/i, '🇲🇾'],
-  [/泰国|thailand/i, '🇹🇭'],
-  [/越南|vietnam/i, '🇻🇳'],
-  [/菲律宾|philippines/i, '🇵🇭'],
-  [/印尼|印度尼西亚|indonesia/i, '🇮🇩'],
-  [/阿联酋|迪拜|dubai|emirates/i, '🇦🇪'],
-  [/瑞士|switzerland/i, '🇨🇭'],
-  [/意大利|italy/i, '🇮🇹'],
-  [/西班牙|spain/i, '🇪🇸'],
-  [/波兰|poland/i, '🇵🇱'],
-  [/瑞典|sweden/i, '🇸🇪'],
-  [/中国|大陆|上海|北京|广州|深圳|杭州|成都|china|shanghai|beijing/i, '🇨🇳'],
-  [/美国|united ?states|usa/i, '🇺🇸'],
-  [/韩国|korea|kor/i, '🇰🇷'],
-  [/日本|japan|jpn/i, '🇯🇵'],
-  [/香港|hong ?kong|hkg/i, '🇭🇰'],
-  [/新加坡|singapore|sgp/i, '🇸🇬'],
-  [/台湾|taiwan|twn/i, '🇹🇼'],
+type RegionRule = Region & { re: RegExp };
+
+const CTRL = /[\u0000-\u001f\u007f]+/g;
+
+/** 地区表：顺序即优先级（先匹配到的为准）。 */
+const REGIONS: RegionRule[] = [
+  { key: 'HK', label: '香港', flag: '🇭🇰', re: /香港|hong ?kong|hk(?!k)|hkp?\d|🇭🇰/i },
+  { key: 'TW', label: '台湾', flag: '🇹🇼', re: /台湾|台灣|台北|taiwan|taipei|🇹🇼/i },
+  { key: 'JP', label: '日本', flag: '🇯🇵', re: /日本|东京|大阪|japan|tokyo|osaka|jp\d|🇯🇵/i },
+  { key: 'SG', label: '新加坡', flag: '🇸🇬', re: /新加坡|狮城|singapore|🇸🇬/i },
+  { key: 'US', label: '美国', flag: '🇺🇸', re: /美国|洛杉矶|硅谷|西雅图|united ?states|los ?angeles|seattle|🇺🇸|🇺🇲/i },
+  { key: 'KR', label: '韩国', flag: '🇰🇷', re: /韩国|首尔|korea|seoul|🇰🇷/i },
+  { key: 'DE', label: '德国', flag: '🇩🇪', re: /德国|法兰克福|germany|frankfurt|🇩🇪/i },
+  { key: 'GB', label: '英国', flag: '🇬🇧', re: /英国|伦敦|britain|london|🇬🇧/i },
+  { key: 'FR', label: '法国', flag: '🇫🇷', re: /法国|巴黎|france|paris|🇫🇷/i },
+  { key: 'NL', label: '荷兰', flag: '🇳🇱', re: /荷兰|阿姆斯特丹|netherlands|amsterdam|🇳🇱/i },
+  { key: 'RU', label: '俄罗斯', flag: '🇷🇺', re: /俄罗斯|莫斯科|russia|moscow|🇷🇺/i },
+  { key: 'CA', label: '加拿大', flag: '🇨🇦', re: /加拿大|canada|🇨🇦/i },
+  { key: 'AU', label: '澳大利亚', flag: '🇦🇺', re: /澳大利亚|悉尼|australia|sydney|🇦🇺/i },
+  { key: 'IN', label: '印度', flag: '🇮🇳', re: /印度|孟买|india|mumbai|🇮🇳/i },
+  { key: 'TR', label: '土耳其', flag: '🇹🇷', re: /土耳其|turkey|🇹🇷/i },
+  { key: 'BR', label: '巴西', flag: '🇧🇷', re: /巴西|brazil|🇧🇷/i },
+  { key: 'MY', label: '马来西亚', flag: '🇲🇾', re: /马来西亚|吉隆坡|malaysia|🇲🇾/i },
+  { key: 'TH', label: '泰国', flag: '🇹🇭', re: /泰国|thailand|🇹🇭/i },
+  { key: 'VN', label: '越南', flag: '🇻🇳', re: /越南|vietnam|🇻🇳/i },
+  { key: 'PH', label: '菲律宾', flag: '🇵🇭', re: /菲律宾|philippines|🇵🇭/i },
+  { key: 'ID', label: '印尼', flag: '🇮🇩', re: /印尼|印度尼西亚|indonesia|🇮🇩/i },
+  { key: 'AE', label: '阿联酋', flag: '🇦🇪', re: /阿联酋|迪拜|dubai|🇦🇪/i },
+  { key: 'CN', label: '中国', flag: '🇨🇳', re: /中国|大陆|上海|北京|广州|深圳|杭州|成都|china|shanghai|beijing|🇨🇳/i },
 ];
 
-// 双字母代码必须是独立的大写词块（HK-01 / 🇭🇰 HK / HK_1），避免 "my node" 之类误判
-const CODE_RULES: Rule[] = [
-  [/(?:^|[^A-Za-z])HK(?![A-Za-z])/, '🇭🇰'],
-  [/(?:^|[^A-Za-z])TW(?![A-Za-z])/, '🇹🇼'],
-  [/(?:^|[^A-Za-z])JP(?![A-Za-z])/, '🇯🇵'],
-  [/(?:^|[^A-Za-z])SG(?![A-Za-z])/, '🇸🇬'],
-  [/(?:^|[^A-Za-z])US(?![A-Za-z])/, '🇺🇸'],
-  [/(?:^|[^A-Za-z])KR(?![A-Za-z])/, '🇰🇷'],
-  [/(?:^|[^A-Za-z])DE(?![A-Za-z])/, '🇩🇪'],
-  [/(?:^|[^A-Za-z])UK(?![A-Za-z])/, '🇬🇧'],
-  [/(?:^|[^A-Za-z])FR(?![A-Za-z])/, '🇫🇷'],
-  [/(?:^|[^A-Za-z])NL(?![A-Za-z])/, '🇳🇱'],
-  [/(?:^|[^A-Za-z])RU(?![A-Za-z])/, '🇷🇺'],
-  [/(?:^|[^A-Za-z])CA(?![A-Za-z])/, '🇨🇦'],
-  [/(?:^|[^A-Za-z])AU(?![A-Za-z])/, '🇦🇺'],
-  [/(?:^|[^A-Za-z])IN(?![A-Za-z])/, '🇮🇳'],
-  [/(?:^|[^A-Za-z])TR(?![A-Za-z])/, '🇹🇷'],
-  [/(?:^|[^A-Za-z])BR(?![A-Za-z])/, '🇧🇷'],
-  [/(?:^|[^A-Za-z])AR(?![A-Za-z])/, '🇦🇷'],
-  [/(?:^|[^A-Za-z])MY(?![A-Za-z])/, '🇲🇾'],
-  [/(?:^|[^A-Za-z])TH(?![A-Za-z])/, '🇹🇭'],
-  [/(?:^|[^A-Za-z])VN(?![A-Za-z])/, '🇻🇳'],
-  [/(?:^|[^A-Za-z])PH(?![A-Za-z])/, '🇵🇭'],
-  [/(?:^|[^A-Za-z])ID(?![A-Za-z])/, '🇮🇩'],
-  [/(?:^|[^A-Za-z])AE(?![A-Za-z])/, '🇦🇪'],
-  [/(?:^|[^A-Za-z])CH(?![A-Za-z])/, '🇨🇭'],
-  [/(?:^|[^A-Za-z])IT(?![A-Za-z])/, '🇮🇹'],
-  [/(?:^|[^A-Za-z])ES(?![A-Za-z])/, '🇪🇸'],
-  [/(?:^|[^A-Za-z])PL(?![A-Za-z])/, '🇵🇱'],
-  [/(?:^|[^A-Za-z])SE(?![A-Za-z])/, '🇸🇪'],
-  [/(?:^|[^A-Za-z])CN(?![A-Za-z])/, '🇨🇳'],
+/** 机场常见「非节点」条目：官网、公告、到期/流量提示、群组等。 */
+const CODE_RULES: Array<Region & { re: RegExp }> = [
+  { key: 'HK', label: '香港', flag: '🇭🇰', re: /(?:^|[^A-Za-z])HK(?![A-Za-z])/ },
+  { key: 'TW', label: '台湾', flag: '🇹🇼', re: /(?:^|[^A-Za-z])TW(?![A-Za-z])/ },
+  { key: 'JP', label: '日本', flag: '🇯🇵', re: /(?:^|[^A-Za-z])JP(?![A-Za-z])/ },
+  { key: 'SG', label: '新加坡', flag: '🇸🇬', re: /(?:^|[^A-Za-z])SG(?![A-Za-z])/ },
+  { key: 'US', label: '美国', flag: '🇺🇸', re: /(?:^|[^A-Za-z])US(?![A-Za-z])/ },
+  { key: 'KR', label: '韩国', flag: '🇰🇷', re: /(?:^|[^A-Za-z])KR(?![A-Za-z])/ },
+  { key: 'DE', label: '德国', flag: '🇩🇪', re: /(?:^|[^A-Za-z])DE(?![A-Za-z])/ },
+  { key: 'GB', label: '英国', flag: '🇬🇧', re: /(?:^|[^A-Za-z])UK(?![A-Za-z])/ },
+  { key: 'FR', label: '法国', flag: '🇫🇷', re: /(?:^|[^A-Za-z])FR(?![A-Za-z])/ },
+  { key: 'NL', label: '荷兰', flag: '🇳🇱', re: /(?:^|[^A-Za-z])NL(?![A-Za-z])/ },
+  { key: 'RU', label: '俄罗斯', flag: '🇷🇺', re: /(?:^|[^A-Za-z])RU(?![A-Za-z])/ },
+  { key: 'CA', label: '加拿大', flag: '🇨🇦', re: /(?:^|[^A-Za-z])CA(?![A-Za-z])/ },
+  { key: 'AU', label: '澳大利亚', flag: '🇦🇺', re: /(?:^|[^A-Za-z])AU(?![A-Za-z])/ },
+  { key: 'IN', label: '印度', flag: '🇮🇳', re: /(?:^|[^A-Za-z])IN(?![A-Za-z])/ },
+  { key: 'TR', label: '土耳其', flag: '🇹🇷', re: /(?:^|[^A-Za-z])TR(?![A-Za-z])/ },
+  { key: 'BR', label: '巴西', flag: '🇧🇷', re: /(?:^|[^A-Za-z])BR(?![A-Za-z])/ },
+  { key: 'MY', label: '马来西亚', flag: '🇲🇾', re: /(?:^|[^A-Za-z])MY(?![A-Za-z])/ },
+  { key: 'TH', label: '泰国', flag: '🇹🇭', re: /(?:^|[^A-Za-z])TH(?![A-Za-z])/ },
+  { key: 'VN', label: '越南', flag: '🇻🇳', re: /(?:^|[^A-Za-z])VN(?![A-Za-z])/ },
+  { key: 'PH', label: '菲律宾', flag: '🇵🇭', re: /(?:^|[^A-Za-z])PH(?![A-Za-z])/ },
+  { key: 'ID', label: '印尼', flag: '🇮🇩', re: /(?:^|[^A-Za-z])ID(?![A-Za-z])/ },
+  { key: 'AE', label: '阿联酋', flag: '🇦🇪', re: /(?:^|[^A-Za-z])AE(?![A-Za-z])/ },
+  { key: 'CN', label: '中国', flag: '🇨🇳', re: /(?:^|[^A-Za-z])CN(?![A-Za-z])/ },
 ];
 
-export type NamingOptions = {
-  emoji?: boolean;
-  prefix?: boolean;
-  sort?: boolean;
-  /** 改名规则原文，见 parseRenameRules */
-  rename?: string;
-};
+const JUNK = [
+  /官网|官方|website|https?:\/\//i,
+  /地址|域名|备用站|防失联|订阅地址|订阅链接/i,
+  /剩余流量|流量重置|已用流量|套餐|到期|过期|有效期|重置日/i,
+  /电报|telegram|(?:^|[^a-z])tg(?:[^a-z]|$)|tg群|客服|交流群|群组|邀请|返利|优惠|折扣|购买|续费|充值/i,
+  /邀请码|注册|登录|下载客户端|使用教程|教程|帮助|公告|通知|说明/i,
+  /expire|traffic|reset|renew|subscribe|subscription|premium|upgrade/i,
+];
 
-function flagOf(tag: string): string {
-  if (/\p{Regional_Indicator}{2}/u.test(tag)) return '';
-  for (const [re, flag] of NAME_RULES) if (re.test(tag)) return flag;
-  for (const [re, flag] of CODE_RULES) if (re.test(tag)) return flag;
-  return '';
+const stripCtrl = (v: unknown) => String(v ?? '').replace(CTRL, ' ').replace(/\s+/g, ' ').trim();
+
+export function regionOf(tag: string): Region | null {
+  const text = stripCtrl(tag);
+  if (!text) return null;
+  for (const r of REGIONS) {
+    if (r.re.test(text)) return { key: r.key, label: r.label, flag: r.flag };
+  }
+  for (const r of CODE_RULES) {
+    if (r.re.test(text)) return { key: r.key, label: r.label, flag: r.flag };
+  }
+  return null;
 }
 
-export function applyNaming(nodes: ProxyNode[], opts: NamingOptions = {}): ProxyNode[] {
-  let list = nodes.slice();
-  if (opts.sort) list = list.sort((a, b) => String(a.tag).localeCompare(String(b.tag), 'zh-Hans-CN'));
+/** 一眼就是机场公告/官网的条目，不作为节点输出。 */
+export function isJunkName(tag: string): boolean {
+  const text = stripCtrl(tag);
+  if (!text) return true;
+  return JUNK.some((re) => re.test(text));
+}
 
+export type NamedNode = ProxyNode & { country?: string; flag?: string };
+
+/**
+ * 统一命名：「🇭🇰 香港 01」。
+ * 认不出地区的保持原名（去控制字符），同名自动补序号。
+ */
+export function unifyNames(nodes: ProxyNode[]): NamedNode[] {
+  const counters = new Map<string, number>();
   const used = new Set<string>();
   const rename = new Map<string, string>();
-  const rules = parseRenameRules(opts.rename);
-  const renamed = list.map((node, i) => {
-    let tag = String(node.tag ?? '').replace(/[\u0000-\u001f\u007f]/g, '').trim() || `节点${i + 1}`;
-    if (rules.length > 0) tag = applyRenameRules(tag, rules).trim() || tag;
-    if (opts.emoji) {
-      const flag = flagOf(tag);
-      if (flag && !tag.startsWith(flag)) tag = `${flag} ${tag}`;
-    }
-    if (opts.prefix) tag = `${String(i + 1).padStart(2, '0')} ${tag}`;
-    let final = tag;
+
+  const out = nodes.map((node) => {
+    const original = stripCtrl(node.tag) || '节点';
+    const region = regionOf(original);
+    const base = region ? `${region.flag} ${region.label}` : original;
+    const seq = (counters.get(base) ?? 0) + 1;
+    counters.set(base, seq);
+
+    let final = `${base} ${String(seq).padStart(2, '0')}`;
     let n = 2;
     while (used.has(final)) {
-      final = `${tag} ${n}`;
+      final = `${base} ${String(seq).padStart(2, '0')}-${n}`;
       n += 1;
     }
     used.add(final);
-    if (String(node.tag) !== final) rename.set(String(node.tag), final);
-    return { ...node, tag: final };
+    if (original !== final) rename.set(original, final);
+    return { ...node, tag: final, country: region?.label ?? '', flag: region?.flag ?? '' };
   });
 
-  if (rename.size === 0) return renamed;
-  return renamed.map((node) => {
-    const target = node.detour ? rename.get(String(node.detour)) : undefined;
+  if (rename.size === 0) return out;
+  return out.map((node) => {
+    const target = node.detour ? rename.get(stripCtrl(node.detour)) : undefined;
     return target ? { ...node, detour: target } : node;
   });
-}
-
-/** 一条改名规则：字面量或 /正则/标志 匹配 → 替换文本。 */
-export type RenameRule = { pattern: RegExp | string; to: string };
-
-/**
- * 解析改名规则文本，每行一条：
- *   `旧名=>新名`        字面量替换（全部出现）
- *   `/正则/gi=>新名`    正则替换
- * 空行与 `#` 开头的行忽略。
- */
-export function parseRenameRules(text: string | undefined): RenameRule[] {
-  if (!text) return [];
-  const rules: RenameRule[] = [];
-  for (const rawLine of text.split(/\r?\n/)) {
-    const line = rawLine.trim();
-    if (!line || line.startsWith('#')) continue;
-    const cut = line.lastIndexOf('=>');
-    if (cut <= 0) continue;
-    const from = line.slice(0, cut).trim();
-    const to = line.slice(cut + 2).trim();
-    if (!from) continue;
-    const re = from.match(/^\/(.*)\/([gimsuy]*)$/);
-    if (re) {
-      try {
-        rules.push({ pattern: new RegExp(re[1], re[2].includes('g') ? re[2] : re[2] + 'g'), to });
-      } catch {
-        /* 正则写错就当字面量处理，避免整条订阅失败 */
-        rules.push({ pattern: from, to });
-      }
-    } else {
-      rules.push({ pattern: from, to });
-    }
-    if (rules.length >= 100) break;
-  }
-  return rules;
-}
-
-export function applyRenameRules(tag: string, rules: RenameRule[]): string {
-  let out = tag;
-  for (const rule of rules) {
-    out = typeof rule.pattern === 'string' ? out.split(rule.pattern).join(rule.to) : out.replace(rule.pattern, rule.to);
-  }
-  return out;
 }

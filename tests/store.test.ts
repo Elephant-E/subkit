@@ -39,13 +39,11 @@ test('设置默认值与并发写不丢字段', async () => {
 
   await Promise.all([
     putSettings(kv, { enabled: true }),
-    putSettings(kv, { naming: { emoji: true } }),
-    putSettings(kv, { groupName: 'GP' }),
+    putSettings(kv, { groupName: 'PROXY2' }),
   ]);
   const s = await getSettings(kv);
   assert.equal(s.enabled, true);
-  assert.equal(s.naming?.emoji, true);
-  assert.equal(s.groupName, 'GP');
+  assert.equal(s.groupName, 'PROXY2');
   assert.ok(s.token);
 });
 
@@ -55,12 +53,12 @@ test('设置字段校验：非法值被忽略', async () => {
     token: 123 as never,
     mask: { mode: 'zzz' as never, target: 'x' },
     traffic: { total: -5 },
-    naming: { emoji: 'yes' as never },
+    groupName: 123 as never,
   });
   assert.equal(typeof s.token, 'string');
   assert.equal(s.mask?.mode, 'off');
   assert.equal(s.traffic?.total, 0);
-  assert.equal(s.naming?.emoji, false);
+  assert.equal(typeof s.groupName === 'string' || s.groupName === undefined, true);
 });
 
 test('节点列表读写', async () => {

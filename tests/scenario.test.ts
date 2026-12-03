@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert';
 import { parseLine } from '../src/parsers/index.ts';
-import { applyNaming } from '../src/render/naming.ts';
+import { unifyNames } from '../src/render/naming.ts';
 import { buildSingbox } from '../src/render/singbox/index.ts';
 import { buildMihomo } from '../src/render/mihomo/index.ts';
 import { clientBlocks, renderClientTemplate, toSurge, toLoon, toQuanX, toSurfboard, toQuantumult, supportedCount } from '../src/render/clients/index.ts';
@@ -32,7 +32,7 @@ const LINKS = [
 function buildAll(): ProxyNode[] {
   const nodes: ProxyNode[] = [];
   for (const link of LINKS) nodes.push(...parseLine(link));
-  return applyNaming(nodes, { emoji: true, prefix: false });
+  return unifyNames(nodes);
 }
 
 test('真实机场形态：全部链接都能解析且名称已解码', () => {

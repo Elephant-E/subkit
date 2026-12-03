@@ -1,6 +1,6 @@
 import { textError } from './http.ts';
 import type { Settings } from '../store/settings.ts';
-import { applyNaming } from '../render/naming.ts';
+import { unifyNames } from '../render/naming.ts';
 import { filterDisabled } from '../render/node-key.ts';
 import type { Env } from './env.ts';
 import { collectNodes } from './nodes.ts';
@@ -57,7 +57,7 @@ export async function serveSubscription(
   if (adaptive && target !== 'base64' && !(await pickConfigByCore(env, settings, target))) {
     target = 'base64';
   }
-  const named = applyNaming(usable, settings.naming ?? {});
+  const named = unifyNames(usable);
   const group = settings.groupName || 'PROXY';
 
   const headers: Record<string, string> = {
