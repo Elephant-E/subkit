@@ -1,69 +1,9 @@
-import type { ProxyNode } from '../parsers/types.ts';
+import type { ProxyNode } from '../../parsers/types.ts';
 
 type AnyObj = Record<string, unknown>;
 
-function toTls(p: AnyObj, assumeTls = false): ProxyNode['tls'] | undefined {
-  const hasTlsFields =
-    p.tls !== undefined ||
-    p.servername !== undefined ||
-    p.sni !== undefined ||
-    p['server-name'] !== undefined ||
-    p.alpn !== undefined ||
-    p['skip-cert-verify'] !== undefined ||
-    p['client-fingerprint'] !== undefined ||
-    p['reality-opts'] !== undefined;
-  if (!hasTlsFields && !assumeTls) return undefined;
-  const tls: NonNullable<ProxyNode['tls']> = { enabled: assumeTls ? p.tls !== false : Boolean(p.tls) || p['reality-opts'] !== undefined };
-  const sni = (p.servername ?? p.sni ?? p['server-name']) as string | undefined;
-  if (sni) tls.server_name = sni;
-  if (p['skip-cert-verify']) tls.insecure = true;
-  if (Array.isArray(p.alpn)) tls.alpn = p.alpn as string[];
-  const fp = p['client-fingerprint'] as string | undefined;
-  if (fp) tls.utls = { enabled: true, fingerprint: fp };
-  const reality = p['reality-opts'] as AnyObj | undefined;
-  if (reality) {
-    tls.reality = {
-      enabled: true,
-      public_key: String(reality['public-key'] ?? ''),
-      ...(reality['short-id'] ? { short_id: String(reality['short-id']) } : {}),
-    };
-  }
-  return tls;
-}
-
-function toTransport(p: AnyObj): ProxyNode['transport'] | undefined {
-  const net = p.network as string | undefined;
-  if (net === 'ws') {
-    const opts = (p['ws-opts'] ?? {}) as AnyObj;
-    const headers = (opts.headers ?? {}) as Record<string, string>;
-    return { type: 'ws', path: opts.path ? String(opts.path) : '/', headers };
-  }
-  if (net === 'grpc') {
-    const opts = (p['grpc-opts'] ?? {}) as AnyObj;
-    return { type: 'grpc', service_name: String(opts['grpc-service-name'] ?? '') };
-  }
-  if (net === 'h2') {
-    const opts = (p['h2-opts'] ?? {}) as AnyObj;
-    const host = Array.isArray(opts.host) ? String(opts.host[0] ?? '') : (opts.host as string | undefined);
-    const path = Array.isArray(opts.path) ? String(opts.path[0] ?? '') : (opts.path as string | undefined);
-    return { type: 'http', host, path };
-  }
-  if (net === 'http') {
-    const opts = (p['http-opts'] ?? {}) as AnyObj;
-    const headers = (opts.headers ?? {}) as Record<string, string | string[]>;
-    const hostHeader = headers.Host ?? headers.host;
-    const host = Array.isArray(hostHeader) ? String(hostHeader[0]) : (hostHeader as string | undefined);
-    const path = Array.isArray(opts.path) ? String(opts.path[0] ?? '') : (opts.path as string | undefined);
-    return { type: 'http', host, path };
-  }
-  if (net === 'httpupgrade') {
-    const opts = (p['http-upgrade-opts'] ?? {}) as AnyObj;
-    const headers = (opts.headers ?? {}) as Record<string, string>;
-    return { type: 'httpupgrade', path: opts.path ? String(opts.path) : '/', headers };
-  }
-  if (net === 'quic') return { type: 'quic' };
-  return undefined;
-}
+import { toTls } from './tls.ts';
+import { toTransport } from './transport.ts';
 
 export function fromMihomoProxy(p: AnyObj): ProxyNode | null {
   const type = String(p.type ?? '');
@@ -201,14 +141,4 @@ export function fromMihomoProxy(p: AnyObj): ProxyNode | null {
     default:
       return null;
   }
-}
-
-export function fromMihomoConfig(cfg: AnyObj): ProxyNode[] {
-  const proxies = (cfg.proxies ?? []) as AnyObj[];
-  const out: ProxyNode[] = [];
-  for (const p of proxies) {
-    const node = fromMihomoProxy(p);
-    if (node) out.push(node);
-  }
-  return out;
 }

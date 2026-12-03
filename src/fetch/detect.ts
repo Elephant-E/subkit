@@ -1,5 +1,5 @@
 import { parse as parseYaml } from 'yaml';
-import { fromMihomoConfig } from '../transform/from-mihomo.ts';
+import { fromMihomoConfig } from '../transform/from-mihomo/index.ts';
 import { sanitizeNode, sanitizeNodes } from '../parsers/sanitize.ts';
 import type { ProxyNode } from '../parsers/types.ts';
 

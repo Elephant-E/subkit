@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert';
-import { fromMihomoProxy, fromMihomoConfig } from '../src/transform/from-mihomo.ts';
+import { fromMihomoProxy, fromMihomoConfig } from '../src/transform/from-mihomo/index.ts';
 import { detect } from '../src/fetch/detect.ts';
 
 test('Clash → IR：常见协议字段映射', () => {
