@@ -1,6 +1,12 @@
 import { createServer } from 'node:http';
 import { handleRequest } from './server/router.ts';
+import { setAllowPrivateSources } from './server/nodes.ts';
+import { setDnsCheckEnabled } from './server/ssrf.ts';
 import { FileKV } from './store/file-kv.ts';
+
+// 本地开发：允许内网订阅源、跳过目标 DNS 校验（线上入口不会调用这两个开关）
+setAllowPrivateSources(true);
+setDnsCheckEnabled(false);
 
 const port = Number(process.env.PORT ?? 8787);
 const kv = new FileKV(process.env.DATA_DIR ?? './.data');
@@ -39,16 +45,9 @@ const server = createServer(async (req, res) => {
     const response = await handleRequest(request, {
       KV: kv,
       FETCH_PROXY: process.env.FETCH_PROXY,
-      SUB_UPDATE_INTERVAL: process.env.SUB_UPDATE_INTERVAL,
       SUB_NAME: process.env.SUB_NAME,
-      TRUST_PROXY: process.env.TRUST_PROXY,
       ADMIN_PATH: process.env.ADMIN_PATH,
-      RATE_LIMIT_SUB: process.env.RATE_LIMIT_SUB,
-      RATE_LIMIT_ADMIN: process.env.RATE_LIMIT_ADMIN,
-      RATE_LIMIT_WINDOW: process.env.RATE_LIMIT_WINDOW,
       PANEL_SALT: process.env.PANEL_SALT,
-      ALLOW_PRIVATE_SOURCES: process.env.ALLOW_PRIVATE_SOURCES,
-      SSRF_DNS_CHECK: process.env.SSRF_DNS_CHECK,
     });
     res.writeHead(response.status, Object.fromEntries(response.headers.entries()));
     const buf = Buffer.from(await response.arrayBuffer());

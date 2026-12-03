@@ -4,6 +4,7 @@ import { handleRequest } from '../src/server/router.ts';
 import { panelCookieValue } from '../src/server/secure.ts';
 import { MemoryKV } from '../src/store/kv.ts';
 import { CLIENTS } from '../src/shared/clients.ts';
+import './dev-flags.ts';
 
 let kv = new MemoryKV();
 const env = { get KV() { return kv; }, ADMIN_PATH: 'panel', ALLOW_PRIVATE_SOURCES: '1', SSRF_DNS_CHECK: '0' };

@@ -5,6 +5,7 @@ import { handleRequest, resetRateLimit } from '../src/server/router.ts';
 import { MemoryKV } from '../src/store/kv.ts';
 import { panelCookieValue } from '../src/server/secure.ts';
 import { TEMPLATE_SKELETONS } from '../src/render/defaults.ts';
+import './dev-flags.ts';
 
 let kv = new MemoryKV();
 const ADMIN = 'test-admin';

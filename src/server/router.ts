@@ -5,22 +5,16 @@ import { UI_SCRIPT } from './ui/script.ts';
 import type { Env } from './env.ts';
 import { getSettings, getSources } from '../store/settings.ts';
 import { serveSubscription } from './serve.ts';
-import { setAllowPrivateSources } from './nodes.ts';
-import { setDnsCheckEnabled } from './ssrf.ts';
 import { json, methodNotAllowed, textError } from './http.ts';
 import { ConfigNotFoundError } from '../store/configs.ts';
 import { panelCookieValue, parseAdminPath, readCookie, timingSafeEqual } from './secure.ts';
-import { adminLimit, applyLimits, clientKey, rateLimited, setTrustProxy, subLimit, tooMany } from './rate-limit.ts';
+import { adminLimit, clientKey, rateLimited, subLimit, tooMany } from './rate-limit.ts';
 export { resetRateLimit } from './rate-limit.ts';
 import { handleApi } from './routes/api/index.ts';
 import { handleMask } from './routes/mask.ts';
 
 
 async function route(request: Request, env: Env): Promise<Response> {
-  setTrustProxy(String(env.TRUST_PROXY ?? '') === '1');
-  setAllowPrivateSources(String(env.ALLOW_PRIVATE_SOURCES ?? '') === '1');
-  setDnsCheckEnabled(String(env.SSRF_DNS_CHECK ?? '1') !== '0');
-  applyLimits(env);
   const url = new URL(request.url);
   let path = url.pathname;
 

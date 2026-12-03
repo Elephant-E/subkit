@@ -6,6 +6,7 @@ import { panelCookieValue } from '../src/server/secure.ts';
 import { getSettings, putSettings, putSources } from '../src/store/settings.ts';
 import { listConfigs, saveConfig } from '../src/store/configs.ts';
 import worker from '../src/worker.ts';
+import './dev-flags.ts';
 
 const ADMIN = 'adm';
 
@@ -65,16 +66,18 @@ test('配置列表在 meta 损坏时降级', async () => {
   assert.ok(list.some((c) => c.name === '(损坏)'));
 });
 
-test('限流阈值可配置', async () => {
+test('订阅限流：每分钟 60 次后返回 429', async () => {
   resetRateLimit();
   const kv = new MemoryKV();
-  const env = { KV: kv, ADMIN_PATH: 'panel', ALLOW_PRIVATE_SOURCES: '1', SSRF_DNS_CHECK: '0', RATE_LIMIT_SUB: '2' };
+  const env = { KV: kv, ADMIN_PATH: 'panel' };
   await handleRequest(await req('/api/settings', { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ enabled: true }) }), env as never);
   await handleRequest(await req('/api/settings', { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ manualNodes: ['ss://YWVzLTI1Ni1nY206cGFzczE@1.2.3.4:8388#A'] }) }), env as never);
   const item = (await (await handleRequest(await req('/api/settings'), env as never)).json()).item;
-  const codes: number[] = [];
-  for (let i = 0; i < 4; i += 1) codes.push((await handleRequest(new Request(`http://localhost/sub?token=${item.token}&sub`), env as never)).status);
-  assert.deepEqual(codes, [200, 200, 429, 429]);
+  let last = 0;
+  for (let i = 0; i < 62; i += 1) {
+    last = (await handleRequest(new Request(`http://localhost/sub?token=${item.token}&sub`), env as never)).status;
+  }
+  assert.equal(last, 429);
 });
 
 test('Worker 入口透传 env 并能响应', async () => {

@@ -45,15 +45,8 @@ export default async function handler(req: any, res: any): Promise<void> {
   const response = await handleRequest(request, {
     KV: store(),
     FETCH_PROXY: process.env.FETCH_PROXY,
-    SUB_UPDATE_INTERVAL: process.env.SUB_UPDATE_INTERVAL,
     SUB_NAME: process.env.SUB_NAME,
-    TG_TOKEN: process.env.TG_TOKEN,
-    TG_ID: process.env.TG_ID,
-    TRUST_PROXY: process.env.TRUST_PROXY,
     ADMIN_PATH: process.env.ADMIN_PATH,
-    RATE_LIMIT_SUB: process.env.RATE_LIMIT_SUB,
-    RATE_LIMIT_ADMIN: process.env.RATE_LIMIT_ADMIN,
-    RATE_LIMIT_WINDOW: process.env.RATE_LIMIT_WINDOW,
     PANEL_SALT: process.env.PANEL_SALT,
   });
   res.statusCode = response.status;

@@ -38,19 +38,6 @@ export function userinfoOf(settings: Settings): string | null {
   return `upload=0; download=${used}; total=${total}; expire=${expire}`;
 }
 
-export async function notify(env: Env, text: string): Promise<void> {
-  if (!env.TG_TOKEN || !env.TG_ID) return;
-  try {
-    await fetch(`https://api.telegram.org/bot${env.TG_TOKEN}/sendMessage`, {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ chat_id: env.TG_ID, text, parse_mode: 'HTML', disable_web_page_preview: true }),
-    });
-  } catch {
-    /* ignore */
-  }
-}
-
 export async function pickConfigByCore(
   env: Env,
   bound: { bindings?: Record<string, string> },
@@ -86,7 +73,6 @@ export async function serveSubscription(
   const { nodes, links, dropped } = await collectNodes(sources, proxy, env.KV, settings.manualNodes ?? []);
   const usable = filterDisabled(nodes, settings.disabledNodes);
   if (usable.length === 0) {
-    void notify(env, '#订阅失败\n没有解析到节点');
     return textError(422, 'no nodes');
   }
 
@@ -103,7 +89,7 @@ export async function serveSubscription(
   const group = settings.groupName || 'PROXY';
 
   const headers: Record<string, string> = {
-    'profile-update-interval': String(env.SUB_UPDATE_INTERVAL ?? settings.updateInterval ?? 6),
+    'profile-update-interval': String(settings.updateInterval ?? 6),
     'profile-web-page-url': url.origin,
     'content-disposition': `attachment; filename*=utf-8''${encodeURIComponent(`${FILE_BASE[target] ?? env.SUB_NAME ?? 'subkit'}.${EXT[target]}`)}`,
     'cache-control': 'no-store',
@@ -134,7 +120,6 @@ export async function serveSubscription(
     if (list.length === 0) return textError(422, 'unsupported nodes for base64');
     headers['x-subkit-nodes'] = String(list.length);
     headers['x-subkit-skipped'] = String(Math.max(0, named.length - list.length));
-    void notify(env, `#获取订阅\n格式 base64 · ${list.length} 节点`);
     return new Response(b64(list.join('\n')), { headers: { ...headers, 'content-type': 'text/plain; charset=utf-8' } });
   }
 
@@ -160,7 +145,6 @@ export async function serveSubscription(
     const ok = blocks.count;
     headers['x-subkit-nodes'] = String(ok);
     headers['x-subkit-skipped'] = String(named.length - ok);
-    void notify(env, `#获取订阅\n格式 ${target} · ${ok}/${named.length} 节点`);
     return new Response(text, { headers: { ...headers, 'content-type': 'text/plain; charset=utf-8' } });
   }
 
@@ -179,7 +163,6 @@ export async function serveSubscription(
   headers['x-subkit-nodes'] = String(written);
   headers['x-subkit-skipped'] = String(Math.max(0, named.length - written));
   const body = target === 'mihomo' ? (out.yaml ?? '') : (out.json ?? '');
-  void notify(env, `#获取订阅\n格式 ${target} · ${named.length} 节点`);
   return new Response(body, {
     headers: { ...headers, 'content-type': target === 'mihomo' ? 'text/yaml; charset=utf-8' : 'application/json; charset=utf-8' },
   });
