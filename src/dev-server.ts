@@ -45,7 +45,6 @@ const server = createServer(async (req, res) => {
     const response = await handleRequest(request, {
       KV: kv,
       ADMIN_PATH: process.env.ADMIN_PATH,
-      PANEL_SALT: process.env.PANEL_SALT,
     });
     res.writeHead(response.status, Object.fromEntries(response.headers.entries()));
     const buf = Buffer.from(await response.arrayBuffer());

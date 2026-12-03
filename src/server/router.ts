@@ -19,7 +19,6 @@ async function route(request: Request, env: Env): Promise<Response> {
   let path = url.pathname;
 
   const adminSeg = parseAdminPath(env.ADMIN_PATH);
-  const panelSalt = String(env.PANEL_SALT ?? '');
   const isAdmin = adminSeg !== '' && (path === '/' + adminSeg || path === '/' + adminSeg + '/');
 
   if (isAdmin) {
@@ -30,7 +29,7 @@ async function route(request: Request, env: Env): Promise<Response> {
       'x-frame-options': 'DENY',
       'x-content-type-options': 'nosniff',
       'referrer-policy': 'no-referrer',
-      'set-cookie': `subkit_panel=${await panelCookieValue(adminSeg, panelSalt)}; Path=/; HttpOnly; SameSite=Lax; Max-Age=604800${url.protocol === 'https:' ? '; Secure' : ''}`,
+      'set-cookie': `subkit_panel=${await panelCookieValue(adminSeg)}; Path=/; HttpOnly; SameSite=Lax; Max-Age=604800${url.protocol === 'https:' ? '; Secure' : ''}`,
     };
     headers['content-security-policy'] =
       "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; " +
@@ -54,7 +53,7 @@ async function route(request: Request, env: Env): Promise<Response> {
   if (path.startsWith('/api/')) {
     // 未配置或非法 ADMIN_PATH 时管理接口整体关闭（fail-closed）
     if (!adminSeg) return json({ ok: false, message: 'ADMIN_PATH 未配置或不合法（需 3–32 位字母数字/下划线/短横线）' }, 503);
-    const expected = await panelCookieValue(adminSeg, panelSalt);
+    const expected = await panelCookieValue(adminSeg);
     const got = readCookie(request.headers.get('cookie') ?? '', 'subkit_panel');
     if (!timingSafeEqual(got, expected)) {
       // 只对鉴权失败计数，已登录的管理请求不受影响

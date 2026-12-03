@@ -13,7 +13,7 @@
 
 `ADMIN_PATH` 由部署方设置（3–32 位字母数字/下划线/短横线）。**没配置或配置非法时，管理页不存在、`/api/*` 一律 503**，不会裸奔。
 
-打开管理页会下发 `subkit_panel` cookie（值为 `sha256(':${ADMIN_PATH}:subkit-panel')` 的前 32 位；配置 `PANEL_SALT` 后盐值参与计算，仓库泄露也推不出 cookie），`/api/*` 只认这个 cookie。
+打开管理页会下发 `subkit_panel` cookie（值为 `sha256(':${ADMIN_PATH}:subkit-panel')` 的前 32 位，路径词即凭证），`/api/*` 只认这个 cookie。
 
 ## 订阅链接
 
@@ -40,8 +40,7 @@
 
 | 变量 | 说明 |
 |---|---|
-| `ADMIN_PATH` | 必填，管理页路径词（3–32 位字母数字/下划线/短横线） |
-| `PANEL_SALT` | 强烈建议：cookie 计算用盐 |
+| `ADMIN_PATH` | 必填，管理页路径词（3–32 位字母数字/下划线/短横线），建议用 `wrangler secret put` 存成 secret |
 
 存储支持 Cloudflare KV / Upstash / 本地文件 / 内存四种后端。
 

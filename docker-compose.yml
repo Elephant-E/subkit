@@ -7,7 +7,6 @@ services:
       PORT: "8787"
       DATA_DIR: /data
       ADMIN_PATH: ${ADMIN_PATH:?请先设置 ADMIN_PATH（管理页路径词，3-32 位字母数字/下划线/短横线）}
-      PANEL_SALT: ${PANEL_SALT:-}
     volumes:
       - ./data:/data
     restart: unless-stopped
