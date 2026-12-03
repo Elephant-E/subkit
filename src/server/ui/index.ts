@@ -1,15 +1,11 @@
-import { CLIENTS } from '../../shared/clients.ts';
-import { UI_CSS } from './styles.ts';
-import { UI_SCRIPT } from './script.ts';
 
-export function renderUi(nonce = ''): string {
-  const n = nonce ? ` nonce="${nonce}"` : '';
+export function renderUi(): string {
   return (`<!doctype html>
 <html lang="zh-CN"><head><meta charset="utf-8"/>
 <meta name="viewport" content="width=device-width,initial-scale=1"/>
 <title>subkit</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='8' fill='%23161618'/><path d='M9 16h14M16 9v14' stroke='%23f2f2f4' stroke-width='2.4' stroke-linecap='round'/></svg>"/>
-<style${n}>${UI_CSS}</style></head>
+<link rel="stylesheet" href="/app.css"/></head>
 <body>
 <div class="app">
   <aside>
@@ -197,7 +193,7 @@ export function renderUi(nonce = ''): string {
           <div class="form modal-form">
             <label class="field"><span>名称</span><input type="text" id="edit-name"/></label>
             <label class="field"><span>类型</span>
-              <select id="edit-core">${CLIENTS.map((c) => `<option value="${c.kind}">${c.label}</option>`).join('')}</select>
+              <select id="edit-core"></select>
             </label>
             <label class="field hide" id="version-field"><span>版本</span>
               <select id="edit-version"></select>
@@ -229,6 +225,6 @@ export function renderUi(nonce = ''): string {
     </div>
   </div>
 </div>
-<script${n}>${UI_SCRIPT}</script>
-</body></html>`).replace('__CLIENTS__', JSON.stringify(CLIENTS));
+<script src="/app.js" defer></script>
+</body></html>`);
 }

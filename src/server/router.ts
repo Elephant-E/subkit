@@ -1,11 +1,14 @@
 // subkit router
 import { listSourceStatus } from './status.ts';
 import { renderUi } from './ui/index.ts';
+import { UI_CSS } from './ui/styles.ts';
+import { UI_SCRIPT } from './ui/script.ts';
 import type { Env } from './env.ts';
 import { handleConfigs } from './routes/configs.ts';
 import { getSettings, publicSettings, putSettings, getSources, putSources } from '../store/settings.ts';
 import { assertPublicTarget, collectNodes, maskPage, serveSubscription, setAllowPrivateSources } from './subscribe.ts';
 import { setDnsCheckEnabled } from './ssrf.ts';
+import { CLIENTS } from '../shared/clients.ts';
 import { detect } from '../fetch/detect.ts';
 import { parseText } from '../parsers/index.ts';
 import { formatConfigText, validateConfigText } from '../store/config-validate.ts';
@@ -99,14 +102,24 @@ async function route(request: Request, env: Env): Promise<Response> {
       'referrer-policy': 'no-referrer',
       'set-cookie': `subkit_panel=${await panelCookieValue(adminSeg, panelSalt)}; Path=/; HttpOnly; SameSite=Lax; Max-Age=604800${url.protocol === 'https:' ? '; Secure' : ''}`,
     };
-    const nonce = crypto.randomUUID().replace(/-/g, '').slice(0, 16);
     headers['content-security-policy'] =
-      `default-src 'none'; script-src 'nonce-${nonce}'; style-src 'nonce-${nonce}'; ` +
-      "connect-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'self'; frame-ancestors 'none'";
-    return new Response(renderUi(nonce), { headers });
+      "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; " +
+      "connect-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'";
+    return new Response(renderUi(), { headers });
   }
 
   if (path === '/api/health') return json({ ok: true });
+
+  if (path === '/app.css' || path === '/app.js') {
+    const isCss = path.endsWith('.css');
+    return new Response(isCss ? UI_CSS : UI_SCRIPT, {
+      headers: {
+        'content-type': isCss ? 'text/css; charset=utf-8' : 'text/javascript; charset=utf-8',
+        'cache-control': 'no-cache',
+        'x-content-type-options': 'nosniff',
+      },
+    });
+  }
 
   if (path.startsWith('/api/')) {
     // 未配置或非法 ADMIN_PATH 时管理接口整体关闭（fail-closed）
@@ -170,6 +183,11 @@ async function route(request: Request, env: Env): Promise<Response> {
         port: Number(n.server_port ?? 0),
       })),
     });
+  }
+
+  if (path === '/api/clients') {
+    if (request.method !== 'GET') return methodNotAllowed('GET');
+    return json({ ok: true, items: CLIENTS });
   }
 
   if (path === '/api/nodes') {

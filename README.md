@@ -58,7 +58,7 @@
 - 订阅源只允许公网 `http(s)`，抓取时不跟随 3xx 跳转（防内网探测）
 - 伪装 `target`、redirect/proxy 目标同样过公网校验（含 IPv6 私网、DNS 解析）
 - 模板渲染先清洗节点字段中的控制字符，替换为单次扫描，结果上限 4MB
-- 页面 CSP 带 nonce，无内联脚本/样式；管理接口 `no-store` + `nosniff`
+- 页面只引用 `/app.js`、`/app.css` 两个静态资源，无内联脚本/样式（CSP `script-src 'self'`）；管理接口 `no-store` + `nosniff`
 
 ## 开发
 

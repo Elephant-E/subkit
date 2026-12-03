@@ -152,8 +152,8 @@ function fmtBytes(n) {
   return v.toFixed(v >= 100 ? 0 : 1) + ' ' + units[i];
 }
 
-const CLIENTS = __CLIENTS__;
-const TARGETS = [['', '自适应'], ['sub', '通用']].concat(CLIENTS.map((c) => [c.param, c.label]));
+let CLIENTS = [];
+const targets = () => [['', '自适应'], ['sub', '通用']].concat(CLIENTS.map((c) => [c.param, c.label]));
 
 function renderStatePill(enabled) {
   const el = document.getElementById('ov-state');
@@ -165,7 +165,7 @@ function renderLinks() {
   const s = state.settings;
   const seg = s.token || '';
   const host = document.getElementById('urls');
-  const rows = TARGETS.map((t) => {
+  const rows = targets().map((t) => {
     const url = seg ? location.origin + '/sub?token=' + encodeURIComponent(seg) + (t[0] ? '&' + t[0] : '') : '';
     return '<div class="row"><span class="k">' + t[1] + '</span><span class="v">' +
       (url || '—') + '</span><button class="btn link" aria-label="复制 ' + esc(t[1]) + ' 订阅链接" data-copy="' + t[0] + '" data-url="' + esc(url) + '">复制</button></div>';
@@ -431,7 +431,7 @@ $('save-settings').addEventListener('click', async () => {
   renderLinks();
 });
 
-const KIND_LABEL = Object.fromEntries(CLIENTS.map((c) => [c.kind, c.label]));
+const kindLabel = (kind) => (CLIENTS.find((c) => c.kind === kind) || {}).label || kind;
 
 function isBound(c) {
   return (state.settings.bindings || {})[c.core] === c.id;
@@ -450,7 +450,7 @@ async function bindConfig(id, core, on) {
   const data = await api('/api/settings', { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify(patch) });
   if (!data) return false;
   state.settings = data.item;
-  toast(on ? '已绑定 ' + (KIND_LABEL[core] || core) + ' 模板' : '已取消 ' + (KIND_LABEL[core] || core) + ' 绑定');
+  toast(on ? '已绑定 ' + (kindLabel(core) || core) + ' 模板' : '已取消 ' + (kindLabel(core) || core) + ' 绑定');
   return true;
 }
 
@@ -479,7 +479,7 @@ async function loadConfigs() {
       lastKind = c.core;
       const bound = (state.settings.bindings || {})[c.core] ? '<span class="tag">使用中</span>' : '';
       rows.push('<tr class="tpl-section"><td colspan="' + (hasSingbox ? 5 : 4) + '">' +
-        '<span class="tpl-section-name">' + esc(KIND_LABEL[c.core] || c.core) + '</span>' +
+        '<span class="tpl-section-name">' + esc(kindLabel(c.core) || c.core) + '</span>' +
         '<span class="tpl-section-count">' + state.configs.filter((x) => x.core === c.core).length + ' 个</span>' + bound + '</td></tr>');
     }
     rows.push('<tr><td class="n">' + esc(c.name) + '</td>' +
@@ -806,9 +806,22 @@ document.getElementById('node-disable-all').addEventListener('click', async () =
   if (item) { (state.nodes || []).forEach((n) => { n.disabled = true; }); renderNodes(); toast('已全部禁用'); }
 });
 
-enhanceAllSelects();
-loadSubs();
-loadSources();
-loadOverview();
-loadNodes();
+async function boot() {
+  try {
+    const res = await fetch('/api/clients');
+    const data = await res.json();
+    CLIENTS = Array.isArray(data.items) ? data.items : [];
+  } catch {
+    CLIENTS = [];
+  }
+  const kindSel = document.getElementById('edit-core');
+  if (kindSel) kindSel.innerHTML = CLIENTS.map((c) => '<option value="' + c.kind + '">' + c.label + '</option>').join('');
+  enhanceAllSelects();
+  loadSubs();
+  loadSources();
+  loadOverview();
+  loadNodes();
+}
+
+boot();
 `;
