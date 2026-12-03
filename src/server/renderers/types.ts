@@ -20,9 +20,9 @@ export type RenderInput<T extends Target = Target> = {
 export type RenderOutput = {
   body: string;
   contentType: string;
-  /** 实际输出的节点数 */
+  /** 实际写进输出的节点数 */
   nodes: number;
-  /** 因为类型不支持而跳过的节点数 */
+  /** 输入节点里没写进输出的数量（类型/传输不支持、无 URI 表达等），对应头 x-subkit-skipped */
   skipped: number;
   extraHeaders?: Record<string, string>;
 };

@@ -2,18 +2,22 @@ import type { ParseResult, ProxyNode } from './types.ts';
 import { b64Decode, parseQuery, toInt, asString, unquote } from './util.ts';
 import { splitUri, stripBrackets } from './uri.ts';
 
+/** 订阅里 http/https 凭据有两种写法：base64(netloc) 与明文 user:pass@host。 */
+function decodeBase64Netloc(raw: string): string | null {
+  try {
+    const decoded = b64Decode(raw);
+    return decoded.includes('@') || decoded.includes(':') || decoded.includes('.') ? decoded : null;
+  } catch {
+    return null;
+  }
+}
+
 export function parse(data: string): ParseResult {
   const p = splitUri(data);
   if (!p) return null;
 
-  // 兼容两种写法：base64(netloc) 与明文 user:pass@host:port
-  let netloc = p.netloc.split('&')[0];
-  try {
-    const decoded = b64Decode(netloc);
-    if (decoded.includes('@') || decoded.includes(':') || decoded.includes('.')) netloc = decoded;
-  } catch {
-    /* 明文写法，保持原样 */
-  }
+  const rawNetloc = p.netloc.split('&')[0];
+  const netloc = decodeBase64Netloc(rawNetloc) ?? rawNetloc;
 
   const at = netloc.lastIndexOf('@');
   const cred = at >= 0 ? netloc.slice(0, at) : '';

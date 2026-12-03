@@ -13,9 +13,10 @@ test('版本能力表', () => {
   assert.equal(capability('1.11').dnsFormat, 'legacy');
   assert.equal(capability('1.12').dnsFormat, 'typed');
   assert.equal(capability('1.15').dnsFormat, 'typed');
-  assert.equal(parseVersion(undefined), '1.15');
+  assert.equal(parseVersion(undefined), null);
   assert.equal(parseVersion('1.12'), '1.12');
-  assert.equal(parseVersion('9.9'), '1.15');
+  assert.equal(parseVersion('9.9'), null);
+  assert.equal(parseVersion('sing-box 1.11.7'), '1.11');
 });
 
 test('DNS 迁移：legacy→typed 与 typed→legacy', () => {

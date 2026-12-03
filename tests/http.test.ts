@@ -30,3 +30,18 @@ test('SSRF：字面量与域名判定', async () => {
   assert.equal(await assertPublicTarget('file:///etc/passwd'), false);
   assert.equal(await assertPublicTarget('not a url'), false);
 });
+
+test('http/https：base64 凭据与明文凭据都能解析', async () => {
+  const { parseLine } = await import('../src/parsers/index.ts');
+  const b = (t: string) => Buffer.from(t).toString('base64').replace(/=+$/, '');
+  const a = parseLine(`http://${b('u:p@1.2.3.4:8080')}#A`)[0];
+  assert.equal(a.server, '1.2.3.4');
+  assert.equal(a.username, 'u');
+  assert.equal(a.password, 'p');
+
+  const c = parseLine('https://user:pass@example.com:443#B')[0];
+  assert.equal(c.server, 'example.com');
+  assert.equal(c.username, 'user');
+  assert.equal(c.password, 'pass');
+  assert.equal(c.tls?.enabled, true);
+});

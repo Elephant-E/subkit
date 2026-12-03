@@ -7,7 +7,7 @@ import { surfboardProxy } from './surfboard.ts';
 import { quantumultProxy } from './quantumult.ts';
 
 export type { ClientBlocks, Format } from './shared.ts';
-export { renderClientTemplate, MAX_RENDERED_BYTES } from './shared.ts';
+export { renderClientTemplate } from './shared.ts';
 
 const RENDERERS: Record<Format, (n: ProxyNode) => string | null> = {
   surge: surgeProxy,

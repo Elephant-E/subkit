@@ -4,7 +4,7 @@ import type { ProxyNode } from './parsers/types.ts';
 import { buildSingbox } from './render/singbox/index.ts';
 import { buildMihomo, type MihomoTemplate } from './render/mihomo/index.ts';
 import { toYaml } from './render/yaml.ts';
-import { parseVersion, type SingboxVersion } from './render/version.ts';
+import { LATEST, parseVersion, type SingboxVersion } from './render/version.ts';
 
 export type Core = 'singbox' | 'mihomo';
 
@@ -62,7 +62,7 @@ export async function build(input: BuildInput, fetchOptions?: FetchOptions): Pro
   }
 
   if (!input.singboxTemplate) throw new Error('sing-box 需要提供模板');
-  const version = parseVersion(String(input.version ?? '1.15'));
+  const version = parseVersion(String(input.version ?? '')) ?? LATEST;
   const config = buildSingbox(input.singboxTemplate, groups, { version });
   const skipTypes = new Set(['selector', 'urltest', 'direct', 'block', 'dns']);
   const written = ((config.outbounds ?? []) as { type?: string }[]).filter((o) => !skipTypes.has(String(o.type))).length;

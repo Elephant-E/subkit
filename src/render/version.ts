@@ -1,4 +1,9 @@
-export type SingboxVersion = '1.11' | '1.12' | '1.13' | '1.14' | '1.15';
+/** sing-box 版本能力表：只声明与基线不同的部分。 */
+export const VERSIONS = ['1.11', '1.12', '1.13', '1.14', '1.15'] as const;
+export type SingboxVersion = (typeof VERSIONS)[number];
+
+/** 未指定版本时使用的默认版本。 */
+export const LATEST: SingboxVersion = '1.15';
 
 export type Capability = {
   dnsFormat: 'legacy' | 'typed';
@@ -6,31 +11,34 @@ export type Capability = {
   tunAddressField: 'address';
 };
 
-const TABLE: Record<SingboxVersion, Capability> = {
-  '1.11': { dnsFormat: 'legacy', wireguardEndpoint: true, tunAddressField: 'address' },
-  '1.12': { dnsFormat: 'typed', wireguardEndpoint: true, tunAddressField: 'address' },
-  '1.13': { dnsFormat: 'typed', wireguardEndpoint: true, tunAddressField: 'address' },
-  '1.14': { dnsFormat: 'typed', wireguardEndpoint: true, tunAddressField: 'address' },
-  '1.15': { dnsFormat: 'typed', wireguardEndpoint: true, tunAddressField: 'address' },
+/** 1.12 起的基线能力；更早版本在 OVERRIDES 里声明差异。 */
+const BASE: Capability = { dnsFormat: 'typed', wireguardEndpoint: true, tunAddressField: 'address' };
+
+const OVERRIDES: Partial<Record<SingboxVersion, Partial<Capability>>> = {
+  '1.11': { dnsFormat: 'legacy' },
 };
 
-export function capability(v: SingboxVersion): Capability {
-  return TABLE[v] ?? TABLE['1.15'];
+export function capability(version: SingboxVersion): Capability {
+  return { ...BASE, ...OVERRIDES[version] };
 }
 
-export function parseVersion(input: string | undefined): SingboxVersion {
-  const m = (input ?? '').match(/(\d+\.\d+)/);
-  const key = m?.[1] as SingboxVersion | undefined;
-  return key && key in TABLE ? key : '1.15';
+export function isKnownVersion(input: string): input is SingboxVersion {
+  return (VERSIONS as readonly string[]).includes(input);
 }
 
-const TYPE_MIN: Record<string, SingboxVersion> = {
+/** 从任意含版本号的字符串里解析；无法识别返回 null（由调用方决定默认值）。 */
+export function parseVersion(input: string | undefined): SingboxVersion | null {
+  const key = (input ?? '').match(/(\d+\.\d+)/)?.[1];
+  return key && isKnownVersion(key) ? key : null;
+}
+
+/** 每个协议最早支持的版本；不在表里的协议从 1.11 起都支持。 */
+const TYPE_MIN: Partial<Record<string, SingboxVersion>> = {
   shadowtls: '1.11',
   anytls: '1.12',
 };
 
 export function isTypeSupported(type: string, version: SingboxVersion): boolean {
   const min = TYPE_MIN[type];
-  if (!min) return true;
-  return Number(version) >= Number(min);
+  return min ? Number(version) >= Number(min) : true;
 }

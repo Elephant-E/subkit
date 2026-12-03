@@ -1,5 +1,5 @@
 import type { ProxyNode } from '../../parsers/types.ts';
-import { capability, isTypeSupported, parseVersion, type SingboxVersion } from '../version.ts';
+import { capability, isTypeSupported, LATEST, parseVersion, type SingboxVersion } from '../version.ts';
 import { adaptDns } from './dns.ts';
 
 export { adaptDns } from './dns.ts';
@@ -57,7 +57,7 @@ function dedupeTags(nodes: ProxyNode[], reserved: Set<string>): ProxyNode[] {
 }
 
 export function buildSingbox(template: AnyObj, groups: GroupMap, options: BuildOptions = {}): AnyObj {
-  const version = parseVersion(typeof options.version === 'string' ? options.version : options.version);
+  const version = parseVersion(typeof options.version === 'string' ? options.version : undefined) ?? LATEST;
   const cap = capability(version);
   const config = structuredClone(template) as AnyObj;
   adaptDns(config, version);
