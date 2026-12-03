@@ -1,0 +1,92 @@
+import { test, beforeEach } from 'node:test';
+import assert from 'node:assert';
+import { handleRequest } from '../src/server/router.ts';
+import { panelCookieValue } from '../src/server/secure.ts';
+import { MemoryKV } from '../src/store/kv.ts';
+import { CLIENTS } from '../src/shared/clients.ts';
+
+let kv = new MemoryKV();
+const env = { get KV() { return kv; }, ADMIN_PATH: 'panel', ALLOW_PRIVATE_SOURCES: '1', SSRF_DNS_CHECK: '0' };
+let cookie = '';
+
+async function req(path: string, init: RequestInit = {}) {
+  if (!cookie) cookie = `subkit_panel=${await panelCookieValue('panel')}`;
+  const headers = new Headers(init.headers ?? {});
+  if (!headers.has('cookie')) headers.set('cookie', cookie);
+  if (init.body && !headers.has('content-type')) headers.set('content-type', 'application/json');
+  return new Request(`http://localhost${path}`, { ...init, headers });
+}
+
+const json = async (r: Response) => (await r.json()) as Record<string, never>;
+
+beforeEach(async () => {
+  kv = new MemoryKV();
+  cookie = '';
+  await handleRequest(await req('/api/settings', { method: 'PUT', body: JSON.stringify({ enabled: true, manualNodes: ['ss://YWVzLTI1Ni1nY206cGFzczE@1.1.1.1:8388#A'] }) }), env);
+});
+
+test('GET /api/clients 返回全部客户端元数据', async () => {
+  const data = await json(await handleRequest(await req('/api/clients'), env));
+  assert.equal((data.items as unknown as unknown[]).length, CLIENTS.length);
+  const first = (data.items as unknown as { kind: string }[])[0];
+  assert.ok(first.kind);
+});
+
+test('GET /api/skeleton 每种类型都有骨架', async () => {
+  for (const c of CLIENTS) {
+    const data = await json(await handleRequest(await req(`/api/skeleton?kind=${c.kind}`), env));
+    assert.equal(data.ok, true);
+    assert.ok(String(data.content).length > 5, `${c.kind} 骨架为空`);
+  }
+});
+
+test('POST /api/validate 报错带行列', async () => {
+  const ok = await json(await handleRequest(await req('/api/validate', { method: 'POST', body: JSON.stringify({ core: 'singbox', content: '{"outbounds":[]}' }) }), env));
+  assert.equal(ok.ok, true);
+
+  const bad = await json(await handleRequest(await req('/api/validate', { method: 'POST', body: JSON.stringify({ core: 'mihomo', content: 'a:\n  - b\n   c: d\n' }) }), env));
+  assert.equal(bad.ok, false);
+  assert.ok((bad.error as unknown as { line: number }).line >= 1);
+});
+
+test('POST /api/format 重排内容', async () => {
+  const data = await json(await handleRequest(await req('/api/format', { method: 'POST', body: JSON.stringify({ core: 'singbox', content: '{"outbounds":[]}' }) }), env));
+  assert.equal(data.ok, true);
+  assert.match(String(data.content), /\n  "outbounds"/);
+});
+
+test('GET /api/settings 不回传内部 version 字段', async () => {
+  const data = await json(await handleRequest(await req('/api/settings'), env));
+  assert.equal((data.item as unknown as Record<string, unknown>).version, undefined);
+});
+
+test('GET /api/nodes 与 /api/status 结构', async () => {
+  const nodes = await json(await handleRequest(await req('/api/nodes'), env));
+  assert.equal(nodes.ok, true);
+  assert.ok(Array.isArray(nodes.items));
+  assert.equal(typeof nodes.clients, 'object');
+
+  const status = await json(await handleRequest(await req('/api/status'), env));
+  assert.equal(status.ok, true);
+  assert.ok(Array.isArray(status.sourceStatus));
+  assert.equal(typeof status.enabled, 'boolean');
+});
+
+test('PUT /api/sources 校验数组', async () => {
+  const bad = await handleRequest(await req('/api/sources', { method: 'PUT', body: JSON.stringify({ sources: 'nope' }) }), env);
+  assert.equal(bad.status, 400);
+
+  const ok = await handleRequest(await req('/api/sources', { method: 'PUT', body: JSON.stringify({ sources: ['https://example.com/sub'] }) }), env);
+  assert.equal(ok.status, 200);
+});
+
+test('方法不允许时返回 405', async () => {
+  assert.equal((await handleRequest(await req('/api/clients', { method: 'POST' }), env)).status, 405);
+  assert.equal((await handleRequest(await req('/api/skeleton', { method: 'DELETE' }), env)).status, 405);
+});
+
+test('未知 /api 路径 404，未鉴权 401', async () => {
+  assert.equal((await handleRequest(await req('/api/nope'), env)).status, 404);
+  const anon = new Request('http://localhost/api/clients');
+  assert.equal((await handleRequest(anon, env)).status, 401);
+});

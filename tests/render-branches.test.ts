@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert';
 import { adaptDns, buildSingbox } from '../src/render/singbox/index.ts';
-import { buildMihomo } from '../src/render/mihomo.ts';
+import { buildMihomo } from '../src/render/mihomo/index.ts';
 import { toSurge, toQuanX, supportedCount } from '../src/render/clients/index.ts';
 import { applyNaming } from '../src/render/naming.ts';
 import { parseVersion, capability } from '../src/render/version.ts';

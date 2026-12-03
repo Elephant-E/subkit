@@ -3,7 +3,7 @@ import assert from 'node:assert';
 import { readFileSync } from 'node:fs';
 import { parseText } from '../src/parsers/index.ts';
 import { buildSingbox } from '../src/render/singbox/index.ts';
-import { buildMihomo } from '../src/render/mihomo.ts';
+import { buildMihomo } from '../src/render/mihomo/index.ts';
 import { TEST_MIHOMO } from './fixtures/templates.ts';
 import { toYaml } from '../src/render/yaml.ts';
 
@@ -84,7 +84,7 @@ test('Surge 输出 wireguard 段与 reality 字段', async () => {
 });
 
 test('mihomo 合并模板自带 proxies 并保证分组非空', async () => {
-  const { buildMihomo } = await import('../src/render/mihomo.ts');
+  const { buildMihomo } = await import('../src/render/mihomo/index.ts');
   const tpl = {
     proxies: [{ name: 'MYSTATIC', type: 'socks5', server: '1.1.1.1', port: 1080 }],
     'proxy-groups': [{ name: 'P', type: 'select', proxies: ['MYSTATIC'] }],
@@ -169,7 +169,7 @@ test('DNS 双向适配：旧式模板 → 1.11 与 1.15 都合法', async () => 
 });
 
 test('mihomo：https 映射为 http+tls，模板代理不与之重名', async () => {
-  const { buildMihomo } = await import('../src/render/mihomo.ts');
+  const { buildMihomo } = await import('../src/render/mihomo/index.ts');
   const out = buildMihomo(
     { proxies: [{ name: 'HK', type: 'ss', server: '9.9.9.9', port: 8388, cipher: 'aes-256-gcm', password: 'p' }], 'proxy-groups': [{ name: 'P', type: 'select', proxies: ['{all}'] }], rules: ['MATCH,P'] } as never,
     { main: [{ tag: 'HK', type: 'shadowsocks', server: '1.1.1.1', server_port: 8388, method: 'aes-256-gcm', password: 'p' }] } as never,

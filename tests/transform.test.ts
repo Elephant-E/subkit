@@ -92,7 +92,7 @@ test('Clash → IR：ws early-data 与 grpc', () => {
 });
 
 test('mihomo 渲染：gRPC / httpupgrade / quic / early-data', async () => {
-  const { toMihomoProxy } = await import('../src/render/mihomo.ts');
+  const { toMihomoProxy } = await import('../src/render/mihomo/index.ts');
   const g = toMihomoProxy({ type: 'vless', tag: 'G', server: 'a.com', server_port: 443, uuid: 'u', tls: { enabled: true }, transport: { type: 'grpc', service_name: 'svc' } } as never);
   assert.equal(g?.network, 'grpc');
   assert.equal((g?.['grpc-opts'] as { 'grpc-service-name': string })['grpc-service-name'], 'svc');
