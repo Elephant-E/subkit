@@ -135,7 +135,7 @@ export async function fetchSubscription(url: string, options: FetchOptions = {})
           const solution = solveChallenge(challenge);
           if (!solution) {
             attempts.push({ ua, status: 0, size: 0, fmt: `anubis-unsolved(d${challenge.difficulty})` });
-            lastError = `订阅源启用了 bot 防护（Anubis，难度 ${challenge.difficulty}），请在后台配置 FETCH_PROXY 后重试`;
+            lastError = `订阅源启用了 bot 防护（Anubis，难度 ${challenge.difficulty}），请在「设置 → 抓取」里填代理地址后重试`;
             break;
           }
           if (solution) {

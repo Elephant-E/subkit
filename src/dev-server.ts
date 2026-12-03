@@ -44,8 +44,6 @@ const server = createServer(async (req, res) => {
   try {
     const response = await handleRequest(request, {
       KV: kv,
-      FETCH_PROXY: process.env.FETCH_PROXY,
-      SUB_NAME: process.env.SUB_NAME,
       ADMIN_PATH: process.env.ADMIN_PATH,
       PANEL_SALT: process.env.PANEL_SALT,
     });

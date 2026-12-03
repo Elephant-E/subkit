@@ -41,9 +41,7 @@
 | 变量 | 说明 |
 |---|---|
 | `ADMIN_PATH` | 必填，管理页路径词（3–32 位字母数字/下划线/短横线） |
-| `PANEL_SALT` | 强烈建议：cookie 计算用盐，泄露路径也无法伪造 cookie |
-| `SUB_NAME` | 可选，下载文件名与伪装页署名 |
-| `FETCH_PROXY` | 可选，抓取订阅源的转发前缀 |
+| `PANEL_SALT` | 强烈建议：cookie 计算用盐 |
 
 存储支持 Cloudflare KV / Upstash / 本地文件 / 内存四种后端。
 

@@ -17,7 +17,7 @@ export async function handleNodes(request: Request, env: Env, url: URL, path: st
     if (request.method !== 'GET') return methodNotAllowed('GET');
     const settingsNow = await getSettings(env.KV);
     const sources = await getSources(env.KV);
-    const proxy = (env.FETCH_PROXY ?? '').trim() || (settingsNow.fetchProxy ?? '').trim() || null;
+    const proxy = (settingsNow.fetchProxy ?? '').trim() || null;
     const refresh = url.searchParams.get('refresh') === '1';
     const { nodes, failed } = await collectNodes(sources, proxy, env.KV, settingsNow.manualNodes ?? [], refresh);
     // shadowtls 是 shadow-tls 的伴生节点，不对用户展示/管理

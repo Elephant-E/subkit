@@ -44,8 +44,6 @@ export default async function handler(req: any, res: any): Promise<void> {
 
   const response = await handleRequest(request, {
     KV: store(),
-    FETCH_PROXY: process.env.FETCH_PROXY,
-    SUB_NAME: process.env.SUB_NAME,
     ADMIN_PATH: process.env.ADMIN_PATH,
     PANEL_SALT: process.env.PANEL_SALT,
   });

@@ -18,7 +18,7 @@ const MASK_CSP =
 
 /** 伪装页：非订阅路径返回一个 nginx 欢迎页。 */
 export function maskPage(env: Env): string {
-  const name = (env.SUB_NAME ?? 'subkit').replace(/[<>&"']/g, '');
+  const name = 'subkit';
   return `<!doctype html><html><head><meta charset="utf-8"/><title>Welcome to nginx!</title>
 <meta http-equiv="Content-Security-Policy" content="${MASK_CSP}"/></head>
 <body style="width:35em;margin:0 auto;font-family:Tahoma,Verdana,Arial,sans-serif">
@@ -69,7 +69,7 @@ export async function serveSubscription(
   settings: Settings,
   sources: string[],
 ): Promise<Response> {
-  const proxy = (env.FETCH_PROXY ?? '').trim() || (settings.fetchProxy ?? '').trim() || null;
+  const proxy = (settings.fetchProxy ?? '').trim() || null;
   const { nodes, links, dropped } = await collectNodes(sources, proxy, env.KV, settings.manualNodes ?? []);
   const usable = filterDisabled(nodes, settings.disabledNodes);
   if (usable.length === 0) {
@@ -91,7 +91,7 @@ export async function serveSubscription(
   const headers: Record<string, string> = {
     'profile-update-interval': String(settings.updateInterval ?? 6),
     'profile-web-page-url': url.origin,
-    'content-disposition': `attachment; filename*=utf-8''${encodeURIComponent(`${FILE_BASE[target] ?? env.SUB_NAME ?? 'subkit'}.${EXT[target]}`)}`,
+    'content-disposition': `attachment; filename*=utf-8''${encodeURIComponent(`${FILE_BASE[target] ?? 'subkit'}.${EXT[target]}`)}`,
     'cache-control': 'no-store',
     'x-content-type-options': 'nosniff',
   };
