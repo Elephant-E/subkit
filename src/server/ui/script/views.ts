@@ -130,12 +130,29 @@ async function loadSources() {
     const traffic = st2.total ? fmtBytes(used) + ' / ' + fmtBytes(st2.total) : used ? fmtBytes(used) : '—';
     const expire = st2.expire ? new Date(st2.expire * 1000).toLocaleDateString() : '—';
     const when = st2.updatedAt ? new Date(st2.updatedAt).toLocaleString() : '—';
-    const badge = st2.host ? (st2.ok ? '<span class="st ok">正常</span>' : '<span class="st bad">失败</span>') : '<span class="st">未拉取</span>';
+    const badgeTitle = st2.error ? ' title="' + esc(st2.error) + '"' : '';
+    const badge = st2.host
+      ? (st2.ok ? '<span class="st ok"' + badgeTitle + '>正常</span>' : '<span class="st bad"' + badgeTitle + '>失败</span>')
+      : '<span class="st">未拉取</span>';
     return '<tr><td class="mono" title="' + esc(url) + '">' + esc(host) + '</td><td class="mono">' + esc(traffic) +
       '</td><td class="mono">' + esc(expire) + '</td><td class="mono">' + esc(String(st2.nodes ?? '—')) +
       '</td><td class="mono">' + esc(when) + '</td><td>' + badge +
-      '</td><td class="r"><button class="btn link danger" data-del-src="' + i + '">删除</button></td></tr>';
+      '</td><td class="r"><button class="btn link" data-test-src="' + i + '">测试</button> ' +
+      '<button class="btn link danger" data-del-src="' + i + '">删除</button></td></tr>';
   }).join('');
+  tbody.querySelectorAll('[data-test-src]').forEach((b) => b.addEventListener('click', async () => {
+    const url = state.sources[Number(b.dataset.testSrc)];
+    if (!url) return;
+    b.disabled = true;
+    b.textContent = '测试中';
+    const data = await api('/api/source-test', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ url }) });
+    b.disabled = false;
+    b.textContent = '测试';
+    if (!data) return;
+    if (data.ok) toast('可用：' + data.nodes + ' 个节点 · ' + data.format);
+    else toast((data.stage === 'target' ? '目标不可用：' : '抓取失败：') + (data.message || '未知原因'), true, 8000);
+  }));
+
   tbody.querySelectorAll('[data-del-src]').forEach((b) => b.addEventListener('click', async () => {
     const idx = Number(b.dataset.delSrc);
     const next = state.sources.slice();
