@@ -17,7 +17,6 @@ export type Settings = {
 };
 
 const SETTINGS_KEY = 'settings';
-const SOURCES_KEY = 'sources';
 
 const DEFAULT_SETTINGS: Settings = { enabled: false, token: '' };
 
@@ -157,20 +156,4 @@ async function mergeWrite(kv: KV, input: Partial<Settings>): Promise<Settings | 
   return next;
 }
 
-export async function getSources(kv: KV): Promise<string[]> {
-  const raw = await kv.get(SOURCES_KEY);
-  if (!raw) return [];
-  try {
-    const data = JSON.parse(raw) as { sources?: string[] };
-    return Array.isArray(data.sources) ? data.sources : [];
-  } catch {
-    return [];
-  }
-}
-
-export async function putSources(kv: KV, sources: string[]): Promise<string[]> {
-  return withLock('sources', async () => {
-    await kv.put(SOURCES_KEY, JSON.stringify({ sources }));
-    return sources;
-  });
-}
+export { getSources, putSources } from './sources.ts';

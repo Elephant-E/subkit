@@ -12,7 +12,7 @@ import { ConfigNotFoundError } from '../store/configs.ts';
 import { panelCookieValue, parseAdminPath, readCookie, timingSafeEqual } from './secure.ts';
 import { adminLimit, applyLimits, clientKey, rateLimited, setTrustProxy, subLimit, tooMany } from './rate-limit.ts';
 export { resetRateLimit } from './rate-limit.ts';
-import { handleApi } from './routes/api.ts';
+import { handleApi } from './routes/api/index.ts';
 import { handleMask } from './routes/mask.ts';
 
 
