@@ -98,3 +98,29 @@ test('统一命名不会把自定义字段带进渲染结果', async () => {
   assert.equal(Object.prototype.hasOwnProperty.call(out[0], 'country'), false);
   assert.equal(Object.prototype.hasOwnProperty.call(out[0], 'flag'), false);
 });
+
+test('目标 1.11 时摘掉 1.12+ 字段', async () => {
+  const { buildSingbox } = await import('../src/render/singbox/index.ts');
+  const tpl = {
+    dns: { servers: [{ tag: 'r', type: 'udp', server: '8.8.8.8' }] },
+    http_clients: [{ tag: 'c' }],
+    outbounds: [{ type: 'selector', tag: 'PROXY', outbounds: ['{all}'] }],
+    route: {
+      rule_set: [{ type: 'remote', tag: 'rs', url: 'https://x', http_client: 'c' }],
+      default_http_client: 'c',
+      default_domain_resolver: 'r',
+      final: 'PROXY',
+    },
+  } as never;
+  const nodes = [{ tag: 'A', type: 'shadowsocks', server: '1.1.1.1', server_port: 1, method: 'aes-128-gcm', password: 'p' }] as never[];
+
+  const old = buildSingbox(structuredClone(tpl), { main: nodes }, { version: '1.11' }) as Record<string, never>;
+  assert.equal(Object.prototype.hasOwnProperty.call(old, 'http_clients'), false);
+  const route = old.route as unknown as Record<string, unknown>;
+  assert.equal(Object.prototype.hasOwnProperty.call(route, 'default_http_client'), false);
+  assert.equal(Object.prototype.hasOwnProperty.call(route, 'default_domain_resolver'), false);
+  assert.equal(Object.prototype.hasOwnProperty.call((route.rule_set as unknown[])[0], 'http_client'), false);
+
+  const modern = buildSingbox(structuredClone(tpl), { main: nodes }, { version: '1.15' }) as Record<string, never>;
+  assert.ok(Object.prototype.hasOwnProperty.call(modern, 'http_clients'));
+});

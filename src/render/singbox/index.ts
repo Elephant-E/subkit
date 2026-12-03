@@ -56,10 +56,25 @@ function dedupeTags(nodes: ProxyNode[], reserved: Set<string>): ProxyNode[] {
   return out;
 }
 
+/** 1.12 引入的字段；目标版本更低时从模板里摘掉，避免产生内核加载失败的配置。 */
+const NEW_IN_1_12 = ['http_clients'] as const;
+
+function downgradeForVersion(config: AnyObj, version: SingboxVersion): void {
+  if (Number(version) >= 1.12) return;
+  for (const key of NEW_IN_1_12) delete config[key];
+  const route = config.route as AnyObj | undefined;
+  if (route) {
+    delete route.default_http_client;
+    delete route.default_domain_resolver;
+    for (const set of (route.rule_set as AnyObj[] | undefined) ?? []) delete set.http_client;
+  }
+}
+
 export function buildSingbox(template: AnyObj, groups: GroupMap, options: BuildOptions = {}): AnyObj {
   const version = parseVersion(typeof options.version === 'string' ? options.version : undefined) ?? LATEST;
   const cap = capability(version);
   const config = structuredClone(template) as AnyObj;
+  downgradeForVersion(config, version);
   adaptDns(config, version);
 
   const templateOutbounds = (config.outbounds ?? []) as AnyObj[];
