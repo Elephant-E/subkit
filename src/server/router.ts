@@ -6,7 +6,8 @@ import { UI_SCRIPT } from './ui/script.ts';
 import type { Env } from './env.ts';
 import { handleConfigs } from './routes/configs.ts';
 import { getSettings, publicSettings, putSettings, getSources, putSources } from '../store/settings.ts';
-import { assertPublicTarget, collectNodes, maskPage, serveSubscription, setAllowPrivateSources } from './subscribe.ts';
+import { collectNodes, serveSubscription, setAllowPrivateSources } from './subscribe.ts';
+import { assertPublicTarget } from './ssrf.ts';
 import { setDnsCheckEnabled } from './ssrf.ts';
 import { CLIENTS } from '../shared/clients.ts';
 import { detect } from '../fetch/detect.ts';
@@ -17,71 +18,14 @@ import { TEMPLATE_SKELETONS } from '../render/defaults.ts';
 import { nodeKey } from '../render/node-key.ts';
 import { supportedCount } from '../render/clients.ts';
 import { json, methodNotAllowed, textError } from './http.ts';
+import { adminLimit, applyLimits, clientKey, rateLimited, setTrustProxy, subLimit, tooMany } from './rate-limit.ts';
+export { resetRateLimit } from './rate-limit.ts';
+import { handleMask } from './routes/mask.ts';
 import { ConfigNotFoundError } from '../store/configs.ts';
 import { panelCookieValue, parseAdminPath, readCookie, timingSafeEqual } from './secure.ts';
 
-const hits = new Map<string, { n: number; ts: number }>();
-let trustProxy = false;
-
-let limits = { sub: 60, admin: 10, windowMs: 60_000 };
-
-function applyLimits(env: Env): void {
-  const int = (v: string | undefined, d: number) => {
-    const n = Number(v);
-    return Number.isFinite(n) && n > 0 ? Math.floor(n) : d;
-  };
-  limits = {
-    sub: int(env.RATE_LIMIT_SUB, 60),
-    admin: int(env.RATE_LIMIT_ADMIN, 10),
-    windowMs: int(env.RATE_LIMIT_WINDOW, 60) * 1000,
-  };
-}
-
-function rateLimited(key: string, limit: number, windowMs = limits.windowMs): boolean {
-  const now = Date.now();
-  const cur = hits.get(key);
-  if (!cur || now - cur.ts > windowMs) {
-    if (hits.size > 5000) {
-      const oldest = [...hits.entries()].sort((a, b) => a[1].ts - b[1].ts).slice(0, 1000);
-      for (const [k] of oldest) hits.delete(k);
-    }
-    hits.set(key, { n: 1, ts: now });
-    return false;
-  }
-  cur.n += 1;
-  return cur.n > limit;
-}
-
-export function resetRateLimit(): void {
-  hits.clear();
-}
-
-function clientIp(request: Request): string {
-  // CF 边缘注入的头无法被客户端伪造；X-Forwarded-For 只在显式开启 TRUST_PROXY 时使用
-  const cf = request.headers.get('cf-connecting-ip');
-  if (cf) return cf.trim();
-  if (trustProxy) {
-    const real = request.headers.get('x-real-ip');
-    if (real) return real.trim();
-    const xff = (request.headers.get('x-forwarded-for') ?? '').split(',')[0].trim();
-    if (xff) return xff;
-  }
-  return 'local';
-}
-
-function tooMany(): Response {
-  return new Response('too many requests', {
-    status: 429,
-    headers: { 'retry-after': '60', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' },
-  });
-}
-
-function clientKey(request: Request, family: string): string {
-  return `${clientIp(request)}|${family}`;
-}
-
 async function route(request: Request, env: Env): Promise<Response> {
-  trustProxy = String(env.TRUST_PROXY ?? '') === '1';
+  setTrustProxy(String(env.TRUST_PROXY ?? '') === '1');
   setAllowPrivateSources(String(env.ALLOW_PRIVATE_SOURCES ?? '') === '1');
   setDnsCheckEnabled(String(env.SSRF_DNS_CHECK ?? '1') !== '0');
   applyLimits(env);
@@ -127,7 +71,7 @@ async function route(request: Request, env: Env): Promise<Response> {
     const expected = await panelCookieValue(adminSeg, panelSalt);
     const got = readCookie(request.headers.get('cookie') ?? '', 'subkit_panel');
     if (!timingSafeEqual(got, expected)) {
-      if (rateLimited(clientKey(request, 'admin'), limits.admin)) return tooMany();
+      if (rateLimited(clientKey(request, 'admin'), adminLimit())) return tooMany();
       return json({ ok: false, message: 'unauthorized' }, 401);
     }
   }
@@ -300,7 +244,7 @@ async function route(request: Request, env: Env): Promise<Response> {
     const qToken = url.searchParams.get('token') ?? '';
     const allowed = !settings.token || qToken === settings.token;
     if (!allowed) return textError(401, 'unauthorized');
-    if (rateLimited(clientKey(request, 'sub'), limits.sub)) {
+    if (rateLimited(clientKey(request, 'sub'), subLimit())) {
       return tooMany();
     }
     return serveSubscription(env, request, url, settings, await getSources(env.KV));
@@ -310,52 +254,7 @@ async function route(request: Request, env: Env): Promise<Response> {
     return json({ ok: false, message: 'not found' }, 404);
   }
 
-  const maskSettings = await getSettings(env.KV);
-  const mode = maskSettings.mask?.mode ?? 'off';
-  const target = maskSettings.mask?.target ?? '';
-  if (mode === 'redirect' && target) {
-    if (!(await assertPublicTarget(target))) return textError(502, 'bad target');
-    return Response.redirect(new URL(target).toString(), 302);
-  }
-  if (mode === 'proxy' && target) {
-    if (!(await assertPublicTarget(target))) return textError(502, 'bad target');
-    if (/\.\.|%2e%2e/i.test(path) || path.startsWith('//') || /:\/\//.test(path)) {
-      return textError(400, 'bad path');
-    }
-    try {
-      const targetUrl = new URL(target.replace(/\/$/, '') + '/');
-      const reqUrl = new URL(path.replace(/^\/+/, '') + url.search, targetUrl);
-      if (reqUrl.origin !== targetUrl.origin) return textError(400, 'bad path');
-      const upstream = await fetch(reqUrl.toString(), {
-        method: request.method === 'HEAD' ? 'HEAD' : 'GET',
-        redirect: 'manual',
-        signal: AbortSignal.timeout(5000),
-      });
-      const buf = await upstream.arrayBuffer();
-      if (buf.byteLength > 2 * 1024 * 1024) return textError(502, 'too large');
-      const extra: Record<string, string> = {};
-      const loc = upstream.headers.get('location');
-      if (loc) extra.location = loc;
-      return new Response(buf, {
-        status: upstream.status,
-        headers: {
-          ...extra,
-          'content-type': upstream.headers.get('content-type') ?? 'text/html; charset=utf-8',
-          'content-security-policy': "sandbox; default-src 'none'; img-src *; style-src 'unsafe-inline'",
-          'cache-control': 'no-store',
-          'x-content-type-options': 'nosniff',
-        },
-      });
-    } catch {
-      return textError(502, 'bad gateway');
-    }
-  }
-  if (mode === 'nginx') {
-    return new Response(maskPage(env), {
-      headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' },
-    });
-  }
-  return textError(404, 'not found');
+  return handleMask(request, env, url, path);
 }
 
 export async function handleRequest(request: Request, env: Env): Promise<Response> {
