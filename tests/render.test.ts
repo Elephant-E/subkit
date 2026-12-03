@@ -123,8 +123,8 @@ test('naming：统一成「国旗 地区 序号」，认不出保持原名', asy
   assert.equal(out[1].tag, '🇨🇳 中国 01');
   assert.equal(out[2].tag, '🇭🇰 香港 01');
   assert.deepEqual(out.slice(3).map((n) => n.tag), ['A 01', 'A 02']);
-  assert.equal(out[2].country, '香港');
-  assert.equal(out[2].flag, '🇭🇰');
+  const { regionOf } = await import('../src/render/naming.ts');
+  assert.equal(regionOf('HK-01')?.label, '香港');
 });
 
 test('YAML：控制字符转义后可往返', async () => {

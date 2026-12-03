@@ -89,3 +89,11 @@ test('命名：统一格式、去控制字符、detour 同步', () => {
   assert.equal((out[2] as { detour?: string }).detour, '🇭🇰 香港 02');
   assert.ok(!String(out[3].tag).includes('\u0000'));
 });
+
+test('统一命名不会把自定义字段带进渲染结果', async () => {
+  const { unifyNames } = await import('../src/render/naming.ts');
+  const out = unifyNames([{ tag: 'HK-01', type: 'ss', server: 'a', server_port: 1 }] as never);
+  assert.equal(out[0].tag, '🇭🇰 香港 01');
+  assert.equal(Object.prototype.hasOwnProperty.call(out[0], 'country'), false);
+  assert.equal(Object.prototype.hasOwnProperty.call(out[0], 'flag'), false);
+});

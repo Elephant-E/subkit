@@ -62,13 +62,13 @@ export function isJunkName(tag: string): boolean {
   return JUNK.some((re) => re.test(text));
 }
 
-export type NamedNode = ProxyNode & { country?: string; flag?: string };
+
 
 /**
  * 统一命名：「🇭🇰 香港 01」。
  * 认不出地区的保持原名（去控制字符），同名自动补序号。
  */
-export function unifyNames(nodes: ProxyNode[]): NamedNode[] {
+export function unifyNames(nodes: ProxyNode[]): ProxyNode[] {
   const counters = new Map<string, number>();
   const used = new Set<string>();
   const rename = new Map<string, string>();
@@ -88,7 +88,7 @@ export function unifyNames(nodes: ProxyNode[]): NamedNode[] {
     }
     used.add(final);
     if (original !== final) rename.set(original, final);
-    return { ...node, tag: final, country: region?.label ?? '', flag: region?.flag ?? '' };
+    return { ...node, tag: final };
   });
 
   if (rename.size === 0) return out;
