@@ -292,7 +292,17 @@ export function buildSingbox(template: AnyObj, groups: GroupMap, options: BuildO
       const filtered = (o.outbounds as unknown[]).filter((t) => typeof t !== 'string' || !droppedTags.has(t));
       return filtered.length === (o.outbounds as unknown[]).length ? o : { ...o, outbounds: filtered };
     });
-  config.outbounds = [...keptOutbounds, ...allNodes];
+  // 清理没有任何 detour 引用的 shadowtls 伴生出站（例如主节点被禁用后留下的孤儿）
+  const referenced = new Set<string>();
+  for (const n of allNodes) if (n.detour) referenced.add(String(n.detour));
+  const aliveNodes = allNodes.filter((n) => n.type !== 'shadowtls' || referenced.has(String(n.tag)));
+  config.outbounds = [...keptOutbounds, ...aliveNodes];
+  // 兜底：没有任何出站时补 direct，避免产出空配置
+  if ((config.outbounds as AnyObj[]).length === 0) {
+    config.outbounds = [{ type: 'direct', tag: 'DIRECT' }];
+    const rt = config.route as AnyObj | undefined;
+    if (rt) rt.final = 'DIRECT';
+  }
 
   const route = config.route as AnyObj | undefined;
   if (route && cap.dnsFormat === 'typed' && !route.default_domain_resolver) {
