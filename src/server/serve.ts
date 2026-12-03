@@ -1,17 +1,12 @@
-import { parse as parseYaml } from 'yaml';
-import { build } from '../pipeline.ts';
 import { textError } from './http.ts';
-import type { ProxyNode } from '../parsers/types.ts';
-import { ConfigNotFoundError, getConfig, type ConfigEntry, type ConfigKind } from '../store/configs.ts';
 import type { Settings } from '../store/settings.ts';
-import { clientBlocks, renderClientTemplate, toSurge, toQuanX, toLoon, toSurfboard, toQuantumult } from '../render/clients/index.ts';
 import { applyNaming } from '../render/naming.ts';
-import { toUri } from '../render/to-uri.ts';
-import { filterDisabled, nodeKey } from '../render/node-key.ts';
+import { filterDisabled } from '../render/node-key.ts';
 import type { Env } from './env.ts';
 import { collectNodes } from './nodes.ts';
-import { b64, EXT, FILE_BASE, LABEL, targetFromQuery, targetFromUA } from './targets.ts';
-import { parseText } from '../parsers/index.ts';
+import { EXT, FILE_BASE, targetFromQuery, targetFromUA } from './targets.ts';
+import { RENDERERS } from './renderers/index.ts';
+import { pickConfigByCore } from './serve-support.ts';
 
 const MASK_CSP =
   "default-src 'none'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
@@ -36,30 +31,6 @@ export function userinfoOf(settings: Settings): string | null {
   const used = Math.round((t.used ?? 0) * gb);
   const expire = t.expire ?? 0;
   return `upload=0; download=${used}; total=${total}; expire=${expire}`;
-}
-
-export async function pickConfigByCore(
-  env: Env,
-  bound: { bindings?: Record<string, string> },
-  core: ConfigKind,
-): Promise<ConfigEntry | null> {
-  const id = bound.bindings?.[core];
-  if (!id) return null;
-  const config = await getConfig(env.KV, id);
-  if (!config) throw new ConfigNotFoundError('绑定的模板不存在');
-  return config.core === core ? config : null;
-}
-
-/** 只接受已绑定的模板：没有模板就不会走到这里（上层 409）。 */
-export function buildInputFor(config: ConfigEntry, kind: ConfigKind, nodes: ProxyNode[], version?: string) {
-  const core: 'singbox' | 'mihomo' = kind === 'mihomo' ? 'mihomo' : 'singbox';
-  return {
-    core,
-    version: config.version || version || '1.15',
-    nodes,
-    singboxTemplate: core === 'singbox' ? (JSON.parse(config.content) as Record<string, unknown>) : undefined,
-    mihomoTemplate: core === 'mihomo' ? (parseYaml(config.content) as never) : undefined,
-  };
 }
 
 export async function serveSubscription(
@@ -103,67 +74,12 @@ export async function serveSubscription(
   headers['x-subkit-nodes'] = String(named.length);
 
 
-  if (target === 'base64') {
-    // 以节点为准：有原始链接就沿用，没有就重新序列化，保证任何来源的节点都不会丢
-    const linkByKey = new Map<string, string>();
-    for (const raw of links) {
-      for (const n of parseText(raw)) linkByKey.set(nodeKey(n), raw);
-    }
-    const items: string[] = [];
-    const seen = new Set<string>();
-    for (const node of named) {
-      const uri = linkByKey.get(nodeKey(node)) ?? toUri(node);
-      if (!uri || seen.has(uri)) continue;
-      seen.add(uri);
-      items.push(uri);
-    }
-    if (items.length === 0) return textError(422, 'unsupported nodes for base64');
-    headers['x-subkit-nodes'] = String(items.length);
-    headers['x-subkit-skipped'] = String(Math.max(0, named.length - items.length));
-    return new Response(b64(items.join('\n')), { headers: { ...headers, 'content-type': 'text/plain; charset=utf-8' } });
-  }
+  const output = await RENDERERS[target]({ env, settings, target, named, links, group });
+  if (output instanceof Response) return output;
 
-  if (target === 'surge' || target === 'quanx' || target === 'loon' || target === 'surfboard' || target === 'quantumult') {
-    const builtin =
-      target === 'surge' ? toSurge(named, group) :
-      target === 'quanx' ? toQuanX(named, group) :
-      target === 'loon' ? toLoon(named, group) :
-      target === 'surfboard' ? toSurfboard(named, group) : toQuantumult(named, group);
-    if (!builtin) return textError(422, 'unsupported nodes for ' + target);
-    const tplConfig = await pickConfigByCore(env, settings, target);
-    if (!tplConfig) {
-      return textError(409, `未绑定 ${LABEL[target] ?? target} 模板：请到「模板」页新建该类型的模板并开启绑定`);
-    }
-    const blocks = clientBlocks(target, named, group);
-    let text: string;
-    try {
-      text = renderClientTemplate(tplConfig.content, blocks);
-    } catch (err) {
-      if ((err as { code?: string }).code === 'TOO_LARGE') return textError(413, (err as Error).message);
-      throw err;
-    }
-    const ok = blocks.count;
-    headers['x-subkit-nodes'] = String(ok);
-    headers['x-subkit-skipped'] = String(named.length - ok);
-    return new Response(text, { headers: { ...headers, 'content-type': 'text/plain; charset=utf-8' } });
-  }
-
-  const config = await pickConfigByCore(env, settings, target);
-  if (!config) {
-    return textError(409, `未绑定 ${LABEL[target] ?? target} 模板：请到「模板」页新建该类型的模板并开启绑定`);
-  }
-  const version = config.version || '1.15';
-  headers['x-subkit-version'] = version;
-  const out = await build(buildInputFor(config, target, named, version));
-  // 节点数按"实际写进配置的条目"统计：sing-box 还要算上 endpoints 里的 wireguard
-  const cfg = out.config as { outbounds?: Array<{ server?: string; type?: string }>; endpoints?: unknown[] } | undefined;
-  const written = target === 'singbox' && cfg
-    ? (cfg.outbounds ?? []).filter((o) => o.server && o.type !== 'shadowtls').length + (cfg.endpoints ?? []).length
-    : out.written;
-  headers['x-subkit-nodes'] = String(written);
-  headers['x-subkit-skipped'] = String(Math.max(0, named.length - written));
-  const body = target === 'mihomo' ? (out.yaml ?? '') : (out.json ?? '');
-  return new Response(body, {
-    headers: { ...headers, 'content-type': target === 'mihomo' ? 'text/yaml; charset=utf-8' : 'application/json; charset=utf-8' },
+  headers['x-subkit-nodes'] = String(output.nodes);
+  headers['x-subkit-skipped'] = String(Math.max(0, output.skipped));
+  return new Response(output.body, {
+    headers: { ...headers, ...(output.extraHeaders ?? {}), 'content-type': output.contentType },
   });
 }

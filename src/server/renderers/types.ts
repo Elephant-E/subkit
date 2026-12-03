@@ -1,0 +1,28 @@
+import type { ProxyNode } from '../../parsers/types.ts';
+import type { Settings } from '../../store/settings.ts';
+import type { Target } from '../targets.ts';
+import type { Env } from '../env.ts';
+
+export type RenderInput<T extends Target = Target> = {
+  env: Env;
+  settings: Settings;
+  target: T;
+  /** 已按订阅设置重命名/过滤后的节点 */
+  named: ProxyNode[];
+  /** 源站给的原始链接（可能为空） */
+  links: string[];
+  group: string;
+};
+
+export type RenderOutput = {
+  body: string;
+  contentType: string;
+  /** 实际输出的节点数 */
+  nodes: number;
+  /** 因为类型不支持而跳过的节点数 */
+  skipped: number;
+  extraHeaders?: Record<string, string>;
+};
+
+/** 渲染器返回 Response 表示「直接结束请求」（例如 409/422）。 */
+export type Renderer<T extends Target = Target> = (input: RenderInput<T>) => Promise<RenderOutput | Response>;
