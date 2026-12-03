@@ -1,0 +1,66 @@
+import { KIND_LABEL } from '../shared/clients.ts';
+
+export type Target = 'singbox' | 'mihomo' | 'base64' | 'surge' | 'quanx' | 'loon' | 'surfboard' | 'quantumult';
+
+export const EXT: Record<Target, string> = {
+  singbox: 'json', mihomo: 'yaml', base64: 'txt',
+  surge: 'conf', quanx: 'conf', loon: 'conf',
+  surfboard: 'conf', quantumult: 'conf',
+};
+
+export const FILE_BASE: Partial<Record<Target, string>> = {
+  surge: 'surge', quanx: 'quantumult-x', loon: 'loon',
+  surfboard: 'surfboard', quantumult: 'quantumult',
+};
+
+const CLASH_UA = /clash|mihomo|stash|verge|flclash|clashx|clashmi/i;
+const SINGBOX_UA = /sing-?box|sfa|sfi|sfm|karing|hiddify/i;
+
+export const LABEL: Record<string, string> = { ...KIND_LABEL, base64: '通用' };
+
+export function targetFromQuery(url: URL): Target | null {
+  const t = (url.searchParams.get('target') ?? '').toLowerCase();
+  const map: Record<string, Target> = {
+    clash: 'mihomo', mihomo: 'mihomo', 'clash.meta': 'mihomo',
+    singbox: 'singbox', 'sing-box': 'singbox', sb: 'singbox',
+    base64: 'base64', sub: 'base64', v2ray: 'base64',
+    surge: 'surge', quanx: 'quanx', 'quantumult x': 'quanx', loon: 'loon',
+    surfboard: 'surfboard', quantumult: 'quantumult',
+    stash: 'mihomo', hiddify: 'singbox', karing: 'singbox',
+    v2rayn: 'base64', shadowrocket: 'base64', nekobox: 'base64',
+  };
+  if (map[t]) return map[t];
+  const flags: [string, Target][] = [
+    ['clash', 'mihomo'], ['mihomo', 'mihomo'],
+    ['singbox', 'singbox'], ['sb', 'singbox'],
+    ['sub', 'base64'], ['b64', 'base64'], ['base64', 'base64'],
+    ['surge', 'surge'], ['quanx', 'quanx'], ['loon', 'loon'],
+    ['surfboard', 'surfboard'], ['surf', 'surfboard'],
+    ['quantumult', 'quantumult'],
+    ['stash', 'mihomo'], ['hiddify', 'singbox'], ['karing', 'singbox'],
+    ['v2rayn', 'base64'], ['shadowrocket', 'base64'], ['nekobox', 'base64'],
+  ];
+  for (const [key, target] of flags) if (url.searchParams.has(key)) return target;
+  return null;
+}
+
+export function targetFromUA(ua: string): Target | null {
+  if (CLASH_UA.test(ua)) return 'mihomo';
+  if (SINGBOX_UA.test(ua)) return 'singbox';
+  if (/surge/i.test(ua)) return 'surge';
+  if (/surfboard/i.test(ua)) return 'surfboard';
+  if (/quantumult\s*x|quanx/i.test(ua)) return 'quanx';
+  if (/quantumult/i.test(ua)) return 'quantumult';
+  if (/loon/i.test(ua)) return 'loon';
+  if (/stash/i.test(ua)) return 'mihomo';
+  if (/hiddify|karing/i.test(ua)) return 'singbox';
+  if (/nekobox|v2ray|shadowrocket/i.test(ua)) return 'base64';
+  return null;
+}
+
+export function b64(text: string): string {
+  const bytes = new TextEncoder().encode(text);
+  let bin = '';
+  for (const b of bytes) bin += String.fromCharCode(b);
+  return btoa(bin);
+}
