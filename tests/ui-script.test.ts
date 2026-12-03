@@ -43,7 +43,7 @@ test('样式括号平衡且关键模块都在（防拆分时丢大括号）', ()
     assert.ok(depth >= 0, '出现多余的 }');
   }
   assert.equal(depth, 0, '存在未闭合的 {');
-  for (const sel of ['.modal{position:fixed', '.hide{display:none', '.grp-head{', '.node-cols{', '.toast{']) {
+  for (const sel of ['.modal{position:fixed', '.hide{display:none', '.grp-head{', '.grp-row{', '.row-meta{', '.toast{']) {
     assert.ok(UI_CSS.includes(sel), `缺少 ${sel}`);
   }
 });

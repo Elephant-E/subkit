@@ -38,13 +38,6 @@ async function loadConfigs() {
   };
   const sorted = state.configs.slice().sort((a, b) => sortKey(a) - sortKey(b) || a.name.localeCompare(b.name));
 
-  const head = document.getElementById('config-head');
-  if (head) {
-    head.className = 'grp-head-row tpl-cols' + (hasSingbox ? ' with-version' : '');
-    head.innerHTML = '<span>名称</span>' + (hasSingbox ? '<span>版本</span>' : '') +
-      '<span>更新</span><span class="r">使用</span><span class="r">操作</span>';
-  }
-
   const blocks = [];
   let lastKind = null;
   let rows = [];
@@ -67,13 +60,14 @@ async function loadConfigs() {
       lastKind = c.core;
     }
     const on = isBound(c);
-    rows.push('<div class="grp-row tpl-cols' + (hasSingbox ? ' with-version' : '') + '">' +
-      '<span class="cell-name">' + esc(c.name) + '</span>' +
-      (hasSingbox ? '<span class="mono">' + esc(c.core === 'singbox' ? (c.version || '-') : '') + '</span>' : '') +
-      '<span class="mono">' + (c.updatedAt ? new Date(c.updatedAt).toLocaleString('zh-CN', { hour12: false }) : '-') + '</span>' +
-      '<span class="r"><label class="switch"><input type="checkbox" data-bind="' + esc(c.id) + '" data-core="' + esc(c.core) + '"' +
-      (on ? ' checked' : '') + ' aria-label="使用 ' + esc(c.name) + '"/><span class="track"></span></label></span>' +
-      '<span class="r acts"><button class="btn link" data-edit="' + esc(c.id) + '">编辑</button>' +
+    const meta = [c.core === 'singbox' ? 'v' + (c.version || '1.15') : '',
+      c.updatedAt ? new Date(c.updatedAt).toLocaleString('zh-CN', { hour12: false }) : ''].filter(Boolean).join(' · ');
+    rows.push('<div class="grp-row">' +
+      '<div class="row-main"><span class="cell-name">' + esc(c.name) + '</span>' +
+      (meta ? '<span class="row-meta">' + esc(meta) + '</span>' : '') + '</div>' +
+      '<label class="switch"><input type="checkbox" data-bind="' + esc(c.id) + '" data-core="' + esc(c.core) + '"' +
+      (on ? ' checked' : '') + ' aria-label="使用 ' + esc(c.name) + '"/><span class="track"></span></label>' +
+      '<span class="acts"><button class="btn link" data-edit="' + esc(c.id) + '">编辑</button>' +
       '<button class="btn link danger" data-del="' + esc(c.id) + '" data-name="' + esc(c.name) + '">删除</button></span></div>');
   }
   flush();

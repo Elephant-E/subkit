@@ -68,15 +68,15 @@ function renderNodes() {
     const allOn = on === nodes.length;
     const collapsed = COLLAPSED.has(country);
     const rows = nodes.map((n) =>
-      '<div class="grp-row node-cols' + (n.disabled ? ' off' : '') + '">' +
+      '<div class="grp-row' + (n.disabled ? ' off' : '') + '">' +
+      '<div class="row-main">' +
       '<span class="cell-name" title="' + esc(n.tag) + '">' + esc(n.tag) + '</span>' +
-      '<span>' + esc(n.type) + '</span>' +
-      '<span class="mono" title="' + esc(n.server) + '">' + esc(n.server) + '</span>' +
-      '<span class="mono">' + esc(String(n.port)) + '</span>' +
-      '<span>' + esc(n.transport || '-') + '</span>' +
-      '<span class="mono">' + esc(n.origin || '-') + '</span>' +
-      '<span class="r"><label class="switch"><input type="checkbox" data-node="' + esc(n.key) + '" aria-label="启用 ' + esc(n.tag) + '"' +
-      (n.disabled ? '' : ' checked') + '/><span class="track"></span></label></span></div>').join('');
+      '<span class="row-meta">' + esc(n.type) + ' · ' + esc(n.server) + ':' + esc(String(n.port)) +
+      (n.transport ? ' · ' + esc(n.transport) : '') + (n.origin ? ' · ' + esc(n.origin) : '') + '</span>' +
+      '</div>' +
+      '<label class="switch"><input type="checkbox" data-node="' + esc(n.key) + '" aria-label="启用 ' + esc(n.tag) + '"' +
+      (n.disabled ? '' : ' checked') + '/><span class="track"></span></label></div>').join('');
+
 
     return '<section class="grp' + (collapsed ? ' collapsed' : '') + '" data-country="' + esc(country) + '">' +
       '<div class="grp-head">' +

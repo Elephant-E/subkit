@@ -1,11 +1,5 @@
 export const PART = `
 /* 分组列表：节点 / 模板共用 */
-.grp-head-row,.grp-row{display:grid;align-items:center;gap:12px;padding:0 16px}
-.node-cols{grid-template-columns:minmax(150px,1.5fr) 104px minmax(150px,1.3fr) 66px 80px 96px 56px}
-.tpl-cols{grid-template-columns:minmax(160px,2fr) minmax(120px,1.4fr) 96px 150px}
-.tpl-cols.with-version{grid-template-columns:minmax(140px,1.6fr) 64px minmax(120px,1.2fr) 84px 132px}
-.grp-head-row{height:34px;padding:0 17px;font-size:11.5px;color:var(--text-3);letter-spacing:.04em;border-bottom:1px solid var(--border)}
-.grp-head-row .r,.grp-row .r{justify-self:end;display:flex;justify-content:flex-end;gap:6px}
 .grp-list{display:flex;flex-direction:column;gap:10px;padding:12px 0 14px}
 .grp{border:1px solid var(--border);border-radius:10px;overflow:hidden;background:var(--card-2)}
 .grp-head{display:flex;align-items:center;gap:8px;height:40px;padding:0 16px 0 6px;background:var(--hover);
@@ -21,7 +15,9 @@ export const PART = `
 .grp-flag{font-size:13px;line-height:1;min-width:16px;text-align:center}
 .grp-name{font-size:12.5px;font-weight:600;color:var(--text)}
 .grp-count{font-size:11px;color:var(--text-3);font-variant-numeric:tabular-nums;border:1px solid var(--border);border-radius:999px;padding:0 6px;line-height:16px}
-.grp-row{height:40px;border-top:1px solid var(--border);font-size:12.5px;color:var(--text-2)}
+.grp-row{display:flex;align-items:center;gap:14px;height:42px;padding:0 16px;border-top:1px solid var(--border);font-size:12.5px;color:var(--text-2)}
+.row-main{flex:1;min-width:0;display:flex;align-items:baseline;gap:10px}
+.row-meta{color:var(--text-3);font-size:11.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .grp-row:hover{background:var(--hover)}
 .grp-row.off{opacity:.5}
 .grp-row .cell-name{color:var(--text);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -72,24 +68,12 @@ th{text-align:left;font-size:12px;font-weight:500;color:var(--text-3);padding:8p
 td{padding:8px 12px;border-bottom:1px solid var(--border);color:var(--text-2);vertical-align:middle;font-size:12.5px;max-width:280px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 tbody tr:last-child td{border-bottom:0}
 tbody tr:hover td{background:var(--hover)}
-@media (max-width:980px){
-  .node-cols{grid-template-columns:minmax(110px,1.6fr) 88px minmax(110px,1.1fr) 54px 52px}
-  .node-cols>*:nth-child(5),.node-cols>*:nth-child(6){display:none}
-  .tpl-cols.with-version{grid-template-columns:minmax(120px,1.6fr) 56px 96px 118px}
-  .tpl-cols.with-version>*:nth-child(3){display:none}
-  .tpl-cols{grid-template-columns:minmax(120px,1.6fr) 96px 118px}
-}
-
 @media (max-width:640px){
-  .grp-list{gap:8px;padding:10px}
-  .grp-head-row,.grp-row{gap:8px;padding:0 12px}
-  .grp-head-row{display:none}
-  .node-cols{grid-template-columns:minmax(0,1fr) 52px}
-  .node-cols>*:nth-child(2),.node-cols>*:nth-child(3),.node-cols>*:nth-child(4),
-  .node-cols>*:nth-child(5),.node-cols>*:nth-child(6){display:none}
-  .tpl-cols,.tpl-cols.with-version{grid-template-columns:minmax(0,1fr) 52px 104px}
-  .tpl-cols>*:nth-child(2),.tpl-cols>*:nth-child(3){display:none}
-  .grp-row .cell-name{font-size:12.5px}
+  .grp-list{gap:8px;padding:8px 0 10px}
+  .grp-row{height:auto;min-height:44px;padding:8px 12px;gap:10px}
+  .row-main{flex-direction:column;align-items:flex-start;gap:2px}
+  .row-meta{white-space:normal;line-height:1.4}
   .grp-head{height:38px;padding-right:12px}
+  .grp-row .cell-name{font-size:12.5px}
 }
 `;
