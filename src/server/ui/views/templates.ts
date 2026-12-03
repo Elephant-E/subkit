@@ -6,6 +6,7 @@ export const VIEW = `<section id="view-configs" class="view hide">
       </header>
       <div class="card fill">
         <div class="card-head"><span class="card-title">模板列表</span><span class="sp"></span><span class="meta" id="config-count"></span></div>
+        <div class="grp-head-row tpl-cols" id="config-head"></div>
         <div class="fill" id="config-list"></div>
       </div>
     </section>`;

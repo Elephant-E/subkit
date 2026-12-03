@@ -1,5 +1,4 @@
-export const PART = `.tpl-table tbody tr.tpl-section:hover td{background:transparent}
-td.n{color:var(--text);font-weight:500}
+export const PART = `td.n{color:var(--text);font-weight:500}
 td.r{text-align:left;white-space:nowrap}
 th.r{text-align:left}
 .mono{font-family:ui-monospace,"SF Mono",monospace;font-size:12px}

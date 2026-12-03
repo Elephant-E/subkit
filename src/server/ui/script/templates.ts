@@ -37,26 +37,45 @@ async function loadConfigs() {
   };
   const sorted = state.configs.slice().sort((a, b) => sortKey(a) - sortKey(b) || a.name.localeCompare(b.name));
 
-  const head = '<tr><th>名称</th>' + (hasSingbox ? '<th class="col-version">版本</th>' : '') +
-    '<th class="col-updated">更新</th><th class="col-use">使用</th><th class="col-act"></th></tr>';
-  const rows = [];
+  const head = document.getElementById('config-head');
+  if (head) {
+    head.className = 'grp-head-row tpl-cols' + (hasSingbox ? ' with-version' : '');
+    head.innerHTML = '<span>名称</span>' + (hasSingbox ? '<span>版本</span>' : '') +
+      '<span>更新</span><span class="r">使用</span><span class="r">操作</span>';
+  }
+
+  const blocks = [];
   let lastKind = null;
+  let rows = [];
+  const flush = () => {
+    if (!rows.length) return;
+    const items = state.configs.filter((x) => x.core === lastKind);
+    const bound = (state.settings.bindings || {})[lastKind] ? '<span class="tag">使用中</span>' : '';
+    blocks.push('<section class="grp"><div class="grp-head">' +
+      '<span class="grp-name">' + esc(kindLabel(lastKind) || lastKind) + '</span>' +
+      '<span class="grp-count">' + items.length + '</span><span class="sp"></span>' + bound + '</div>' +
+      '<div class="grp-body">' + rows.join('') + '</div></section>');
+    rows = [];
+  };
+
   for (const c of sorted) {
     if (c.core !== lastKind) {
+      flush();
       lastKind = c.core;
-      const bound = (state.settings.bindings || {})[c.core] ? '<span class="tag">使用中</span>' : '';
-      rows.push('<tr class="tpl-section"><td colspan="' + (hasSingbox ? 5 : 4) + '">' +
-        '<span class="tpl-section-name">' + esc(kindLabel(c.core) || c.core) + '</span>' +
-        '<span class="tpl-section-count">' + state.configs.filter((x) => x.core === c.core).length + ' 个</span>' + bound + '</td></tr>');
     }
-    rows.push('<tr><td class="n">' + esc(c.name) + '</td>' +
-      (hasSingbox ? '<td class="mono col-version">' + esc(c.core === 'singbox' ? (c.version || '-') : '') + '</td>' : '') +
-      '<td class="mono col-updated">' + (c.updatedAt ? new Date(c.updatedAt).toLocaleString('zh-CN', { hour12: false }) : '-') + '</td>' +
-      useCell(c) +
-      '<td class="r col-act"><button class="btn link" data-edit="' + esc(c.id) + '">编辑</button> ' +
-      '<button class="btn link danger" data-del="' + esc(c.id) + '" data-name="' + esc(c.name) + '">删除</button></td></tr>');
+    const on = isBound(c);
+    rows.push('<div class="grp-row tpl-cols' + (hasSingbox ? ' with-version' : '') + '">' +
+      '<span class="cell-name">' + esc(c.name) + '</span>' +
+      (hasSingbox ? '<span class="mono">' + esc(c.core === 'singbox' ? (c.version || '-') : '') + '</span>' : '') +
+      '<span class="mono">' + (c.updatedAt ? new Date(c.updatedAt).toLocaleString('zh-CN', { hour12: false }) : '-') + '</span>' +
+      '<span class="r"><label class="switch"><input type="checkbox" data-bind="' + esc(c.id) + '" data-core="' + esc(c.core) + '"' +
+      (on ? ' checked' : '') + ' aria-label="使用 ' + esc(c.name) + '"/><span class="track"></span></label></span>' +
+      '<span class="r acts"><button class="btn link" data-edit="' + esc(c.id) + '">编辑</button>' +
+      '<button class="btn link danger" data-del="' + esc(c.id) + '" data-name="' + esc(c.name) + '">删除</button></span></div>');
   }
-  list.innerHTML = '<table class="tpl-table"><thead>' + head + '</thead><tbody>' + rows.join('') + '</tbody></table>';
+  flush();
+  list.innerHTML = '<div class="grp-list">' + blocks.join('') + '</div>';
+
   list.querySelectorAll('[data-bind]').forEach((el) => el.addEventListener('change', async () => {
     const ok = await bindConfig(el.dataset.bind, el.dataset.core, el.checked);
     if (!ok) { el.checked = !el.checked; return; }

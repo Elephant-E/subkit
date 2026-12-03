@@ -27,6 +27,8 @@ async function loadNodes() {
   renderNodes();
 }
 
+const COLLAPSED = new Set();
+
 function renderNodes() {
   const q = (document.getElementById('node-search').value || '').trim().toLowerCase();
   const type = document.getElementById('node-type').value;
@@ -43,7 +45,7 @@ function renderNodes() {
 
   const body = document.getElementById('node-body');
   if (list.length === 0) {
-    body.innerHTML = '<tr><td colspan="7" class="empty">没有节点</td></tr>';
+    body.innerHTML = '<div class="empty">没有节点</div>';
     return;
   }
 
@@ -54,23 +56,38 @@ function renderNodes() {
     groups.get(key).push(n);
   });
 
-  const rows = [];
-  Array.from(groups.entries()).sort((a, b) => b[1].length - a[1].length).forEach(([country, nodes]) => {
+  const ordered = Array.from(groups.entries()).sort((a, b) => {
+    if (a[0] === '其他') return 1;
+    if (b[0] === '其他') return -1;
+    return b[1].length - a[1].length;
+  });
+
+  body.innerHTML = ordered.map(([country, nodes]) => {
     const flag = nodes[0].flag || '';
     const on = nodes.filter((n) => !n.disabled).length;
     const allOn = on === nodes.length;
-    rows.push('<tr class="grp"><td colspan="7"><label class="check grp-check"><input type="checkbox" data-grp="' + esc(country) + '"' +
-      (allOn ? ' checked' : '') + '/><span>' + esc(flag ? flag + ' ' + country : country) + '</span></label>' +
-      '<span class="grp-meta">' + on + ' / ' + nodes.length + '</span></td></tr>');
-    nodes.forEach((n) => {
-      rows.push('<tr><td class="n" title="' + esc(n.tag) + '">' + esc(n.tag) + '</td><td>' + esc(n.type) + '</td><td class="mono" title="' + esc(n.server) + '">' + esc(n.server) +
-        '</td><td class="mono">' + esc(String(n.port)) + '</td><td>' + esc(n.transport || '-') + '</td>' +
-        '<td class="mono">' + esc(n.origin || '-') + '</td>' +
-        '<td class="r"><label class="switch" aria-label="启用 ' + esc(n.tag) + '"><input type="checkbox" data-node="' + esc(n.key) + '" aria-label="启用 ' + esc(n.tag) + '"' + (n.disabled ? '' : ' checked') +
-        '/><span class="track"></span></label></td></tr>');
-    });
-  });
-  body.innerHTML = rows.join('');
+    const collapsed = COLLAPSED.has(country);
+    const rows = nodes.map((n) =>
+      '<div class="grp-row node-cols' + (n.disabled ? ' off' : '') + '">' +
+      '<span class="cell-name" title="' + esc(n.tag) + '">' + esc(n.tag) + '</span>' +
+      '<span>' + esc(n.type) + '</span>' +
+      '<span class="mono" title="' + esc(n.server) + '">' + esc(n.server) + '</span>' +
+      '<span class="mono">' + esc(String(n.port)) + '</span>' +
+      '<span>' + esc(n.transport || '-') + '</span>' +
+      '<span class="mono">' + esc(n.origin || '-') + '</span>' +
+      '<span class="r"><label class="switch"><input type="checkbox" data-node="' + esc(n.key) + '" aria-label="启用 ' + esc(n.tag) + '"' +
+      (n.disabled ? '' : ' checked') + '/><span class="track"></span></label></span></div>').join('');
+
+    return '<section class="grp' + (collapsed ? ' collapsed' : '') + '" data-country="' + esc(country) + '">' +
+      '<div class="grp-head">' +
+      '<button class="grp-toggle" data-collapse="' + esc(country) + '" aria-expanded="' + String(!collapsed) + '">' +
+      '<span class="chev"></span><span class="grp-flag">' + esc(flag || '·') + '</span>' +
+      '<span class="grp-name">' + esc(country) + '</span><span class="grp-count">' + on + '/' + nodes.length + '</span></button>' +
+      '<span class="sp"></span>' +
+      '<label class="switch"><input type="checkbox" data-grp="' + esc(country) + '"' + (allOn ? ' checked' : '') +
+      ' aria-label="启用 ' + esc(country) + ' 组"/><span class="track"></span></label></div>' +
+      '<div class="grp-body">' + rows + '</div></section>';
+  }).join('');
 
   body.querySelectorAll('[data-node]').forEach((el) => el.addEventListener('change', async () => {
     const key = el.dataset.node;
@@ -93,6 +110,12 @@ function renderNodes() {
     if (!item) { el.checked = !el.checked; return; }
     nodes.forEach((n) => { n.disabled = !el.checked; });
     toast((el.checked ? '已启用 ' : '已禁用 ') + country + '（' + nodes.length + ' 个）');
+    renderNodes();
+  }));
+
+  body.querySelectorAll('[data-collapse]').forEach((el) => el.addEventListener('click', () => {
+    const country = el.dataset.collapse;
+    if (COLLAPSED.has(country)) COLLAPSED.delete(country); else COLLAPSED.add(country);
     renderNodes();
   }));
 }

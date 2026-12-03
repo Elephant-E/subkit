@@ -34,3 +34,16 @@ test('样式拆分后仍包含各区块（防止拆分丢规则）', () => {
   }
   assert.ok(UI_CSS.length > 12000, 'CSS 长度异常');
 });
+
+test('样式括号平衡且关键模块都在（防拆分时丢大括号）', () => {
+  let depth = 0;
+  for (const ch of UI_CSS) {
+    if (ch === '{') depth += 1;
+    if (ch === '}') depth -= 1;
+    assert.ok(depth >= 0, '出现多余的 }');
+  }
+  assert.equal(depth, 0, '存在未闭合的 {');
+  for (const sel of ['.modal{position:fixed', '.hide{display:none', '.grp-head{', '.node-cols{', '.toast{']) {
+    assert.ok(UI_CSS.includes(sel), `缺少 ${sel}`);
+  }
+});

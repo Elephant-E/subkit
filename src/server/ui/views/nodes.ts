@@ -21,9 +21,9 @@ export const VIEW = `<section id="view-nodes" class="view hide">
       </div>
       <div class="card">
         <div class="card-head"><span class="card-title">节点列表</span><span class="meta" id="node-meta"></span></div>
-        <div class="table-wrap"><table>
-          <thead><tr><th>名称</th><th>协议</th><th>服务器</th><th>端口</th><th>传输</th><th>来源</th><th class="r">启用</th></tr></thead>
-          <tbody id="node-body"><tr><td colspan="7" class="empty">加载中</td></tr></tbody>
-        </table></div>
+        <div class="grp-head-row node-cols">
+          <span>名称</span><span>协议</span><span>服务器</span><span>端口</span><span>传输</span><span>来源</span><span class="r">启用</span>
+        </div>
+        <div class="grp-list" id="node-body"><div class="empty">加载中</div></div>
       </div>
     </section>`;
