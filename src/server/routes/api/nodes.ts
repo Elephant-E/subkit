@@ -30,7 +30,7 @@ export async function handleNodes(request: Request, env: Env, url: URL, path: st
         key,
         tag: String(n.tag ?? ''),
         type: String(n.type ?? ''),
-        country: regionOf(String(n.tag ?? ''))?.label ?? '未识别',
+        country: regionOf(String(n.tag ?? ''))?.label ?? '其他',
         flag: regionOf(String(n.tag ?? ''))?.flag ?? '',
         server: String(n.server ?? ''),
         port: Number(n.server_port ?? 0),

@@ -140,3 +140,13 @@ test('配置列表走索引，不再逐条读取', async () => {
   assert.ok(list.every((x) => !('content' in x)));
   assert.ok(gets <= 2, `索引读取应 ≤2 次，实际 ${gets}`);
 });
+
+test('旧数据里的 naming 字段会被清理掉', async () => {
+  const kv = new MemoryKV();
+  await kv.put('settings', JSON.stringify({ enabled: true, token: 'abc', naming: { emoji: true } }));
+  const s = await getSettings(kv);
+  assert.equal(Object.prototype.hasOwnProperty.call(s, 'naming'), false);
+  const raw = JSON.parse((await kv.get('settings')) as string);
+  assert.equal(Object.prototype.hasOwnProperty.call(raw, 'naming'), false);
+  assert.equal(raw.token, 'abc');
+});

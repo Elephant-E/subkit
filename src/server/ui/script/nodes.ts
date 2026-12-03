@@ -49,7 +49,7 @@ function renderNodes() {
 
   const groups = new Map();
   list.forEach((n) => {
-    const key = n.country || '未识别';
+    const key = n.country || '其他';
     if (!groups.has(key)) groups.set(key, []);
     groups.get(key).push(n);
   });
@@ -85,7 +85,7 @@ function renderNodes() {
 
   body.querySelectorAll('[data-grp]').forEach((el) => el.addEventListener('change', async () => {
     const country = el.dataset.grp;
-    const nodes = (state.nodes || []).filter((n) => (n.country || '未识别') === country);
+    const nodes = (state.nodes || []).filter((n) => (n.country || '其他') === country);
     const disabled = new Set((state.settings.disabledNodes || []));
     if (el.checked) nodes.forEach((n) => disabled.delete(n.key));
     else nodes.forEach((n) => disabled.add(n.key));

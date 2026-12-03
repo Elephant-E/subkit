@@ -29,7 +29,17 @@ export async function getSettings(kv: KV): Promise<Settings> {
   const raw = await kv.get(SETTINGS_KEY);
   if (!raw) return { ...DEFAULT_SETTINGS };
   try {
-    return { ...DEFAULT_SETTINGS, ...(JSON.parse(raw) as Settings) };
+    const parsed = JSON.parse(raw) as Settings & { naming?: unknown };
+    // 命名个性化已移除：旧数据里的 naming 字段一次性清掉，避免存储里留无用字段
+    if ('naming' in parsed) {
+      delete parsed.naming;
+      try {
+        await kv.put(SETTINGS_KEY, JSON.stringify(parsed));
+      } catch {
+        /* 清理失败不影响读取 */
+      }
+    }
+    return { ...DEFAULT_SETTINGS, ...parsed };
   } catch {
     // 坏数据先备份，避免后续写入把原 token 永久覆盖
     try {
