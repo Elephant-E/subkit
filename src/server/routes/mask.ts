@@ -1,5 +1,6 @@
 import { getSettings } from '../../store/settings.ts';
-import { assertPublicTarget, maskPage } from '../subscribe.ts';
+import { maskPage } from '../serve.ts';
+import { assertPublicTarget } from '../ssrf.ts';
 import { textError } from '../http.ts';
 import type { Env } from '../env.ts';
 

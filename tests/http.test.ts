@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert';
 import { json, textError, methodNotAllowed } from '../src/server/http.ts';
-import { assertPublicTarget, isPrivateHost } from '../src/server/subscribe.ts';
+import { assertPublicTarget, isPrivateHost } from '../src/server/ssrf.ts';
 
 test('统一响应助手', async () => {
   const ok = json({ ok: true });
