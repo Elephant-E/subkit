@@ -6,12 +6,6 @@ function isBound(c) {
 }
 
 
-function useCell(c) {
-  const on = isBound(c);
-  return '<td class="r"><label class="switch" aria-label="使用 ' + esc(c.name) + '">' +
-    '<input type="checkbox" data-bind="' + esc(c.id) + '" data-core="' + esc(c.core) + '"' + (on ? ' checked' : '') +
-    '/><span class="track"></span></label></td>';
-}
 
 async function bindConfig(id, core, on) {
   const patch = { bindings: { [core]: on ? id : '' } };

@@ -7,16 +7,9 @@ export const PART = `.modal{position:fixed;inset:0;background:rgba(0,0,0,.55);di
 .modal-card.wide{width:min(760px,94vw)}
 .modal-form{grid-template-columns:1fr 1fr;padding:0}
 .modal-form .full{grid-column:1/-1}
-.modal-form .parse-hint{margin:0}
-.tpl-table .col-version{width:96px}
-.tpl-table .col-updated{width:190px}
 .tpl-table th:first-child{width:44%}
-.tpl-table .col-use{width:84px}
-.tpl-table .col-act{width:124px}
 .tpl-table tbody tr.tpl-section td{padding:18px 16px 6px;border:0}
 .tpl-table tbody tr.tpl-section:first-child td{padding-top:12px}
-.tpl-section-name{font-size:12px;font-weight:600;color:var(--text-2);letter-spacing:.06em;text-transform:uppercase}
-.tpl-section-count{margin-left:8px;font-size:11.5px;color:var(--text-3)}
 .tpl-table tbody tr.tpl-section + tr td{border-top:1px solid var(--border)}
 .field-error{font-size:12px;color:#ff9a90;line-height:1.6;word-break:break-word}
 .field-error:empty{display:none}

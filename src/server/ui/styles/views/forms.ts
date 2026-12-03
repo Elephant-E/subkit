@@ -33,16 +33,11 @@ export const PART = `
   overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .urls .row.off .v{color:var(--text-3);opacity:.6}
 
-.panels{flex:1;display:grid;grid-template-columns:1fr 1.05fr;gap:14px;min-height:0}
 .panel .body,.card>.body{flex:0 0 auto;min-height:0;padding:14px 16px}
 
 #manual-nodes{width:calc(100% - 24px);margin:12px;height:150px;min-height:150px;font-size:12px;line-height:1.7;padding:10px 12px;
   background:var(--code);border:1px solid var(--border);border-radius:10px;white-space:pre-wrap;word-break:break-all;resize:vertical}
 #manual-nodes::placeholder{color:var(--text-3)}
-.parse-hint{margin:0 12px 12px;padding:8px 10px;border-radius:8px;background:var(--card-2);
-  border:1px solid var(--border);font-size:12px;color:var(--text-2);min-height:32px;line-height:1.6;word-break:break-all}
-.parse-hint.bad{border-color:#5a2a26;color:#ff9a90}
-.parse-hint.ok{border-color:#2c4f3a;color:#8fd3a6}
 #edit-content{height:360px;min-height:220px}
 .card>.body.tight{padding:0}
 textarea{width:100%;height:100%;min-height:120px;resize:none;background:var(--code);

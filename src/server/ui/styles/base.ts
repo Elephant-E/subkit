@@ -32,7 +32,6 @@ header.page .sp{flex:1}
 .pill{display:inline-flex;align-items:center;gap:6px;font-size:12px;padding:2px 9px;border-radius:999px;
   border:1px solid var(--border);color:var(--text-2)}
 .pill.on{background:var(--ok-soft);border-color:transparent;color:var(--ok)}
-.pill .dot{width:5px;height:5px;border-radius:50%;background:currentColor}
 .switch{position:relative;display:inline-flex;cursor:pointer}
 .switch input{position:absolute;opacity:0;width:0;height:0}
 .switch .track{width:36px;height:21px;border-radius:999px;background:var(--border-2);transition:background .16s;position:relative}
