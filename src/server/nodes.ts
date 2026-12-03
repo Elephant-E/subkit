@@ -4,7 +4,7 @@ import { detect } from '../fetch/detect.ts';
 import { MAX_NODES } from '../pipeline.ts';
 import { fetchSubscription } from '../fetch/subfetch.ts';
 import { saveSourceStatus } from './status.ts';
-import { assertPublicTarget } from './ssrf.ts';
+import { checkTarget } from './ssrf.ts';
 import type { KV } from '../store/kv.ts';
 
 const URI_RE = /^[a-z][a-z0-9+.-]*:\/\//i;
@@ -93,10 +93,11 @@ export async function collectNodes(
   const remote: string[] = [];
   const allowPrivate = allowPrivateSources();
   for (const src of sources) {
-    if (!(await assertPublicTarget(src, { allowPrivate }))) {
+    const gate = await checkTarget(src, { allowPrivate });
+    if (!gate.ok) {
       failed.push(src);
-      detail.push({ source: src, error: 'blocked: 只允许公网 http(s) 订阅源' });
-      await saveSourceStatus(kv, src, { nodes: 0, ok: false, error: 'blocked: 非公网地址' });
+      detail.push({ source: src, error: gate.reason });
+      await saveSourceStatus(kv, src, { nodes: 0, ok: false, error: gate.reason });
       continue;
     }
     if (/^https?:\/\//i.test(src)) {

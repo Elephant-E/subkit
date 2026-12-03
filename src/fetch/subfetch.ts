@@ -107,7 +107,20 @@ export async function fetchSubscription(url: string, options: FetchOptions = {})
           }
         }
       } catch (err) {
-        lastError = `${(err as Error).name}: ${(err as Error).message}`;
+        const e = err as Error & { cause?: { code?: string; message?: string } };
+        const cause = e.cause?.code ?? e.cause?.message ?? '';
+        const map: Record<string, string> = {
+          ENOTFOUND: '域名解析失败',
+          EAI_AGAIN: 'DNS 暂时不可用',
+          ECONNREFUSED: '连接被拒绝',
+          ECONNRESET: '连接被重置',
+          ETIMEDOUT: '连接超时',
+          UND_ERR_CONNECT_TIMEOUT: '连接超时',
+          CERT_HAS_EXPIRED: '证书已过期',
+          UNABLE_TO_VERIFY_LEAF_SIGNATURE: '证书校验失败',
+        };
+        const hint = map[cause] ?? (cause || e.message);
+        lastError = `网络错误：${hint}`;
         continue;
       } finally {
         clearTimeout(timer);
@@ -116,6 +129,7 @@ export async function fetchSubscription(url: string, options: FetchOptions = {})
       if (!resp) continue;
       if (resp.status !== 200) {
         attempts.push({ ua, status: resp.status, size: 0, fmt: `http-${resp.status}` });
+        lastError = lastError ?? `HTTP ${resp.status}`;
         if (resp.status >= 500 && i + 1 < retries) {
           await new Promise((r) => setTimeout(r, 200 * (i + 1)));
           continue;
