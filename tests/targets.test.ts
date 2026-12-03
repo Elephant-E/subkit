@@ -35,3 +35,13 @@ test('每种格式都有扩展名与显示名', () => {
   assert.equal(LABEL.base64, '通用');
   assert.equal(LABEL.mihomo, 'Clash');
 });
+
+test('UA 里嗅探 sing-box 版本', async () => {
+  const { versionFromUA } = await import('../src/server/targets.ts');
+  assert.equal(versionFromUA('SFI/1.12.3 (sing-box 1.12.3)'), '1.12');
+  assert.equal(versionFromUA('SFA/1.11.0'), '1.11');
+  assert.equal(versionFromUA('SFA/1.10.2'), '1.11');
+  assert.equal(versionFromUA('sing-box 1.14.0'), '1.14');
+  assert.equal(versionFromUA('SFM/1.20.0'), '1.15');
+  assert.equal(versionFromUA('Mozilla/5.0'), null);
+});
