@@ -2,6 +2,9 @@ import { TEMPLATE_SKELETONS } from '../../../render/defaults.ts';
 import { formatConfigText, validateConfigText } from '../../../store/config-validate.ts';
 import { isConfigKind } from '../../../store/configs.ts';
 import { detect } from '../../../fetch/detect.ts';
+import { fetchSubscription } from '../../../fetch/subfetch.ts';
+import { checkTarget } from '../../ssrf.ts';
+import { getSettings } from '../../../store/settings.ts';
 import { parseText } from '../../../parsers/index.ts';
 import { json, methodNotAllowed } from '../../http.ts';
 import type { Env } from '../../env.ts';
@@ -33,6 +36,26 @@ export async function handleTools(request: Request, env: Env, url: URL, path: st
     const out = formatConfigText(core, body.content);
     if (!out.ok) return json({ ok: false, core, error: out.error });
     return json({ ok: true, core, content: out.content });
+  }
+
+  if (path === '/api/source-test') {
+    if (request.method !== 'POST') return methodNotAllowed('POST');
+    const body = (await request.json().catch(() => null)) as { url?: unknown } | null;
+    const target = typeof body?.url === 'string' ? body.url.trim() : '';
+    if (!target) return json({ ok: false, message: 'url 必填' }, 400);
+    const gate = await checkTarget(target);
+    if (!gate.ok) return json({ ok: false, stage: 'target', message: gate.reason });
+    const settings = await getSettings(env.KV);
+    const proxy = (settings.fetchProxy ?? '').trim() || null;
+    const result = await fetchSubscription(target, { proxy });
+    return json({
+      ok: result.ok,
+      stage: result.ok ? 'done' : 'fetch',
+      nodes: result.nodes.length,
+      format: result.fmt,
+      message: result.ok ? undefined : result.error ?? '抓取失败',
+      attempts: result.attempts.slice(-4),
+    });
   }
 
   if (path === '/api/parse') {

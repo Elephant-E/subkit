@@ -8,7 +8,9 @@ export async function getSources(kv: KV): Promise<string[]> {
   if (!raw) return [];
   try {
     const data = JSON.parse(raw) as { sources?: string[] };
-    return Array.isArray(data.sources) ? data.sources : [];
+    if (!Array.isArray(data.sources)) return [];
+    // 读取时也去重，历史重复项直接收敛
+    return Array.from(new Set(data.sources.map((x) => String(x).trim()).filter(Boolean)));
   } catch {
     return [];
   }
