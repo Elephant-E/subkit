@@ -2,9 +2,10 @@ name = "subkit"
 main = "src/worker.ts"
 compatibility_date = "2026-07-09"
 
+# 用 `wrangler kv namespace create SUBKIT_KV` 创建后把 id 填进来
 [[kv_namespaces]]
 binding = "SUBKIT_KV"
-id = "00000000000000000000000000000000"
+id = "<YOUR_KV_NAMESPACE_ID>"
 
 [observability]
 enabled = true
