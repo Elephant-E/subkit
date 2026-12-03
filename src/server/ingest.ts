@@ -2,7 +2,7 @@
 import { detect } from '../fetch/detect.ts';
 import { parseText } from '../parsers/index.ts';
 import type { ProxyNode } from '../parsers/types.ts';
-import { toUri } from '../render/to-uri.ts';
+import { toUris } from '../render/to-uri.ts';
 
 const MAX_BYTES = 4 * 1024 * 1024;
 
@@ -29,10 +29,5 @@ export function ingest(raw: string): Ingest {
 
 /** 把节点序列化成可再次导入的链接（无法表达的类型会被跳过）。 */
 export function importableUris(nodes: ProxyNode[]): string[] {
-  const uris: string[] = [];
-  for (const node of nodes) {
-    const uri = toUri(node);
-    if (uri) uris.push(uri);
-  }
-  return uris;
+  return toUris(nodes);
 }

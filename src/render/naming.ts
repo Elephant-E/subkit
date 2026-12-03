@@ -3,64 +3,38 @@ import type { ProxyNode } from '../parsers/types.ts';
 
 export type Region = { key: string; label: string; flag: string };
 
-type RegionRule = Region & { re: RegExp };
+type RegionRule = Region & { alias: RegExp; code: RegExp };
+
+/** 地区表：alias 匹配中英文名，code 匹配 HK-01 这类大写短代码。顺序即优先级。 */
+const REGIONS: RegionRule[] = [
+  { key: 'HK', label: '香港', flag: '🇭🇰', alias: /香港|hong ?kong|🇭🇰|hkp?\d/i, code: /(?:^|[^A-Za-z])HK(?![A-Za-z])/ },
+  { key: 'TW', label: '台湾', flag: '🇹🇼', alias: /台湾|台灣|台北|taiwan|taipei|🇹🇼/i, code: /(?:^|[^A-Za-z])TW(?![A-Za-z])/ },
+  { key: 'JP', label: '日本', flag: '🇯🇵', alias: /日本|东京|大阪|japan|tokyo|osaka|🇯🇵/i, code: /(?:^|[^A-Za-z])JP(?![A-Za-z])/ },
+  { key: 'SG', label: '新加坡', flag: '🇸🇬', alias: /新加坡|狮城|singapore|🇸🇬/i, code: /(?:^|[^A-Za-z])SG(?![A-Za-z])/ },
+  { key: 'US', label: '美国', flag: '🇺🇸', alias: /美国|洛杉矶|硅谷|西雅图|united ?states|los ?angeles|seattle|🇺🇸|🇺🇲/i, code: /(?:^|[^A-Za-z])US(?![A-Za-z])/ },
+  { key: 'KR', label: '韩国', flag: '🇰🇷', alias: /韩国|首尔|korea|seoul|🇰🇷/i, code: /(?:^|[^A-Za-z])KR(?![A-Za-z])/ },
+  { key: 'DE', label: '德国', flag: '🇩🇪', alias: /德国|法兰克福|germany|frankfurt|🇩🇪/i, code: /(?:^|[^A-Za-z])DE(?![A-Za-z])/ },
+  { key: 'GB', label: '英国', flag: '🇬🇧', alias: /英国|伦敦|britain|london|🇬🇧/i, code: /(?:^|[^A-Za-z])UK(?![A-Za-z])/ },
+  { key: 'FR', label: '法国', flag: '🇫🇷', alias: /法国|巴黎|france|paris|🇫🇷/i, code: /(?:^|[^A-Za-z])FR(?![A-Za-z])/ },
+  { key: 'NL', label: '荷兰', flag: '🇳🇱', alias: /荷兰|阿姆斯特丹|netherlands|amsterdam|🇳🇱/i, code: /(?:^|[^A-Za-z])NL(?![A-Za-z])/ },
+  { key: 'RU', label: '俄罗斯', flag: '🇷🇺', alias: /俄罗斯|莫斯科|russia|moscow|🇷🇺/i, code: /(?:^|[^A-Za-z])RU(?![A-Za-z])/ },
+  { key: 'CA', label: '加拿大', flag: '🇨🇦', alias: /加拿大|canada|🇨🇦/i, code: /(?:^|[^A-Za-z])CA(?![A-Za-z])/ },
+  { key: 'AU', label: '澳大利亚', flag: '🇦🇺', alias: /澳大利亚|悉尼|australia|sydney|🇦🇺/i, code: /(?:^|[^A-Za-z])AU(?![A-Za-z])/ },
+  { key: 'IN', label: '印度', flag: '🇮🇳', alias: /印度|孟买|india|mumbai|🇮🇳/i, code: /(?:^|[^A-Za-z])IN(?![A-Za-z])/ },
+  { key: 'TR', label: '土耳其', flag: '🇹🇷', alias: /土耳其|turkey|🇹🇷/i, code: /(?:^|[^A-Za-z])TR(?![A-Za-z])/ },
+  { key: 'BR', label: '巴西', flag: '🇧🇷', alias: /巴西|brazil|🇧🇷/i, code: /(?:^|[^A-Za-z])BR(?![A-Za-z])/ },
+  { key: 'MY', label: '马来西亚', flag: '🇲🇾', alias: /马来西亚|吉隆坡|malaysia|🇲🇾/i, code: /(?:^|[^A-Za-z])MY(?![A-Za-z])/ },
+  { key: 'TH', label: '泰国', flag: '🇹🇭', alias: /泰国|thailand|🇹🇭/i, code: /(?:^|[^A-Za-z])TH(?![A-Za-z])/ },
+  { key: 'VN', label: '越南', flag: '🇻🇳', alias: /越南|vietnam|🇻🇳/i, code: /(?:^|[^A-Za-z])VN(?![A-Za-z])/ },
+  { key: 'PH', label: '菲律宾', flag: '🇵🇭', alias: /菲律宾|philippines|🇵🇭/i, code: /(?:^|[^A-Za-z])PH(?![A-Za-z])/ },
+  { key: 'ID', label: '印尼', flag: '🇮🇩', alias: /印尼|印度尼西亚|indonesia|🇮🇩/i, code: /(?:^|[^A-Za-z])ID(?![A-Za-z])/ },
+  { key: 'AE', label: '阿联酋', flag: '🇦🇪', alias: /阿联酋|迪拜|dubai|🇦🇪/i, code: /(?:^|[^A-Za-z])AE(?![A-Za-z])/ },
+  { key: 'CN', label: '中国', flag: '🇨🇳', alias: /中国|大陆|上海|北京|广州|深圳|杭州|成都|china|shanghai|beijing|🇨🇳/i, code: /(?:^|[^A-Za-z])CN(?![A-Za-z])/ },
+];
 
 const CTRL = /[\u0000-\u001f\u007f]+/g;
 
-/** 地区表：顺序即优先级（先匹配到的为准）。 */
-const REGIONS: RegionRule[] = [
-  { key: 'HK', label: '香港', flag: '🇭🇰', re: /香港|hong ?kong|hk(?!k)|hkp?\d|🇭🇰/i },
-  { key: 'TW', label: '台湾', flag: '🇹🇼', re: /台湾|台灣|台北|taiwan|taipei|🇹🇼/i },
-  { key: 'JP', label: '日本', flag: '🇯🇵', re: /日本|东京|大阪|japan|tokyo|osaka|jp\d|🇯🇵/i },
-  { key: 'SG', label: '新加坡', flag: '🇸🇬', re: /新加坡|狮城|singapore|🇸🇬/i },
-  { key: 'US', label: '美国', flag: '🇺🇸', re: /美国|洛杉矶|硅谷|西雅图|united ?states|los ?angeles|seattle|🇺🇸|🇺🇲/i },
-  { key: 'KR', label: '韩国', flag: '🇰🇷', re: /韩国|首尔|korea|seoul|🇰🇷/i },
-  { key: 'DE', label: '德国', flag: '🇩🇪', re: /德国|法兰克福|germany|frankfurt|🇩🇪/i },
-  { key: 'GB', label: '英国', flag: '🇬🇧', re: /英国|伦敦|britain|london|🇬🇧/i },
-  { key: 'FR', label: '法国', flag: '🇫🇷', re: /法国|巴黎|france|paris|🇫🇷/i },
-  { key: 'NL', label: '荷兰', flag: '🇳🇱', re: /荷兰|阿姆斯特丹|netherlands|amsterdam|🇳🇱/i },
-  { key: 'RU', label: '俄罗斯', flag: '🇷🇺', re: /俄罗斯|莫斯科|russia|moscow|🇷🇺/i },
-  { key: 'CA', label: '加拿大', flag: '🇨🇦', re: /加拿大|canada|🇨🇦/i },
-  { key: 'AU', label: '澳大利亚', flag: '🇦🇺', re: /澳大利亚|悉尼|australia|sydney|🇦🇺/i },
-  { key: 'IN', label: '印度', flag: '🇮🇳', re: /印度|孟买|india|mumbai|🇮🇳/i },
-  { key: 'TR', label: '土耳其', flag: '🇹🇷', re: /土耳其|turkey|🇹🇷/i },
-  { key: 'BR', label: '巴西', flag: '🇧🇷', re: /巴西|brazil|🇧🇷/i },
-  { key: 'MY', label: '马来西亚', flag: '🇲🇾', re: /马来西亚|吉隆坡|malaysia|🇲🇾/i },
-  { key: 'TH', label: '泰国', flag: '🇹🇭', re: /泰国|thailand|🇹🇭/i },
-  { key: 'VN', label: '越南', flag: '🇻🇳', re: /越南|vietnam|🇻🇳/i },
-  { key: 'PH', label: '菲律宾', flag: '🇵🇭', re: /菲律宾|philippines|🇵🇭/i },
-  { key: 'ID', label: '印尼', flag: '🇮🇩', re: /印尼|印度尼西亚|indonesia|🇮🇩/i },
-  { key: 'AE', label: '阿联酋', flag: '🇦🇪', re: /阿联酋|迪拜|dubai|🇦🇪/i },
-  { key: 'CN', label: '中国', flag: '🇨🇳', re: /中国|大陆|上海|北京|广州|深圳|杭州|成都|china|shanghai|beijing|🇨🇳/i },
-];
-
 /** 机场常见「非节点」条目：官网、公告、到期/流量提示、群组等。 */
-const CODE_RULES: Array<Region & { re: RegExp }> = [
-  { key: 'HK', label: '香港', flag: '🇭🇰', re: /(?:^|[^A-Za-z])HK(?![A-Za-z])/ },
-  { key: 'TW', label: '台湾', flag: '🇹🇼', re: /(?:^|[^A-Za-z])TW(?![A-Za-z])/ },
-  { key: 'JP', label: '日本', flag: '🇯🇵', re: /(?:^|[^A-Za-z])JP(?![A-Za-z])/ },
-  { key: 'SG', label: '新加坡', flag: '🇸🇬', re: /(?:^|[^A-Za-z])SG(?![A-Za-z])/ },
-  { key: 'US', label: '美国', flag: '🇺🇸', re: /(?:^|[^A-Za-z])US(?![A-Za-z])/ },
-  { key: 'KR', label: '韩国', flag: '🇰🇷', re: /(?:^|[^A-Za-z])KR(?![A-Za-z])/ },
-  { key: 'DE', label: '德国', flag: '🇩🇪', re: /(?:^|[^A-Za-z])DE(?![A-Za-z])/ },
-  { key: 'GB', label: '英国', flag: '🇬🇧', re: /(?:^|[^A-Za-z])UK(?![A-Za-z])/ },
-  { key: 'FR', label: '法国', flag: '🇫🇷', re: /(?:^|[^A-Za-z])FR(?![A-Za-z])/ },
-  { key: 'NL', label: '荷兰', flag: '🇳🇱', re: /(?:^|[^A-Za-z])NL(?![A-Za-z])/ },
-  { key: 'RU', label: '俄罗斯', flag: '🇷🇺', re: /(?:^|[^A-Za-z])RU(?![A-Za-z])/ },
-  { key: 'CA', label: '加拿大', flag: '🇨🇦', re: /(?:^|[^A-Za-z])CA(?![A-Za-z])/ },
-  { key: 'AU', label: '澳大利亚', flag: '🇦🇺', re: /(?:^|[^A-Za-z])AU(?![A-Za-z])/ },
-  { key: 'IN', label: '印度', flag: '🇮🇳', re: /(?:^|[^A-Za-z])IN(?![A-Za-z])/ },
-  { key: 'TR', label: '土耳其', flag: '🇹🇷', re: /(?:^|[^A-Za-z])TR(?![A-Za-z])/ },
-  { key: 'BR', label: '巴西', flag: '🇧🇷', re: /(?:^|[^A-Za-z])BR(?![A-Za-z])/ },
-  { key: 'MY', label: '马来西亚', flag: '🇲🇾', re: /(?:^|[^A-Za-z])MY(?![A-Za-z])/ },
-  { key: 'TH', label: '泰国', flag: '🇹🇭', re: /(?:^|[^A-Za-z])TH(?![A-Za-z])/ },
-  { key: 'VN', label: '越南', flag: '🇻🇳', re: /(?:^|[^A-Za-z])VN(?![A-Za-z])/ },
-  { key: 'PH', label: '菲律宾', flag: '🇵🇭', re: /(?:^|[^A-Za-z])PH(?![A-Za-z])/ },
-  { key: 'ID', label: '印尼', flag: '🇮🇩', re: /(?:^|[^A-Za-z])ID(?![A-Za-z])/ },
-  { key: 'AE', label: '阿联酋', flag: '🇦🇪', re: /(?:^|[^A-Za-z])AE(?![A-Za-z])/ },
-  { key: 'CN', label: '中国', flag: '🇨🇳', re: /(?:^|[^A-Za-z])CN(?![A-Za-z])/ },
-];
-
 const JUNK = [
   /官网|官方|website|https?:\/\//i,
   /地址|域名|备用站|防失联|订阅地址|订阅链接/i,
@@ -76,10 +50,7 @@ export function regionOf(tag: string): Region | null {
   const text = stripCtrl(tag);
   if (!text) return null;
   for (const r of REGIONS) {
-    if (r.re.test(text)) return { key: r.key, label: r.label, flag: r.flag };
-  }
-  for (const r of CODE_RULES) {
-    if (r.re.test(text)) return { key: r.key, label: r.label, flag: r.flag };
+    if (r.alias.test(text) || r.code.test(text)) return { key: r.key, label: r.label, flag: r.flag };
   }
   return null;
 }

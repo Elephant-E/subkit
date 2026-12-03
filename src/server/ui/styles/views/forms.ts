@@ -2,7 +2,7 @@ export const PART = `
 tr.grp td{background:var(--card-2);padding:8px 12px;border-top:1px solid var(--border)}
 tr.grp .grp-check{display:inline-flex;align-items:center;gap:8px;font-weight:600}
 tr.grp .grp-meta{margin-left:10px;font-size:12px;color:var(--text-3)}
-#set-rename{height:120px;min-height:120px;width:100%;font-family:ui-monospace,"SF Mono",monospace;font-size:12px;line-height:1.7}.urls .row{display:flex;align-items:center;gap:14px;padding:11px 16px;border-bottom:1px solid var(--border);cursor:pointer;transition:background .12s}
+.urls .row{display:flex;align-items:center;gap:14px;padding:11px 16px;border-bottom:1px solid var(--border);cursor:pointer;transition:background .12s}
 .urls .row:hover{background:var(--hover)}
 .urls .row:last-child{border-bottom:0}
 .urls .k{width:104px;flex:none;font-size:12.5px;color:var(--text-2);white-space:nowrap}
@@ -12,7 +12,7 @@ tr.grp .grp-meta{margin-left:10px;font-size:12px;color:var(--text-3)}
 
 .panels{flex:1;display:grid;grid-template-columns:1fr 1.05fr;gap:14px;min-height:0}
 .panel .body,.card>.body{flex:0 0 auto;min-height:0;padding:14px 16px}
-#output{min-height:200px;max-height:440px}
+
 #manual-nodes{width:calc(100% - 24px);margin:12px;height:150px;min-height:150px;font-size:12px;line-height:1.7;padding:10px 12px;
   background:var(--code);border:1px solid var(--border);border-radius:10px;white-space:pre-wrap;word-break:break-all;resize:vertical}
 #manual-nodes::placeholder{color:var(--text-3)}
