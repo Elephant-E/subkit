@@ -2,6 +2,7 @@ import type { ProxyNode } from '../../parsers/types.ts';
 import type { Settings } from '../../store/settings.ts';
 import type { Target } from '../targets.ts';
 import type { Env } from '../env.ts';
+import type { SingboxVersion } from '../../render/version.ts';
 
 export type RenderInput<T extends Target = Target> = {
   env: Env;
@@ -12,6 +13,8 @@ export type RenderInput<T extends Target = Target> = {
   /** 源站给的原始链接（可能为空） */
   links: string[];
   group: string;
+  /** 仅 sing-box：由 `?ver=` 指定时覆盖模板里的版本 */
+  version?: SingboxVersion;
 };
 
 export type RenderOutput = {

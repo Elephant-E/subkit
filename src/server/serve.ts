@@ -4,7 +4,7 @@ import { applyNaming } from '../render/naming.ts';
 import { filterDisabled } from '../render/node-key.ts';
 import type { Env } from './env.ts';
 import { collectNodes } from './nodes.ts';
-import { EXT, FILE_BASE, targetFromQuery, targetFromUA } from './targets.ts';
+import { EXT, FILE_BASE, targetFromQuery, targetFromUA, versionFromQuery } from './targets.ts';
 import { RENDERERS } from './renderers/index.ts';
 import { pickConfigByCore } from './serve-support.ts';
 
@@ -74,7 +74,13 @@ export async function serveSubscription(
   headers['x-subkit-nodes'] = String(named.length);
 
 
-  const output = await RENDERERS[target]({ env, settings, target, named, links, group });
+  const wantedVersion = versionFromQuery(url);
+  if (wantedVersion === 'invalid') return textError(400, 'unsupported sing-box version: use 1.11–1.15');
+
+  const output = await RENDERERS[target]({
+    env, settings, target, named, links, group,
+    version: target === 'singbox' ? (wantedVersion ?? undefined) : undefined,
+  });
   if (output instanceof Response) return output;
 
   headers['x-subkit-nodes'] = String(output.nodes);

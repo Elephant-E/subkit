@@ -10,13 +10,13 @@ type WrittenConfig = {
 };
 
 /** sing-box / mihomo：整份配置（JSON / YAML）。 */
-export const renderConfig: Renderer<'singbox' | 'mihomo'> = async ({ env, settings, target, named }) => {
+export const renderConfig: Renderer<'singbox' | 'mihomo'> = async ({ env, settings, target, named, version: override }) => {
   const config = await pickConfigByCore(env, settings, target);
   if (!config) {
     return textError(409, `未绑定 ${LABEL[target] ?? target} 模板：请到「模板」页新建该类型的模板并开启绑定`);
   }
 
-  const version = config.version || '1.15';
+  const version = override || config.version || '1.15';
   const out = await build(buildInputFor(config, target, named, version));
 
   // 节点数按实际写进配置的条目统计：sing-box 还要算上 endpoints 里的 wireguard

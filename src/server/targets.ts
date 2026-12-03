@@ -1,4 +1,5 @@
 import { KIND_LABEL } from '../shared/clients.ts';
+import type { SingboxVersion } from '../render/version.ts';
 
 export type Target = 'singbox' | 'mihomo' | 'base64' | 'surge' | 'quanx' | 'loon' | 'surfboard' | 'quantumult';
 
@@ -17,6 +18,18 @@ const CLASH_UA = /clash|mihomo|stash|verge|flclash|clashx|clashmi/i;
 const SINGBOX_UA = /sing-?box|sfa|sfi|sfm|karing|hiddify/i;
 
 export const LABEL: Record<string, string> = { ...KIND_LABEL, base64: '通用' };
+
+const VERSIONS: SingboxVersion[] = ['1.11', '1.12', '1.13', '1.14', '1.15'];
+
+/** `?ver=1.11` / `?version=1.11`：覆盖模板里的 sing-box 版本；非法值返回 'invalid'。 */
+export function versionFromQuery(url: URL): SingboxVersion | null | 'invalid' {
+  const raw = (url.searchParams.get('ver') ?? url.searchParams.get('version') ?? '').trim();
+  if (!raw) return null;
+  const m = raw.match(/(\d+\.\d+)/);
+  const key = m?.[1] as SingboxVersion | undefined;
+  if (!key || !VERSIONS.includes(key)) return 'invalid';
+  return key;
+}
 
 export function targetFromQuery(url: URL): Target | null {
   const t = (url.searchParams.get('target') ?? '').toLowerCase();

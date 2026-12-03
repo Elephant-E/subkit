@@ -115,3 +115,23 @@ test('ingest：URI 列表 / base64 / Clash / sing-box 都能统一成节点', as
   assert.equal(importableUris(ingest(clash).nodes).length, 1);
   assert.equal(ingest('这不是节点').nodes.length, 0);
 });
+
+test('sing-box 版本：?ver= 覆盖模板版本，非法值 400', async () => {
+  const tpl = await json(await handleRequest(await req('/api/configs', {
+    method: 'POST',
+    body: JSON.stringify({ name: 'sb', core: 'singbox', version: '1.15', content: '{"outbounds":[{"type":"selector","tag":"PROXY","outbounds":["{all}"]}]}' }),
+  }), env));
+  const id = (tpl.item as unknown as { id: string }).id;
+  await handleRequest(await req('/api/settings', { method: 'PUT', body: JSON.stringify({ bindings: { singbox: id } }) }), env);
+  const token = ((await json(await handleRequest(await req('/api/settings'), env))).item as unknown as { token: string }).token;
+
+  const ok = await handleRequest(await req(`/sub?token=${token}&sb&ver=1.11`), env);
+  assert.equal(ok.status, 200);
+  assert.equal(ok.headers.get('x-subkit-version'), '1.11');
+
+  const dflt = await handleRequest(await req(`/sub?token=${token}&sb`), env);
+  assert.equal(dflt.headers.get('x-subkit-version'), '1.15');
+
+  const bad = await handleRequest(await req(`/sub?token=${token}&sb&ver=9.9`), env);
+  assert.equal(bad.status, 400);
+});

@@ -20,7 +20,7 @@ export function buildInputFor(config: ConfigEntry, kind: ConfigKind, nodes: Prox
   const core: 'singbox' | 'mihomo' = kind === 'mihomo' ? 'mihomo' : 'singbox';
   return {
     core,
-    version: config.version || version || '1.15',
+    version: version || config.version || '1.15',
     nodes,
     singboxTemplate: core === 'singbox' ? (JSON.parse(config.content) as Record<string, unknown>) : undefined,
     mihomoTemplate: core === 'mihomo' ? (parseYaml(config.content) as never) : undefined,
