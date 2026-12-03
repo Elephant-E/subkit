@@ -6,7 +6,7 @@ import { ConfigNotFoundError, getConfig, type ConfigEntry, type ConfigKind } fro
 import type { Settings } from '../store/settings.ts';
 import { clientBlocks, renderClientTemplate, toSurge, toQuanX, toLoon, toSurfboard, toQuantumult } from '../render/clients/index.ts';
 import { applyNaming } from '../render/naming.ts';
-import { toUris } from '../render/to-uri.ts';
+import { toUri } from '../render/to-uri.ts';
 import { filterDisabled, nodeKey } from '../render/node-key.ts';
 import type { Env } from './env.ts';
 import { collectNodes } from './nodes.ts';
@@ -104,23 +104,23 @@ export async function serveSubscription(
 
 
   if (target === 'base64') {
-    headers['x-subkit-skipped'] = '0';
-    // 源给的是链接列表时沿用原链接，并补上手动节点；否则把节点重新序列化成链接
-    const manualUris = toUris(named.filter((n) => (n as { origin?: string }).origin === 'manual'));
-    // 源给的是原始链接时，链接本身不经过节点过滤，需要按禁用列表剔除
-    const disabledSet = new Set(settings.disabledNodes ?? []);
-    const keptLinks = disabledSet.size === 0 ? links : links.filter((l) => {
-      const parsedLink = parseText(l);
-      if (parsedLink.length === 0) return true;
-      return parsedLink.some((n) => !disabledSet.has(nodeKey(n)));
-    });
-    const list = keptLinks.length > 0
-      ? Array.from(new Set([...keptLinks, ...manualUris]))
-      : toUris(named);
-    if (list.length === 0) return textError(422, 'unsupported nodes for base64');
-    headers['x-subkit-nodes'] = String(list.length);
-    headers['x-subkit-skipped'] = String(Math.max(0, named.length - list.length));
-    return new Response(b64(list.join('\n')), { headers: { ...headers, 'content-type': 'text/plain; charset=utf-8' } });
+    // 以节点为准：有原始链接就沿用，没有就重新序列化，保证任何来源的节点都不会丢
+    const linkByKey = new Map<string, string>();
+    for (const raw of links) {
+      for (const n of parseText(raw)) linkByKey.set(nodeKey(n), raw);
+    }
+    const items: string[] = [];
+    const seen = new Set<string>();
+    for (const node of named) {
+      const uri = linkByKey.get(nodeKey(node)) ?? toUri(node);
+      if (!uri || seen.has(uri)) continue;
+      seen.add(uri);
+      items.push(uri);
+    }
+    if (items.length === 0) return textError(422, 'unsupported nodes for base64');
+    headers['x-subkit-nodes'] = String(items.length);
+    headers['x-subkit-skipped'] = String(Math.max(0, named.length - items.length));
+    return new Response(b64(items.join('\n')), { headers: { ...headers, 'content-type': 'text/plain; charset=utf-8' } });
   }
 
   if (target === 'surge' || target === 'quanx' || target === 'loon' || target === 'surfboard' || target === 'quantumult') {
