@@ -80,10 +80,15 @@ export async function serveSubscription(
   const uaVersion = adaptive ? versionFromUA(ua) : null;
   const version = target === 'singbox' ? (wantedVersion ?? uaVersion ?? undefined) : undefined;
 
-  // 临时诊断：记录 sing-box 系客户端的 UA，便于确认版本嗅探是否命中
-  if (/(SFA|SFI|SFM|sing-?box|karing|hiddify)/i.test(ua)) {
-    void env.KV.put('diag:ua', JSON.stringify({ ua, version, target, at: Date.now() })).catch(() => undefined);
-  }
+  // 临时诊断：记录最近一次订阅请求的 UA 与判定结果
+  void env.KV.put('diag:ua', JSON.stringify({
+    ua,
+    version: version ?? null,
+    target,
+    adaptive,
+    query: url.search,
+    at: Date.now(),
+  })).catch(() => undefined);
 
   const output = await RENDERERS[target]({ env, settings, target, named, links, group, version });
   if (output instanceof Response) return output;
