@@ -80,9 +80,9 @@ function renderNodes() {
 
     return '<section class="grp' + (collapsed ? ' collapsed' : '') + '" data-country="' + esc(country) + '">' +
       '<div class="grp-head">' +
-      '<button class="grp-toggle" data-collapse="' + esc(country) + '" aria-expanded="' + String(!collapsed) + '">' +
+      '<div class="grp-toggle" data-collapse="' + esc(country) + '" role="button" tabindex="0" aria-expanded="' + String(!collapsed) + '">' +
       '<span class="chev"></span><span class="grp-flag">' + esc(flag || '·') + '</span>' +
-      '<span class="grp-name">' + esc(country) + '</span><span class="grp-count">' + on + '/' + nodes.length + '</span></button>' +
+      '<span class="grp-name">' + esc(country) + '</span><span class="grp-count">' + on + '/' + nodes.length + '</span></div>' +
       '<span class="sp"></span>' +
       '<label class="switch"><input type="checkbox" data-grp="' + esc(country) + '"' + (allOn ? ' checked' : '') +
       ' aria-label="启用 ' + esc(country) + ' 组"/><span class="track"></span></label></div>' +
@@ -113,11 +113,23 @@ function renderNodes() {
     renderNodes();
   }));
 
-  body.querySelectorAll('[data-collapse]').forEach((el) => el.addEventListener('click', () => {
-    const country = el.dataset.collapse;
-    if (COLLAPSED.has(country)) COLLAPSED.delete(country); else COLLAPSED.add(country);
-    renderNodes();
-  }));
+  body.querySelectorAll('.grp-head').forEach((head) => {
+    const country = head.querySelector('[data-collapse]').dataset.collapse;
+    const toggle = () => {
+      if (COLLAPSED.has(country)) COLLAPSED.delete(country); else COLLAPSED.add(country);
+      renderNodes();
+    };
+    head.addEventListener('click', (e) => {
+      if (e.target.closest('.switch')) return;
+      toggle();
+    });
+    head.addEventListener('keydown', (e) => {
+      if (e.key !== 'Enter' && e.key !== ' ') return;
+      if (e.target.closest('.switch')) return;
+      e.preventDefault();
+      toggle();
+    });
+  });
 }
 
 let manualTimer = null;

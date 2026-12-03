@@ -1,5 +1,6 @@
 /* 前端脚本片段：templates */
 export const PART = `
+const COLLAPSED_TPL = new Set();
 function isBound(c) {
   return (state.settings.bindings || {})[c.core] === c.id;
 }
@@ -51,9 +52,11 @@ async function loadConfigs() {
     if (!rows.length) return;
     const items = state.configs.filter((x) => x.core === lastKind);
     const bound = (state.settings.bindings || {})[lastKind] ? '<span class="tag">使用中</span>' : '';
-    blocks.push('<section class="grp"><div class="grp-head">' +
+    const collapsed = COLLAPSED_TPL.has(lastKind);
+    blocks.push('<section class="grp' + (collapsed ? ' collapsed' : '') + '"><div class="grp-head" role="button" tabindex="0" data-collapse-tpl="' + esc(lastKind) + '" aria-expanded="' + String(!collapsed) + '">' +
+      '<div class="grp-toggle"><span class="chev"></span>' +
       '<span class="grp-name">' + esc(kindLabel(lastKind) || lastKind) + '</span>' +
-      '<span class="grp-count">' + items.length + '</span><span class="sp"></span>' + bound + '</div>' +
+      '<span class="grp-count">' + items.length + '</span></div><span class="sp"></span>' + bound + '</div>' +
       '<div class="grp-body">' + rows.join('') + '</div></section>');
     rows = [];
   };
@@ -75,6 +78,18 @@ async function loadConfigs() {
   }
   flush();
   list.innerHTML = '<div class="grp-list">' + blocks.join('') + '</div>';
+
+  list.querySelectorAll('[data-collapse-tpl]').forEach((head) => {
+    const kind = head.dataset.collapseTpl;
+    const toggle = () => {
+      if (COLLAPSED_TPL.has(kind)) COLLAPSED_TPL.delete(kind); else COLLAPSED_TPL.add(kind);
+      loadConfigs();
+    };
+    head.addEventListener('click', (e) => { if (!e.target.closest('.switch')) toggle(); });
+    head.addEventListener('keydown', (e) => {
+      if ((e.key === 'Enter' || e.key === ' ') && !e.target.closest('.switch')) { e.preventDefault(); toggle(); }
+    });
+  });
 
   list.querySelectorAll('[data-bind]').forEach((el) => el.addEventListener('change', async () => {
     const ok = await bindConfig(el.dataset.bind, el.dataset.core, el.checked);

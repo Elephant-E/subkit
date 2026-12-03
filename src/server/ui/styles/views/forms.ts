@@ -4,11 +4,13 @@ export const PART = `
 .node-cols{grid-template-columns:minmax(150px,1.5fr) 104px minmax(150px,1.3fr) 66px 80px 96px 56px}
 .tpl-cols{grid-template-columns:minmax(160px,2fr) minmax(120px,1.4fr) 96px 150px}
 .tpl-cols.with-version{grid-template-columns:minmax(140px,1.6fr) 64px minmax(120px,1.2fr) 84px 132px}
-.grp-head-row{height:34px;font-size:11.5px;color:var(--text-3);letter-spacing:.04em;border-bottom:1px solid var(--border)}
+.grp-head-row{height:34px;padding:0 17px;font-size:11.5px;color:var(--text-3);letter-spacing:.04em;border-bottom:1px solid var(--border)}
 .grp-head-row .r,.grp-row .r{justify-self:end;display:flex;justify-content:flex-end;gap:6px}
-.grp-list{display:flex;flex-direction:column;gap:10px;padding:12px 14px 14px}
+.grp-list{display:flex;flex-direction:column;gap:10px;padding:12px 0 14px}
 .grp{border:1px solid var(--border);border-radius:10px;overflow:hidden;background:var(--card-2)}
-.grp-head{display:flex;align-items:center;gap:8px;height:40px;padding:0 16px 0 6px;background:var(--hover);border-bottom:1px solid var(--border)}
+.grp-head{display:flex;align-items:center;gap:8px;height:40px;padding:0 16px 0 6px;background:var(--hover);
+  border-bottom:1px solid var(--border);cursor:pointer;user-select:none}
+.grp-head:hover{background:var(--hover)}
 .grp-head .sp{flex:1}
 .grp-toggle{display:flex;align-items:center;gap:8px;background:none;border:0;color:inherit;cursor:pointer;padding:6px 6px;border-radius:6px}
 .grp-toggle:hover{background:var(--hover)}
