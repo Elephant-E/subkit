@@ -8,7 +8,7 @@ export type Settings = {
   bindings?: Record<string, string>;
   groupName?: string;
   mask?: { mode: 'off' | 'nginx' | 'redirect' | 'proxy'; target?: string };
-  naming?: { emoji?: boolean; prefix?: boolean; sort?: boolean };
+  naming?: { emoji?: boolean; prefix?: boolean; sort?: boolean; rename?: string };
   traffic?: { total?: number; used?: number; expire?: number };
   fetchProxy?: string;
   updateInterval?: number;
@@ -106,7 +106,15 @@ async function mergeWrite(kv: KV, input: Partial<Settings>): Promise<Settings | 
   const maskMode = ['off', 'nginx', 'redirect', 'proxy'].includes(String((input.mask as Settings['mask'])?.mode))
     ? ((input.mask ?? {}) as { mode?: string }).mode as 'off' | 'nginx' | 'redirect' | 'proxy'
     : cur.mask?.mode ?? 'off';
-  const naming = (input.naming ?? {}) as Settings['naming'];
+  const namingIn = (input.naming ?? {}) as NonNullable<Settings['naming']>;
+  const naming: Settings['naming'] = {
+    emoji: typeof namingIn.emoji === 'boolean' ? namingIn.emoji : undefined,
+    prefix: typeof namingIn.prefix === 'boolean' ? namingIn.prefix : undefined,
+    sort: typeof namingIn.sort === 'boolean' ? namingIn.sort : undefined,
+    rename: typeof namingIn.rename === 'string'
+      ? namingIn.rename.slice(0, 8192).split(/\r?\n/).slice(0, 100).join('\n')
+      : undefined,
+  };
   const trafficIn = (input.traffic ?? {}) as Settings['traffic'];
   const next: Settings = {
     enabled: typeof input.enabled === 'boolean' ? input.enabled : cur.enabled,
@@ -121,6 +129,7 @@ async function mergeWrite(kv: KV, input: Partial<Settings>): Promise<Settings | 
       emoji: typeof naming?.emoji === 'boolean' ? naming.emoji : cur.naming?.emoji ?? false,
       prefix: typeof naming?.prefix === 'boolean' ? naming.prefix : cur.naming?.prefix ?? false,
       sort: typeof naming?.sort === 'boolean' ? naming.sort : cur.naming?.sort ?? false,
+      rename: typeof naming?.rename === 'string' ? naming.rename : cur.naming?.rename ?? '',
     },
     traffic: {
       total: num(trafficIn?.total) ?? cur.traffic?.total ?? 0,

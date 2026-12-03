@@ -87,3 +87,21 @@ test('命名：emoji、前缀、大写代码、去控制字符', () => {
   assert.ok(out[1].tag.includes('HK'));
   assert.ok(!out[2].tag.includes('\u0000'));
 });
+
+test('改名规则：字面量、正则、顺序与 detour 同步', async () => {
+  const { parseRenameRules, applyRenameRules } = await import('../src/render/naming.ts');
+  const rules = parseRenameRules('香港=>HK\n/^日本-?/i=>JP-\n# 注释行\n无效行');
+  assert.equal(rules.length, 2);
+  assert.equal(applyRenameRules('香港 01', rules), 'HK 01');
+  assert.equal(applyRenameRules('日本-东京', rules), 'JP-东京');
+  assert.equal(applyRenameRules('日本 大阪', rules), 'JP- 大阪');
+
+  const nodes = [
+    { tag: '香港 01', type: 'ss' },
+    { tag: '香港 01 影子', type: 'shadowtls' },
+    { tag: '香港 01', type: 'ss', detour: '香港 01 影子' },
+  ] as never[];
+  const out = applyNaming(nodes, { rename: '香港=>HK' } as never);
+  assert.equal(out[0].tag, 'HK 01');
+  assert.equal((out[2] as { detour?: string }).detour, 'HK 01 影子');
+});

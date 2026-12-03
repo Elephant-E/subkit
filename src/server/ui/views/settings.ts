@@ -23,6 +23,9 @@ export const VIEW = `<section id="view-settings" class="view hide">
             <label class="check"><input type="checkbox" id="set-prefix"/><span>序号前缀</span></label>
             <label class="check"><input type="checkbox" id="set-sort"/><span>按名称排序</span></label>
           </div>
+          <label class="field full"><span>改名规则</span>
+            <textarea id="set-rename" class="rules" placeholder="旧名=>新名（每行一条）/正则/gi=>新名"></textarea>
+          </label>
         </div>
       </div>
 

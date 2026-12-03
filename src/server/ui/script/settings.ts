@@ -95,6 +95,7 @@ async function loadSettings() {
   $('set-emoji').checked = !!(s.naming && s.naming.emoji);
   $('set-prefix').checked = !!(s.naming && s.naming.prefix);
   $('set-sort').checked = !!(s.naming && s.naming.sort);
+  $('set-rename').value = (s.naming && s.naming.rename) || '';
   $('set-total').value = s.traffic && s.traffic.total ? String(s.traffic.total) : '';
   $('set-used').value = s.traffic && s.traffic.used ? String(s.traffic.used) : '';
   $('set-expire').value = s.traffic && s.traffic.expire ? String(s.traffic.expire) : '';
@@ -108,7 +109,7 @@ $('save-settings').addEventListener('click', async () => {
   const num = (v) => { const n = Number(String(v).trim()); return Number.isFinite(n) && n > 0 ? n : 0; };
   const body = {
     token: $('set-token').value.trim(),
-    naming: { emoji: $('set-emoji').checked, prefix: $('set-prefix').checked, sort: $('set-sort').checked },
+    naming: { emoji: $('set-emoji').checked, prefix: $('set-prefix').checked, sort: $('set-sort').checked, rename: $('set-rename').value },
     traffic: { total: num($('set-total').value), used: num($('set-used').value), expire: num($('set-expire').value) },
     mask: { mode: $('set-mask').value, target: $('set-mask-target').value.trim() },
     fetchProxy: $('set-fetch-proxy').value.trim(),

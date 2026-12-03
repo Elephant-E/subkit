@@ -1,4 +1,5 @@
-export const PART = `.urls .row{display:flex;align-items:center;gap:14px;padding:11px 16px;border-bottom:1px solid var(--border);cursor:pointer;transition:background .12s}
+export const PART = `
+#set-rename{height:120px;min-height:120px;width:100%;font-family:ui-monospace,"SF Mono",monospace;font-size:12px;line-height:1.7}.urls .row{display:flex;align-items:center;gap:14px;padding:11px 16px;border-bottom:1px solid var(--border);cursor:pointer;transition:background .12s}
 .urls .row:hover{background:var(--hover)}
 .urls .row:last-child{border-bottom:0}
 .urls .k{width:104px;flex:none;font-size:12.5px;color:var(--text-2);white-space:nowrap}

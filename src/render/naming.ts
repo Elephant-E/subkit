@@ -77,6 +77,8 @@ export type NamingOptions = {
   emoji?: boolean;
   prefix?: boolean;
   sort?: boolean;
+  /** 改名规则原文，见 parseRenameRules */
+  rename?: string;
 };
 
 function flagOf(tag: string): string {
@@ -92,8 +94,10 @@ export function applyNaming(nodes: ProxyNode[], opts: NamingOptions = {}): Proxy
 
   const used = new Set<string>();
   const rename = new Map<string, string>();
+  const rules = parseRenameRules(opts.rename);
   const renamed = list.map((node, i) => {
     let tag = String(node.tag ?? '').replace(/[\u0000-\u001f\u007f]/g, '').trim() || `节点${i + 1}`;
+    if (rules.length > 0) tag = applyRenameRules(tag, rules).trim() || tag;
     if (opts.emoji) {
       const flag = flagOf(tag);
       if (flag && !tag.startsWith(flag)) tag = `${flag} ${tag}`;
@@ -115,4 +119,48 @@ export function applyNaming(nodes: ProxyNode[], opts: NamingOptions = {}): Proxy
     const target = node.detour ? rename.get(String(node.detour)) : undefined;
     return target ? { ...node, detour: target } : node;
   });
+}
+
+/** 一条改名规则：字面量或 /正则/标志 匹配 → 替换文本。 */
+export type RenameRule = { pattern: RegExp | string; to: string };
+
+/**
+ * 解析改名规则文本，每行一条：
+ *   `旧名=>新名`        字面量替换（全部出现）
+ *   `/正则/gi=>新名`    正则替换
+ * 空行与 `#` 开头的行忽略。
+ */
+export function parseRenameRules(text: string | undefined): RenameRule[] {
+  if (!text) return [];
+  const rules: RenameRule[] = [];
+  for (const rawLine of text.split(/\r?\n/)) {
+    const line = rawLine.trim();
+    if (!line || line.startsWith('#')) continue;
+    const cut = line.lastIndexOf('=>');
+    if (cut <= 0) continue;
+    const from = line.slice(0, cut).trim();
+    const to = line.slice(cut + 2).trim();
+    if (!from) continue;
+    const re = from.match(/^\/(.*)\/([gimsuy]*)$/);
+    if (re) {
+      try {
+        rules.push({ pattern: new RegExp(re[1], re[2].includes('g') ? re[2] : re[2] + 'g'), to });
+      } catch {
+        /* 正则写错就当字面量处理，避免整条订阅失败 */
+        rules.push({ pattern: from, to });
+      }
+    } else {
+      rules.push({ pattern: from, to });
+    }
+    if (rules.length >= 100) break;
+  }
+  return rules;
+}
+
+export function applyRenameRules(tag: string, rules: RenameRule[]): string {
+  let out = tag;
+  for (const rule of rules) {
+    out = typeof rule.pattern === 'string' ? out.split(rule.pattern).join(rule.to) : out.replace(rule.pattern, rule.to);
+  }
+  return out;
 }
