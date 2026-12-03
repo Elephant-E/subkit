@@ -37,6 +37,12 @@ export async function handleTools(request: Request, env: Env, url: URL, path: st
     return json({ ok: true, core, content: out.content });
   }
 
+  if (path === '/api/ua-log') {
+    if (request.method !== 'GET') return methodNotAllowed('GET');
+    const raw = await env.KV.get('diag:ua');
+    return json({ ok: true, item: raw ? JSON.parse(raw) : null });
+  }
+
   if (path === '/api/source-test') {
     if (request.method !== 'POST') return methodNotAllowed('POST');
     const body = (await request.json().catch(() => null)) as { url?: unknown } | null;
