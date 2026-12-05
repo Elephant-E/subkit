@@ -81,24 +81,12 @@ export function adaptDns(config: AnyObj, version: SingboxVersion): void {
         converted.push({ tag: s.tag, address: 'fakeip' });
         continue;
       }
-      if (s.type === 'dhcp') {
-        converted.push({ tag: s.tag, address: 'local' });
-        continue;
-      }
       const item = toLegacyAddress(s);
       if (!item) continue;
       if (resolverTag && s.tag !== resolverTag && item.address !== 'local') item.address_resolver = resolverTag;
       converted.push(item);
     }
-    // typed dhcp 在 1.11 不存在：降级为 local，避免 dns.final 悬空
-    const kept = converted.filter((x) => x && x.tag);
-    const has = (tag: unknown) => kept.some((x) => x.tag === tag);
-    if (dns.final && !has(dns.final)) {
-      const local = kept.find((x) => x.address === 'local') ?? kept[0];
-      if (local) dns.final = local.tag;
-      else delete dns.final;
-    }
-    dns.servers = kept;
+    dns.servers = converted.filter((x) => x && x.tag);
     if (Object.keys(fakeip).length > 0) dns.fakeip = { enabled: true, ...fakeip };
     return;
   }

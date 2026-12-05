@@ -26,11 +26,13 @@ test('DNS 迁移：legacy→typed 与 typed→legacy', () => {
   assert.equal(legacy.dns.servers[1].type, 'local');
   assert.equal(legacy.dns.servers[2].type, 'fakeip');
 
+  // 1.11 表达不了 typed dhcp：直接丢弃，不改成 local、也不替用户重指 final
   const typed = { dns: { servers: [{ tag: 'a', type: 'dhcp' }, { tag: 'b', type: 'local' }], final: 'a', fakeip: { enabled: true, inet4_range: '198.19.0.0/16' } } };
   adaptDns(typed, '1.11');
-  assert.equal(typed.dns.servers[0].address, 'local');
-  assert.equal(typed.dns.fakeip.enabled, true);
+  assert.equal(typed.dns.servers.length, 1);
+  assert.equal(typed.dns.servers[0].tag, 'b');
   assert.equal(typed.dns.final, 'a');
+  assert.equal(typed.dns.fakeip.enabled, true);
 });
 
 test('版本裁剪：1.11 去掉 anytls/shadowtls 并计数', () => {
