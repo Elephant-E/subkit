@@ -95,7 +95,7 @@ export async function handleRequest(request: Request, env: Env): Promise<Respons
     return await route(request, env);
   } catch (err) {
     if (err instanceof ConfigNotFoundError) {
-      return textError(404, 'configuration not found');
+      return textError(404, err.message || '模板不存在');
     }
     // 配置自身有问题：原样报给用户，不替用户兜底
     if (err instanceof ConfigError) {
