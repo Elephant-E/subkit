@@ -1,3 +1,5 @@
+import { json, methodNotAllowed } from '../http.ts';
+import { getSettings, putSettings } from '../../store/settings.ts';
 import {
   CONFIG_KINDS,
   ConfigNotFoundError,
@@ -6,13 +8,8 @@ import {
   isConfigKind,
   listConfigs,
   saveConfig,
-  validateTextConfig,
-  validateConfig,
-  validateYamlConfig,
   type ConfigEntry,
 } from '../../store/configs.ts';
-import { json, methodNotAllowed } from '../http.ts';
-import { getSettings, putSettings } from '../../store/settings.ts';
 import type { Env } from '../env.ts';
 
 export async function handleConfigs(request: Request, env: Env, id?: string): Promise<Response> {
@@ -44,11 +41,6 @@ export async function handleConfigs(request: Request, env: Env, id?: string): Pr
       return json({ ok: false, message: 'core 只能是 ' + CONFIG_KINDS.join(' / ') }, 400);
     }
     const core = body.core ?? 'singbox';
-    const check =
-      core === 'mihomo' ? validateYamlConfig(body.content)
-        : core === 'singbox' ? validateConfig(body.content)
-          : validateTextConfig(body.content);
-    if (!check.ok) return json({ ok: false, message: check.message }, 400);
     try {
       const item = await saveConfig(env.KV, {
         id,

@@ -1,5 +1,5 @@
 import { TEMPLATE_SKELETONS } from '../../../render/defaults.ts';
-import { formatConfigText, validateConfigText } from '../../../store/config-validate.ts';
+import { formatConfigText } from '../../../store/config-format.ts';
 import { isConfigKind } from '../../../store/configs.ts';
 import { fetchSubscription } from '../../../fetch/subfetch.ts';
 import { checkTarget } from '../../ssrf.ts';
@@ -14,17 +14,6 @@ export async function handleTools(request: Request, env: Env, url: URL, path: st
     const kind = url.searchParams.get('kind') ?? 'singbox';
     const content = TEMPLATE_SKELETONS[kind] ?? TEMPLATE_SKELETONS.singbox;
     return json({ ok: true, kind, content });
-  }
-
-  if (path === '/api/validate') {
-    if (request.method !== 'POST') return methodNotAllowed('POST');
-    const body = (await request.json().catch(() => null)) as { core?: unknown; content?: unknown } | null;
-    if (!body || typeof body.content !== 'string') return json({ ok: false, message: 'content 必须是字符串' }, 400);
-    const core = isConfigKind(body.core) ? body.core : 'singbox';
-    const text = body.content;
-    if (!text.trim()) return json({ ok: true, empty: true, message: '内容为空' });
-    const result = validateConfigText(core, text);
-    return json({ core, ...result });
   }
 
   if (path === '/api/format') {

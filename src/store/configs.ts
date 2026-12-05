@@ -1,4 +1,3 @@
-import { parse as parseYaml } from 'yaml';
 import type { KV } from './kv.ts';
 import { newId, withLock } from './kv.ts';
 
@@ -23,37 +22,6 @@ const PREFIX = 'config:';
 const META_PREFIX = 'config-meta:';
 
 export class ConfigNotFoundError extends Error {}
-
-export function validateYamlConfig(content: string): { ok: boolean; message?: string } {
-  const text = content.trim();
-  if (!text) return { ok: false, message: '内容为空' };
-  try {
-    const parsed = parseYaml(text);
-    if (!parsed || typeof parsed !== 'object') return { ok: false, message: 'YAML 顶层必须是对象' };
-    return { ok: true };
-  } catch (err) {
-    return { ok: false, message: `不是合法 YAML: ${(err as Error).message}` };
-  }
-}
-
-export function validateTextConfig(content: string): { ok: boolean; message?: string } {
-  const text = content.trim();
-  if (!text) return { ok: false, message: '内容为空' };
-  if (text.length > 200_000) return { ok: false, message: '内容过大' };
-  return { ok: true };
-}
-
-export function validateConfig(content: string): { ok: boolean; message?: string } {
-  const text = content.trim();
-  if (!text) return { ok: false, message: '内容为空' };
-  try {
-    const parsed = JSON.parse(text);
-    if (!parsed || typeof parsed !== 'object') return { ok: false, message: 'JSON 顶层必须是对象' };
-    return { ok: true };
-  } catch (err) {
-    return { ok: false, message: `不是合法 JSON: ${(err as Error).message}` };
-  }
-}
 
 function summarize(entry: ConfigEntry): ConfigSummary {
   const { content, ...rest } = entry;

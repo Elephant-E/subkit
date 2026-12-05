@@ -1,5 +1,4 @@
 import type { ProxyNode } from '../../parsers/types.ts';
-import { ConfigError } from '../errors.ts';
 import type { Filter } from '../singbox/index.ts';
 import { applyFilters } from '../singbox/index.ts';
 import { toMihomoProxy, type AnyObj } from './proxy.ts';
@@ -62,7 +61,8 @@ export function buildMihomo(template: MihomoTemplate, groups: Record<string, Pro
           continue;
         }
         if (key !== 'all' && !(key in groups)) {
-          throw new ConfigError('unknown_placeholder', `模板里的占位符「{${key}}」不存在：可用 {all} 或节点分组名`);
+          resolved.push(entry);
+          continue;
         }
         const bucketKeys = key === 'all' ? Object.keys(groups) : [key];
         for (const k of bucketKeys) {

@@ -11,7 +11,6 @@ export const PART = `  state.editingId = id || null;
     $('edit-content').dataset.skeleton = '1';
     fillSkeleton('singbox');
   }
-  syncVersionField();
   editDirty = false;
   editLastFocused = document.activeElement;
   const mainEl = document.querySelector('main');
@@ -33,11 +32,6 @@ function closeEditModal(force) {
   return true;
 }
 
-function syncVersionField() {
-  const b = document.getElementById('edit-validate');
-  if (b) b.textContent = '';
-}
-
 async function fillSkeleton(kind) {
   const ta = $('edit-content');
   try {
@@ -46,36 +40,9 @@ async function fillSkeleton(kind) {
     if (data && data.ok) {
       ta.value = data.content;
       ta.dataset.skeleton = '1';
-      validateContent();
     }
   } catch {
     /* 留空让用户自己写 */
-  }
-}
-
-let validateTimer = null;
-
-async function validateContent() {
-  const box = document.getElementById('edit-validate');
-  const content = $('edit-content').value;
-  if (!box) return;
-  box.textContent = '';
-  if (!content.trim()) return;
-  let data = null;
-  try {
-    const res = await fetch('/api/validate', {
-      method: 'POST', headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ core: $('edit-core').value, content }),
-    });
-    data = await res.json();
-  } catch {
-    box.textContent = '校验请求失败';
-    return;
-  }
-  if (!data) { box.textContent = '校验请求失败'; return; }
-  if (!data.ok) {
-    const loc = data.error && data.error.line ? '第 ' + data.error.line + ' 行' + (data.error.column ? ' 第 ' + data.error.column + ' 列' : '') + '：' : '';
-    box.textContent = loc + ((data.error && data.error.message) || '格式有误');
   }
 }
 
@@ -84,7 +51,6 @@ $('edit-core').addEventListener('change', () => {
   const ta = $('edit-content');
   const kind = $('edit-core').value;
   if (!ta.value.trim() || ta.dataset.skeleton === '1') fillSkeleton(kind);
-  syncVersionField();
 });
 $('edit-content').addEventListener('input', () => { $('edit-content').dataset.skeleton = '0'; editDirty = true; });
 $('edit-format').addEventListener('click', async () => {
@@ -104,19 +70,13 @@ $('edit-format').addEventListener('click', async () => {
   if (!data || !data.ok) {
     const e = (data && data.error) || {};
     const loc = e.line ? '第 ' + e.line + ' 行' + (e.column ? ' 第 ' + e.column + ' 列' : '') + '：' : '';
-    const box = document.getElementById('edit-validate');
-    if (box) box.textContent = loc + (e.message || '格式有误，无法格式化');
+    toast(loc + (e.message || '格式有误，无法格式化'), true);
     return;
   }
   ta.value = data.content;
   toast($('edit-core').value === 'mihomo' ? '已格式化为 YAML' : '已格式化为 JSON');
-  validateContent();
 });
 
-$('edit-content').addEventListener('input', () => {
-  clearTimeout(validateTimer);
-  validateTimer = setTimeout(validateContent, 500);
-});
 $('edit-name').addEventListener('input', () => { editDirty = true; });
 $('edit-cancel').addEventListener('click', () => { closeEditModal(); });
 $('edit-import').addEventListener('click', () => $('edit-file').click());

@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { MemoryKV, newId } from '../src/store/kv.ts';
 import { FileKV } from '../src/store/file-kv.ts';
 import { getSettings, putSettings, getSources, putSources } from '../src/store/settings.ts';
-import { getConfig, listConfigs, saveConfig, deleteConfig, validateConfig } from '../src/store/configs.ts';
+import { getConfig, listConfigs, saveConfig, deleteConfig } from '../src/store/configs.ts';
 
 test('MemoryKV 基本读写与列举', async () => {
   const kv = new MemoryKV();
@@ -68,10 +68,8 @@ test('节点列表读写', async () => {
   assert.deepEqual(await getSources(kv), ['ss://a', 'ss://b']);
 });
 
-test('配置模板 CRUD 与校验', async () => {
+test('配置模板 CRUD', async () => {
   const kv = new MemoryKV();
-  assert.equal(validateConfig('not json').ok, false);
-  assert.equal(validateConfig('{"outbounds":[]}').ok, true);
 
   const item = await saveConfig(kv, { name: 'c1', core: 'singbox', version: '1.15', content: '{"outbounds":[]}' });
   assert.equal((await getConfig(kv, item.id))?.name, 'c1');

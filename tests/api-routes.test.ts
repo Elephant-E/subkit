@@ -41,15 +41,6 @@ test('GET /api/skeleton 每种类型都有骨架', async () => {
   }
 });
 
-test('POST /api/validate 报错带行列', async () => {
-  const ok = await json(await handleRequest(await req('/api/validate', { method: 'POST', body: JSON.stringify({ core: 'singbox', content: '{"outbounds":[]}' }) }), env));
-  assert.equal(ok.ok, true);
-
-  const bad = await json(await handleRequest(await req('/api/validate', { method: 'POST', body: JSON.stringify({ core: 'mihomo', content: 'a:\n  - b\n   c: d\n' }) }), env));
-  assert.equal(bad.ok, false);
-  assert.ok((bad.error as unknown as { line: number }).line >= 1);
-});
-
 test('POST /api/format 重排内容', async () => {
   const data = await json(await handleRequest(await req('/api/format', { method: 'POST', body: JSON.stringify({ core: 'singbox', content: '{"outbounds":[]}' }) }), env));
   assert.equal(data.ok, true);

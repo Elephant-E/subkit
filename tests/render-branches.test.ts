@@ -8,27 +8,17 @@ import { unifyNames } from '../src/render/naming.ts';
 const ss = { tag: 'A', type: 'shadowsocks', server: '1.1.1.1', server_port: 8388, method: 'aes-256-gcm', password: 'p' };
 const tpl = { outbounds: [{ type: 'selector', tag: 'P', outbounds: ['{all}'] }, { type: 'direct', tag: 'D' }], route: { final: 'P', default_domain_resolver: { server: 'd' } }, dns: { servers: [{ tag: 'd', type: 'local' }] } };
 
-test('空分组/未知占位符报错、wireguard 节点走 endpoints', () => {
-  assert.throws(
-    () => buildSingbox(structuredClone(tpl), { main: [] }),
-    /empty_group/,
-    '空分组不再兜底成 DIRECT，直接报错',
-  );
+test('空分组/未知占位符原样输出，wireguard 节点走 endpoints', () => {
+  const empty = buildSingbox(structuredClone(tpl), { main: [] }) as { outbounds: { tag: string; outbounds: string[] }[] };
+  assert.deepEqual(empty.outbounds.find((o) => o.tag === 'P')?.outbounds, [], '空分组输出空数组');
 
-  assert.throws(
-    () => buildSingbox({ outbounds: [{ type: 'selector', tag: 'P', outbounds: ['{nope}'] }], route: { final: 'P' } } as never, { main: [ss] as never }),
-    /unknown_placeholder/,
-  );
+  const unknown = buildSingbox({ outbounds: [{ type: 'selector', tag: 'P', outbounds: ['{nope}'] }] } as never, { main: [ss] as never }) as { outbounds: { outbounds: string[] }[] };
+  assert.deepEqual(unknown.outbounds[0].outbounds, ['{nope}'], '未知占位符原样保留');
 
   const wg = { tag: 'W', type: 'wireguard', address: ['10.0.0.2/32'], private_key: 'k', peers: [{ address: 'h', port: 1, public_key: 'p' }] };
-  // 节点里的 wireguard 由平台自己渲染成 endpoints（这是我们的输出，不是改用户配置）
   const modern = buildSingbox(structuredClone(tpl), { main: [wg] as never }) as { endpoints?: { peers: { allowed_ips: string[] }[] }[] };
   assert.ok(Array.isArray(modern.endpoints));
   assert.equal(modern.endpoints?.[0].peers[0].allowed_ips[0], '0.0.0.0/0');
-  // 模板里把 wireguard 写在 outbounds → 报错，不搬运
-  const badTpl = { ...tpl, outbounds: [...tpl.outbounds, wg] };
-  assert.throws(() => buildSingbox(structuredClone(badTpl as never), { main: [ss] as never }), /wireguard_endpoint_required/);
-  assert.throws(() => buildSingbox(structuredClone(badTpl as never), { main: [ss] as never }), /wireguard_endpoint_required/);
 });
 
 test('mihomo：重名与保留名、空组', () => {
@@ -73,14 +63,4 @@ test('统一命名不会把自定义字段带进渲染结果', async () => {
   assert.equal(out[0].tag, '🇭🇰 香港 01');
   assert.equal(Object.prototype.hasOwnProperty.call(out[0], 'country'), false);
   assert.equal(Object.prototype.hasOwnProperty.call(out[0], 'flag'), false);
-});
-
-test('配置自身有问题就报错，不替用户修', () => {
-  const t = { outbounds: [{ type: 'selector', tag: 'P', outbounds: ['{all}'] }], route: { final: 'DIRECT' } };
-  // final 指向不存在的出站
-  assert.throws(() => buildSingbox(structuredClone(t), { main: [ss] as never }), /dangling_final/);
-
-  // 占位符写错
-  const bad = { outbounds: [{ type: 'selector', tag: 'P', outbounds: ['{nope}'] }] };
-  assert.throws(() => buildSingbox(structuredClone(bad), { main: [ss] as never }), /unknown_placeholder/);
 });

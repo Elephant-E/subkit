@@ -9,7 +9,6 @@ export const MODALS = `
               <select id="edit-core"></select>
             </label>
             <label class="field full"><span>内容</span><textarea id="edit-content" class="tall" placeholder="{ }"></textarea></label>
-            <div class="field-error full" id="edit-validate"></div>
             <div class="full"><button class="btn" id="edit-format">格式化</button>
             <button class="btn" id="edit-import">导入文件</button>
             <input type="file" id="edit-file" class="hide" accept=".txt,.yaml,.yml,.json"/></div>

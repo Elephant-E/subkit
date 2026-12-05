@@ -394,25 +394,6 @@ test('配置列表不回传模板正文', async () => {
   assert.ok(list.items.every((it: Record<string, unknown>) => typeof it.size === 'number'));
 });
 
-test('mihomo 模板入库前校验 YAML 结构', async () => {
-  const bad = await handleRequest(
-    await req('/api/configs', {
-      method: 'POST', headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ name: 'bad', core: 'mihomo', content: '{{{ not yaml [[' }),
-    }),
-    env,
-  );
-  assert.equal(bad.status, 400);
-
-  const ok = await handleRequest(
-    await req('/api/configs', {
-      method: 'POST', headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ name: 'ok', core: 'mihomo', content: 'mixed-port: 7890\nproxy-groups:\n  - name: P\n    type: select\n    proxies: ["{all}"]\n' }),
-    }),
-    env,
-  );
-  assert.equal(ok.status, 200);
-});
 
 test('未配置 ADMIN_PATH 时管理页不存在，API 也不对外开放', async () => {
   const bare = { KV: new MemoryKV() };

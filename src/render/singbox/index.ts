@@ -1,5 +1,4 @@
 import type { ProxyNode } from '../../parsers/types.ts';
-import { ConfigError } from '../errors.ts';
 
 
 export type GroupMap = Record<string, ProxyNode[]>;
@@ -84,10 +83,6 @@ export function buildSingbox(template: AnyObj, groups: GroupMap, options: BuildO
 
   const templateOutbounds = (config.outbounds ?? []) as AnyObj[];
 
-  if (templateOutbounds.some((o) => o.type === 'wireguard')) {
-    throw new ConfigError('wireguard_endpoint_required', '模板里的 wireguard 必须写在 endpoints 里');
-  }
-
   const groupTags = new Set<string>();
   for (const list of Object.values(groups)) for (const n of list) groupTags.add(String(n.tag));
   const reserved = new Set(templateOutbounds.map((o) => String(o.tag ?? '')));
@@ -138,7 +133,8 @@ export function buildSingbox(template: AnyObj, groups: GroupMap, options: BuildO
           continue;
         }
         if (key !== 'all' && key !== 'tags' && !(key in resolvedGroups)) {
-          throw new ConfigError('unknown_placeholder', `模板里的占位符「{${key}}」不存在：可用 {all} 或节点分组名`);
+          resolved.push(entry);
+          continue;
         }
         const bucket = key === 'all' || key === 'tags' ? Object.keys(resolvedGroups) : [key];
         for (const k of bucket) {
@@ -160,12 +156,6 @@ export function buildSingbox(template: AnyObj, groups: GroupMap, options: BuildO
       }
     }
 
-    if (resolved.length === 0) {
-      throw new ConfigError(
-        'empty_group',
-        `出站分组「${String(group.tag)}」没有任何可用节点：请检查占位符与节点过滤条件`,
-      );
-    }
     group.outbounds = resolved;
     delete group.filter;
   }
@@ -196,21 +186,6 @@ export function buildSingbox(template: AnyObj, groups: GroupMap, options: BuildO
   if (nodeEndpoints.length > 0) {
     config.endpoints = [...((config.endpoints as AnyObj[] | undefined) ?? []), ...nodeEndpoints];
   }
-  if ((config.outbounds as AnyObj[]).length === 0) {
-    throw new ConfigError('empty_outbounds', '模板与节点组合后没有任何出站，请检查模板占位符与节点过滤');
-  }
-
-  const route = config.route as AnyObj | undefined;
-  if (route && typeof route.final === 'string') {
-    const tags = new Set<string>([
-      ...(config.outbounds as AnyObj[]).map((o) => String(o.tag ?? '')),
-      ...(config.endpoints as AnyObj[] | undefined ?? []).map((o) => String(o.tag ?? '')),
-    ]);
-    if (!tags.has(route.final)) {
-      throw new ConfigError('dangling_final', `route.final 指向不存在的出站「${route.final}」`);
-    }
-  }
-
 
   return config;
 }

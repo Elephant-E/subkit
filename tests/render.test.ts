@@ -132,16 +132,13 @@ test('YAML：控制字符转义后可往返', async () => {
   assert.equal(back.note, 'x #y');
 });
 
-test('sing-box：分组被过滤清空时直接报错，不兜底也不留空数组', async () => {
+test('sing-box：分组被过滤清空时输出空数组', async () => {
   const { buildSingbox } = await import('../src/render/singbox/index.ts');
-  assert.throws(
-    () => buildSingbox(
-      { outbounds: [{ type: 'selector', tag: 'P', outbounds: ['{all}'], filter: [{ action: 'include', keywords: ['none'] }] }], route: { final: 'P', default_domain_resolver: { server: 'd' } }, dns: { servers: [{ tag: 'd', type: 'local' }] } } as never,
-      { main: [{ tag: 'A', type: 'shadowsocks', server: '1.1.1.1', server_port: 1 }] } as never,
-      { version: '1.15' },
-    ),
-    /empty_group/,
-  );
+  const cfg = buildSingbox(
+    { outbounds: [{ type: 'selector', tag: 'P', outbounds: ['{all}'], filter: [{ action: 'include', keywords: ['none'] }] }] } as never,
+    { main: [{ tag: 'A', type: 'shadowsocks', server: '1.1.1.1', server_port: 1 }] } as never,
+  ) as { outbounds: { tag: string; outbounds: string[] }[] };
+  assert.deepEqual(cfg.outbounds.find((o) => o.tag === 'P')?.outbounds, []);
 });
 
 test('mihomo：https 映射为 http+tls，模板代理不与之重名', async () => {
