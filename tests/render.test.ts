@@ -15,6 +15,8 @@ const tpl = {
     { type: 'selector', tag: 'Proxy', outbounds: ['{all}', 'Auto'] },
     { type: 'direct', tag: 'DIRECT' },
   ],
+  dns: { servers: [{ tag: 'd', type: 'local' }] },
+  route: { final: 'Proxy', default_domain_resolver: { server: 'd' } },
 };
 
 test('sing-box 分组与过滤生效', () => {
@@ -27,8 +29,10 @@ test('sing-box 分组与过滤生效', () => {
   assert.ok(proxy.outbounds.length >= auto.outbounds.length);
 });
 
+const LEGACY = { ...tpl, dns: { servers: [{ tag: 'd', address: 'local' }], final: 'd' }, route: { final: 'Proxy' } };
+
 test('1.11 丢弃 anytls，1.15 保留', () => {
-  const c11 = buildSingbox(tpl, { main: nodes }, { version: '1.11' }) as Record<string, unknown>;
+  const c11 = buildSingbox(LEGACY, { main: nodes }, { version: '1.11' }) as Record<string, unknown>;
   const c15 = buildSingbox(tpl, { main: nodes }, { version: '1.15' }) as Record<string, unknown>;
   const types11 = (c11.outbounds as Record<string, unknown>[]).map((o) => o.type);
   const types15 = (c15.outbounds as Record<string, unknown>[]).map((o) => o.type);
@@ -37,7 +41,7 @@ test('1.11 丢弃 anytls，1.15 保留', () => {
 });
 
 test('wireguard 在 1.11+ 走 endpoints', () => {
-  const cfg = buildSingbox(tpl, { main: nodes }, { version: '1.11' }) as Record<string, unknown>;
+  const cfg = buildSingbox(LEGACY, { main: nodes }, { version: '1.11' }) as Record<string, unknown>;
   assert.ok(Array.isArray(cfg.endpoints));
   assert.equal((cfg.endpoints as unknown[]).length, 1);
 });
@@ -136,17 +140,19 @@ test('YAML：控制字符转义后可往返', async () => {
   assert.equal(back.note, 'x #y');
 });
 
-test('sing-box：单组被过滤清空时整组移除而不是留空数组', async () => {
+test('sing-box：分组被过滤清空时直接报错，不兜底也不留空数组', async () => {
   const { buildSingbox } = await import('../src/render/singbox/index.ts');
-  const cfg = buildSingbox(
-    { outbounds: [{ type: 'selector', tag: 'P', outbounds: ['{all}'], filter: [{ action: 'include', keywords: ['none'] }] }] } as never,
-    { main: [{ tag: 'A', type: 'shadowsocks', server: '1.1.1.1', server_port: 1 }] } as never,
+  assert.throws(
+    () => buildSingbox(
+      { outbounds: [{ type: 'selector', tag: 'P', outbounds: ['{all}'], filter: [{ action: 'include', keywords: ['none'] }] }], route: { final: 'P', default_domain_resolver: { server: 'd' } }, dns: { servers: [{ tag: 'd', type: 'local' }] } } as never,
+      { main: [{ tag: 'A', type: 'shadowsocks', server: '1.1.1.1', server_port: 1 }] } as never,
+      { version: '1.15' },
+    ),
+    /empty_group/,
   );
-  const tags = (cfg.outbounds as { tag: string }[]).map((o) => o.tag);
-  assert.ok(!tags.includes('P'));
 });
 
-test('DNS 双向适配：旧式模板 → 1.11 与 1.15 都合法', async () => {
+test('DNS 双向适配：旧式模板 1.11 走 legacy、1.15 转 typed，且不注入 resolver', async () => {
   const { buildSingbox } = await import('../src/render/singbox/index.ts');
   const tpl = {
     dns: { servers: [{ tag: 'd', address: 'local' }, { tag: 'f', address: 'fakeip', inet4_range: '198.18.0.0/15' }], final: 'd' },
@@ -164,9 +170,9 @@ test('DNS 双向适配：旧式模板 → 1.11 与 1.15 都合法', async () => 
   assert.ok((v11.dns as { fakeip?: { inet4_range?: string } }).fakeip?.inet4_range);
 
   const v15 = buildSingbox(tpl, { main: nodes }, { version: '1.15' });
+  assert.equal(Object.prototype.hasOwnProperty.call((v15.route as Record<string, unknown>), 'default_domain_resolver'), false, '平台不替用户补 field');
   const servers15 = (v15.dns as { servers: { type?: string }[] }).servers;
   assert.ok(servers15.every((s) => typeof s.type === 'string'));
-  assert.equal((v15.route as { default_domain_resolver?: string }).default_domain_resolver, 'd');
 });
 
 test('mihomo：https 映射为 http+tls，模板代理不与之重名', async () => {

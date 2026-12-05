@@ -6,6 +6,7 @@ import type { Env } from './env.ts';
 import { getSettings, getSources } from '../store/settings.ts';
 import { serveSubscription } from './serve.ts';
 import { json, methodNotAllowed, textError } from './http.ts';
+import { ConfigError } from '../render/errors.ts';
 import { ConfigNotFoundError } from '../store/configs.ts';
 import { panelCookieValue, parseAdminPath, readCookie, timingSafeEqual } from './secure.ts';
 import { adminLimit, clientKey, rateLimited, subLimit, tooMany } from './rate-limit.ts';
@@ -95,6 +96,10 @@ export async function handleRequest(request: Request, env: Env): Promise<Respons
   } catch (err) {
     if (err instanceof ConfigNotFoundError) {
       return textError(404, 'configuration not found');
+    }
+    // 配置自身有问题：原样报给用户，不替用户兜底
+    if (err instanceof ConfigError) {
+      return textError(400, `配置错误：${err.message}`);
     }
     console.error('unhandled', err);
     return json({ ok: false, message: 'internal error' }, 500);

@@ -1,5 +1,6 @@
 import type { ProxyNode } from '../../parsers/types.ts';
 import { capability, isTypeSupported, LATEST, parseVersion, type SingboxVersion } from '../version.ts';
+import { ConfigError } from '../errors.ts';
 import { adaptDns } from './dns.ts';
 
 export { adaptDns } from './dns.ts';
@@ -56,17 +57,26 @@ function dedupeTags(nodes: ProxyNode[], reserved: Set<string>): ProxyNode[] {
   return out;
 }
 
-/** 1.12 引入的字段；目标版本更低时从模板里摘掉，避免产生内核加载失败的配置。 */
+/** 1.12 引入的字段：目标版本更低时直接报错，不替用户删配置。 */
 const NEW_IN_1_12 = ['http_clients'] as const;
 
-function downgradeForVersion(config: AnyObj, version: SingboxVersion): void {
+function validateVersionFields(config: AnyObj, version: SingboxVersion): void {
   if (Number(version) >= 1.12) return;
-  for (const key of NEW_IN_1_12) delete config[key];
+  const hits: string[] = [];
+  for (const key of NEW_IN_1_12) if (key in config) hits.push(key);
   const route = config.route as AnyObj | undefined;
   if (route) {
-    delete route.default_http_client;
-    delete route.default_domain_resolver;
-    for (const set of (route.rule_set as AnyObj[] | undefined) ?? []) delete set.http_client;
+    if ('default_http_client' in route) hits.push('route.default_http_client');
+    if ('default_domain_resolver' in route) hits.push('route.default_domain_resolver');
+    for (const [i, set] of ((route.rule_set as AnyObj[] | undefined) ?? []).entries()) {
+      if ('http_client' in set) hits.push(`route.rule_set[${i}].http_client`);
+    }
+  }
+  if (hits.length > 0) {
+    throw new ConfigError(
+      'unsupported_version_field',
+      `sing-box ${version} 不支持这些字段：${hits.join('、')}（需要 ≥1.12）。请改写配置，或改用支持该版本的订阅链接`,
+    );
   }
 }
 
@@ -74,21 +84,13 @@ export function buildSingbox(template: AnyObj, groups: GroupMap, options: BuildO
   const version = parseVersion(typeof options.version === 'string' ? options.version : undefined) ?? LATEST;
   const cap = capability(version);
   const config = structuredClone(template) as AnyObj;
-  downgradeForVersion(config, version);
+  validateVersionFields(config, version);
   adaptDns(config, version);
 
   const templateOutbounds = (config.outbounds ?? []) as AnyObj[];
 
-  // detour 必须指向真实存在的节点，否则整份配置会被内核拒绝
   const groupTags = new Set<string>();
   for (const list of Object.values(groups)) for (const n of list) groupTags.add(String(n.tag));
-  for (const list of Object.values(groups)) {
-    for (const node of list) {
-      if (!node.detour) continue;
-      if (!groupTags.has(String(node.detour))) delete node.detour;
-    }
-  }
-  const directItem = templateOutbounds.find((o) => o.type === 'direct');
   const reserved = new Set(templateOutbounds.map((o) => String(o.tag ?? '')));
   const resolvedGroups: GroupMap = {};
   const dropGroups: AnyObj[] = [];
@@ -159,16 +161,12 @@ export function buildSingbox(template: AnyObj, groups: GroupMap, options: BuildO
     }
 
     if (resolved.length === 0) {
-      const fallback = directItem?.tag ?? ((group.outbounds ?? []) as unknown[]).find((t) => t === 'DIRECT') as string | undefined;
-      if (fallback) {
-        group.outbounds = [String(fallback)];
-      } else {
-        dropGroups.push(group);
-        group.outbounds = [];
-      }
-    } else {
-      group.outbounds = resolved;
+      throw new ConfigError(
+        'empty_group',
+        `出站分组「${String(group.tag)}」没有任何可用节点：请检查占位符与节点过滤条件`,
+      );
     }
+    group.outbounds = resolved;
     delete group.filter;
   }
 
@@ -185,23 +183,19 @@ export function buildSingbox(template: AnyObj, groups: GroupMap, options: BuildO
   for (const n of allNodes) if (n.detour) referenced.add(String(n.detour));
   const aliveNodes = allNodes.filter((n) => n.type !== 'shadowtls' || referenced.has(String(n.tag)));
   config.outbounds = [...keptOutbounds, ...aliveNodes];
-  // 兜底：没有任何出站时补 direct，避免产出空配置
   if ((config.outbounds as AnyObj[]).length === 0) {
-    config.outbounds = [{ type: 'direct', tag: 'DIRECT' }];
-    const rt = config.route as AnyObj | undefined;
-    if (rt) rt.final = 'DIRECT';
+    throw new ConfigError('empty_outbounds', '模板与节点组合后没有任何出站，请检查模板占位符与节点过滤');
   }
 
   const route = config.route as AnyObj | undefined;
-  if (route && cap.dnsFormat === 'typed' && !route.default_domain_resolver) {
-    const first = (config.dns as AnyObj | undefined)?.servers as AnyObj[] | undefined;
-    const tag = first?.find((x) => typeof x.tag === 'string')?.tag;
-    if (tag) route.default_domain_resolver = tag;
-  }
-  if (route && typeof route.final === 'string' && droppedTags.has(route.final)) {
-    const direct = keptOutbounds.find((o) => o.type === 'direct') ?? keptOutbounds[0];
-    if (direct) route.final = String(direct.tag);
-    else delete route.final;
+  if (route && typeof route.final === 'string') {
+    const tags = new Set<string>([
+      ...(config.outbounds as AnyObj[]).map((o) => String(o.tag ?? '')),
+      ...(config.endpoints as AnyObj[] | undefined ?? []).map((o) => String(o.tag ?? '')),
+    ]);
+    if (!tags.has(route.final)) {
+      throw new ConfigError('dangling_final', `route.final 指向不存在的出站「${route.final}」`);
+    }
   }
 
   if (cap.wireguardEndpoint) {

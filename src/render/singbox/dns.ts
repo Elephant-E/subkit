@@ -1,3 +1,4 @@
+import { ConfigError } from '../errors.ts';
 import { capability, type SingboxVersion } from '../version.ts';
 
 type AnyObj = Record<string, unknown>;
@@ -10,14 +11,11 @@ function toLegacyAddress(server: AnyObj): AnyObj | null {
   if (type === 'fakeip') return { ...out, address: 'fakeip', inet4_range: server.inet4_range, inet6_range: server.inet6_range };
   const host = String(server.server ?? '');
   if (!host) return null;
-  const prefix =
-    type === 'udp' ? '' :
-    type === 'tcp' ? 'tcp://' :
-    type === 'tls' ? 'tls://' :
-    type === 'https' ? 'https://' :
-    type === 'quic' ? 'quic://' :
-    type === 'h3' ? 'h3://' :
-    server.address ? '' : 'udp://';
+  const PREFIX: Record<string, string> = {
+    udp: '', tcp: 'tcp://', tls: 'tls://', https: 'https://', quic: 'quic://', h3: 'h3://',
+  };
+  const prefix = PREFIX[type];
+  if (prefix === undefined) return null;
   let addr = `${prefix}${host}${server.path ? `/${String(server.path).replace(/^\//, '')}` : ''}`;
   if (server.address) addr = String(server.address);
   if (server.detour) out.detour = server.detour;
@@ -28,31 +26,32 @@ function toTypedServer(server: AnyObj, fakeip: AnyObj | undefined): AnyObj | nul
   if (server.type) return server;
   const address = String(server.address ?? '');
   if (!address) return null;
-  const out: AnyObj = { tag: server.tag };
-  if (address === 'local') return { ...out, type: 'local' };
+  const rest: AnyObj = {};
+  if (server.detour) rest.detour = server.detour;
+  if (address === 'local') return { tag: server.tag, type: 'local', ...rest };
   if (address === 'fakeip') {
-    const v4 = (server.inet4_range as string | undefined) ?? (fakeip?.inet4_range as string | undefined);
-    const v6 = (server.inet6_range as string | undefined) ?? (fakeip?.inet6_range as string | undefined);
     return {
-      ...out,
-      type: 'fakeip',
-      ...(v4 ? { inet4_range: v4 } : {}),
-      ...(v6 ? { inet6_range: v6 } : {}),
+      tag: server.tag, type: 'fakeip',
+      inet4_range: server.inet4_range ?? fakeip?.inet4_range,
+      inet6_range: server.inet6_range ?? fakeip?.inet6_range,
+      ...rest,
     };
   }
-  const m = /^([a-z0-9]+):\/\/(.*)$/i.exec(address);
-  const kind = m ? m[1].toLowerCase() : 'udp';
-  const rest = m ? m[2] : address;
-  const [rawHost, ...pathParts] = rest.split('/');
-  out.type = kind === 'tcp' || kind === 'tls' || kind === 'https' || kind === 'quic' || kind === 'h3' ? kind : 'udp';
-  const portMatch = /^(.*):(\d+)$/.exec(rawHost);
-  out.server = portMatch ? portMatch[1] : rawHost;
+  const m = address.match(/^(?:(udp|tcp|tls|https|quic|h3):\/\/)?(.+)$/);
+  if (!m) return null;
+  const type = m[1] ?? 'udp';
+  const rest2 = m[2];
+  const slash = rest2.indexOf('/');
+  const hostport = slash === -1 ? rest2 : rest2.slice(0, slash);
+  const path = slash === -1 ? undefined : rest2.slice(slash + 1);
+  const portMatch = hostport.match(/^(.*):(\d+)$/);
+  const out: AnyObj = { tag: server.tag, type, server: portMatch ? portMatch[1] : hostport, ...rest };
   if (portMatch) out.server_port = Number(portMatch[2]);
-  if (pathParts.length > 0 && (kind === 'https' || kind === 'h3')) out.path = '/' + pathParts.join('/');
-  if (server.detour) out.detour = server.detour;
+  if (path) out.path = path;
   return out;
 }
 
+/** 只做「同一含义的两种写法」之间的语法映射；版本表达不了的一律报错。 */
 export function adaptDns(config: AnyObj, version: SingboxVersion): void {
   const cap = capability(version);
   const dns = config.dns as AnyObj | undefined;
@@ -63,18 +62,14 @@ export function adaptDns(config: AnyObj, version: SingboxVersion): void {
   if (cap.dnsFormat === 'legacy') {
     const fakeip: AnyObj = {};
     const converted: AnyObj[] = [];
-    const resolverTag = servers.find((s) => s.tag)?.tag;
     for (const s of servers) {
-      if (!s.type && s.address) {
-        if (s.address === 'fakeip') {
-          if (s.inet4_range) fakeip.inet4_range = s.inet4_range;
-          if (s.inet6_range) fakeip.inet6_range = s.inet6_range;
-          converted.push({ tag: s.tag, address: 'fakeip' });
-        } else {
-          converted.push(s);
-        }
+      if (!s.type && s.address === 'fakeip') {
+        if (s.inet4_range) fakeip.inet4_range = s.inet4_range;
+        if (s.inet6_range) fakeip.inet6_range = s.inet6_range;
+        converted.push({ tag: s.tag, address: 'fakeip' });
         continue;
       }
+      if (!s.type && s.address) { converted.push(s); continue; }
       if (s.type === 'fakeip') {
         if (s.inet4_range) fakeip.inet4_range = s.inet4_range;
         if (s.inet6_range) fakeip.inet6_range = s.inet6_range;
@@ -82,40 +77,55 @@ export function adaptDns(config: AnyObj, version: SingboxVersion): void {
         continue;
       }
       const item = toLegacyAddress(s);
-      if (!item) continue;
-      if (resolverTag && s.tag !== resolverTag && item.address !== 'local') item.address_resolver = resolverTag;
+      if (!item) {
+        throw new ConfigError(
+          'unsupported_dns_type',
+          `dns.servers 里的 "${String(s.type)}" 无法用 sing-box ${version} 的语法表达（需要更高版本，或改用该版本支持的写法）`,
+        );
+      }
       converted.push(item);
     }
-    dns.servers = converted.filter((x) => x && x.tag);
+    const rules = dns.rules as AnyObj[] | undefined;
+    if (Array.isArray(rules)) {
+      for (const rule of rules) {
+        if ('server' in rule || 'action' in rule) {
+          throw new ConfigError(
+            'unsupported_dns_rule',
+            `dns.rules 使用了 sing-box ${version} 不支持的写法（server/action）：该版本只认 outbound 字段`,
+          );
+        }
+      }
+    }
+    dns.servers = converted;
     if (Object.keys(fakeip).length > 0) dns.fakeip = { enabled: true, ...fakeip };
     return;
-  }
-
-  const rules = dns.rules as AnyObj[] | undefined;
-  if (Array.isArray(rules)) {
-    const migrated: AnyObj[] = [];
-    for (const rule of rules) {
-      const next = { ...rule };
-      delete next.outbound;
-      delete next.disable_cache;
-      if (Object.keys(next).length > 0) migrated.push(next);
-    }
-    if (migrated.length > 0) dns.rules = migrated;
-    else delete dns.rules;
   }
 
   const fakeipCfg = dns.fakeip as AnyObj | undefined;
   const typed: AnyObj[] = [];
   for (const s of servers) {
     const item = toTypedServer(s, fakeipCfg);
-    if (item) typed.push(item);
+    if (!item) {
+      throw new ConfigError('unsupported_dns_type', `dns.servers 里有一条无法识别的写法：${JSON.stringify(s)}`);
+    }
+    typed.push(item);
   }
-  dns.servers = typed.filter((x) => x && x.tag);
-  const typedServers = dns.servers as AnyObj[];
-  if (dns.final && !typedServers.some((x) => x.tag === dns.final)) {
-    const first = typedServers[0];
-    if (first) dns.final = first.tag;
-    else delete dns.final;
+  dns.servers = typed;
+  delete dns.fakeip;
+
+  const rules = dns.rules as AnyObj[] | undefined;
+  if (Array.isArray(rules)) {
+    dns.rules = rules.map((rule) => {
+      const next = { ...rule };
+      if ('outbound' in next) {
+        next.server = next.outbound;
+        delete next.outbound;
+      }
+      return next;
+    });
   }
-  if (fakeipCfg && dns.fakeip) delete dns.fakeip;
+
+  if (typeof dns.final === 'string' && !typed.some((x) => x.tag === dns.final)) {
+    throw new ConfigError('dangling_dns_final', `dns.final 指向不存在的 DNS 服务器「${String(dns.final)}」`);
+  }
 }

@@ -7,7 +7,9 @@ import { unifyNames } from '../src/render/naming.ts';
 import { parseVersion, capability } from '../src/render/version.ts';
 
 const ss = { tag: 'A', type: 'shadowsocks', server: '1.1.1.1', server_port: 8388, method: 'aes-256-gcm', password: 'p' };
-const tpl = { outbounds: [{ type: 'selector', tag: 'P', outbounds: ['{all}'] }, { type: 'direct', tag: 'D' }], route: { final: 'P' } };
+const tpl = { outbounds: [{ type: 'selector', tag: 'P', outbounds: ['{all}'] }, { type: 'direct', tag: 'D' }], route: { final: 'P', default_domain_resolver: { server: 'd' } }, dns: { servers: [{ tag: 'd', type: 'local' }] } };
+// 1.11 没有 typed DNS / default_domain_resolver，独立的 legacy 模板
+const tpl11 = { outbounds: [{ type: 'selector', tag: 'P', outbounds: ['{all}'] }, { type: 'direct', tag: 'D' }], route: { final: 'P' }, dns: { servers: [{ tag: 'd', address: 'local' }], final: 'd' } };
 
 test('版本能力表', () => {
   assert.equal(capability('1.11').dnsFormat, 'legacy');
@@ -26,29 +28,27 @@ test('DNS 迁移：legacy→typed 与 typed→legacy', () => {
   assert.equal(legacy.dns.servers[1].type, 'local');
   assert.equal(legacy.dns.servers[2].type, 'fakeip');
 
-  // 1.11 表达不了 typed dhcp：直接丢弃，不改成 local、也不替用户重指 final
+  // 1.11 表达不了 typed dhcp：报错，不降级、不丢弃、不改 final
   const typed = { dns: { servers: [{ tag: 'a', type: 'dhcp' }, { tag: 'b', type: 'local' }], final: 'a', fakeip: { enabled: true, inet4_range: '198.19.0.0/16' } } };
-  adaptDns(typed, '1.11');
-  assert.equal(typed.dns.servers.length, 1);
-  assert.equal(typed.dns.servers[0].tag, 'b');
-  assert.equal(typed.dns.final, 'a');
-  assert.equal(typed.dns.fakeip.enabled, true);
+  assert.throws(() => adaptDns(typed, '1.11'), /unsupported_dns_type/);
 });
 
 test('版本裁剪：1.11 去掉 anytls/shadowtls 并计数', () => {
   const nodes = [ss, { tag: 'B', type: 'anytls', server: 'a', server_port: 443, password: 'p' }, { tag: 'C', type: 'shadowtls', server: 'b', server_port: 443, password: 'p' }];
-  const old = buildSingbox(structuredClone(tpl), { main: nodes as never }, { version: '1.11' });
+  const old = buildSingbox(structuredClone(tpl11), { main: nodes as never }, { version: '1.11' });
   assert.equal(old.outbounds.filter((o: { type: string }) => o.type === 'anytls').length, 0);
   const modern = buildSingbox(structuredClone(tpl), { main: nodes as never }, { version: '1.15' });
   assert.equal(modern.outbounds.filter((o: { type: string }) => o.type === 'anytls').length, 1);
 });
 
-test('空分组与未知占位符；wireguard 转 endpoints', () => {
-  const empty = buildSingbox(structuredClone(tpl), { main: [] }, { version: '1.15' });
-  const proxy = empty.outbounds.find((o: { tag: string }) => o.tag === 'P') as { outbounds: string[] };
-  assert.deepEqual(proxy.outbounds, ['D'], '空分组回退到 DIRECT，不引用其它分组');
+test('空分组报错、未知占位符照旧、wireguard 转 endpoints', () => {
+  assert.throws(
+    () => buildSingbox(structuredClone(tpl), { main: [] }, { version: '1.15' }),
+    /empty_group/,
+    '空分组不再兜底成 DIRECT，直接报错',
+  );
 
-  const unknown = buildSingbox({ outbounds: [{ type: 'selector', tag: 'P', outbounds: ['{nope}'] }], route: { final: 'P' } }, { main: [ss] as never }, { version: '1.15' });
+  const unknown = buildSingbox({ outbounds: [{ type: 'selector', tag: 'P', outbounds: ['{nope}'] }], route: { final: 'P', default_domain_resolver: { server: 'd' } }, dns: { servers: [{ tag: 'd', type: 'local' }] } }, { main: [ss] as never }, { version: '1.15' });
   assert.deepEqual(unknown.outbounds[0].outbounds, ['A']);
 
   const wg = { tag: 'W', type: 'wireguard', address: ['10.0.0.2/32'], private_key: 'k', peers: [{ address: 'h', port: 1, public_key: 'p' }] };
@@ -116,13 +116,26 @@ test('目标 1.11 时摘掉 1.12+ 字段', async () => {
   } as never;
   const nodes = [{ tag: 'A', type: 'shadowsocks', server: '1.1.1.1', server_port: 1, method: 'aes-128-gcm', password: 'p' }] as never[];
 
-  const old = buildSingbox(structuredClone(tpl), { main: nodes }, { version: '1.11' }) as Record<string, never>;
-  assert.equal(Object.prototype.hasOwnProperty.call(old, 'http_clients'), false);
-  const route = old.route as unknown as Record<string, unknown>;
-  assert.equal(Object.prototype.hasOwnProperty.call(route, 'default_http_client'), false);
-  assert.equal(Object.prototype.hasOwnProperty.call(route, 'default_domain_resolver'), false);
-  assert.equal(Object.prototype.hasOwnProperty.call((route.rule_set as unknown[])[0], 'http_client'), false);
+  assert.throws(
+    () => buildSingbox(structuredClone(tpl), { main: nodes }, { version: '1.11' }),
+    /unsupported_version_field/,
+    '1.11 不支持的字段直接报错，不再从配置里摘掉',
+  );
 
   const modern = buildSingbox(structuredClone(tpl), { main: nodes }, { version: '1.15' }) as Record<string, never>;
   assert.ok(Object.prototype.hasOwnProperty.call(modern, 'http_clients'));
+});
+
+test('配置自身有问题就报错，不替用户修', () => {
+  const t15 = { outbounds: [{ type: 'selector', tag: 'P', outbounds: ['{all}'] }], route: { final: 'DIRECT' }, dns: { servers: [{ tag: 'd', type: 'local' }] } };
+  // final 指向不存在的出站
+  assert.throws(() => buildSingbox(structuredClone(t15), { main: [ss] as never }, { version: '1.15' }), /dangling_final/);
+
+  // 1.11 的 dns.rules 写成了 typed 语法
+  const legacyRules = { dns: { servers: [{ tag: 'd', address: 'local' }], rules: [{ server: 'd' }], final: 'd' }, outbounds: [{ type: 'selector', tag: 'P', outbounds: ['{all}'] }], route: { final: 'P' } };
+  assert.throws(() => buildSingbox(structuredClone(legacyRules), { main: [ss] as never }, { version: '1.11' }), /unsupported_dns_rule/);
+
+  // dns.final 指向不存在的服务器
+  const badDns = { dns: { servers: [{ tag: 'd', type: 'local' }], final: 'nope' }, outbounds: [{ type: 'selector', tag: 'P', outbounds: ['{all}'] }], route: { final: 'P' } };
+  assert.throws(() => buildSingbox(structuredClone(badDns), { main: [ss] as never }, { version: '1.15' }), /dangling_dns_final/);
 });
