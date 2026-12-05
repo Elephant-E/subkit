@@ -1,7 +1,6 @@
 /* 视图：settings */
 export const VIEW = `<section id="view-settings" class="view hide">
       <header class="page"><h1>设置</h1><span class="sp"></span>
-        <span class="meta" id="set-msg"></span>
         <button class="btn primary" id="save-settings">保存</button>
       </header>
 

@@ -29,7 +29,7 @@ test('样式里不含模板占位符残留', () => {
 });
 
 test('样式拆分后仍包含各区块（防止拆分丢规则）', () => {
-  for (const marker of ['.urls .row{', '.tpl-table', '.modal{', '@media (max-width:1130px)', '.card{', '.btn{']) {
+  for (const marker of ['.urls .row{', '.modal-body{', '.modal{', '@media (max-width:1130px)', '.card{', '.btn{']) {
     assert.ok(UI_CSS.includes(marker), `缺少 ${marker}`);
   }
   assert.ok(UI_CSS.length > 12000, 'CSS 长度异常');

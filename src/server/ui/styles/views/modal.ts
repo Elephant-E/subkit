@@ -7,10 +7,6 @@ export const PART = `.modal{position:fixed;inset:0;background:rgba(0,0,0,.55);di
 .modal-card.wide{width:min(760px,94vw)}
 .modal-form{grid-template-columns:1fr 1fr;padding:0}
 .modal-form .full{grid-column:1/-1}
-.tpl-table th:first-child{width:44%}
-.tpl-table tbody tr.tpl-section td{padding:18px 16px 6px;border:0}
-.tpl-table tbody tr.tpl-section:first-child td{padding-top:12px}
-.tpl-table tbody tr.tpl-section + tr td{border-top:1px solid var(--border)}
 .modal-body .modal-form{padding:0}
 .modal-foot{display:flex;gap:8px;justify-content:flex-end;padding:12px 16px;border-top:1px solid var(--border)}
 .table-wrap{max-height:none;overflow:visible}
