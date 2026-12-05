@@ -179,8 +179,8 @@ ADMIN_PATH=panel node src/dev-server.ts     # http://127.0.0.1:8787/panel
 
 ```
 src/
-├─ parsers/     17 种分享链接与配置解析
-├─ render/      singbox/ · mihomo/ · clients/（5 个文本客户端）· naming · to-uri · version
+├─ parsers/     12 种协议解析（ss · vmess · vless · trojan · hysteria · hysteria2 · tuic · anytls · socks · http · https · wireguard）
+├─ render/      singbox/ · mihomo/ · clients/（5 个文本客户端）· naming · to-uri
 ├─ transform/   Clash → 内部节点
 ├─ server/      router · rate-limit · ssrf · ingest · nodes · serve + renderers/ · routes/ · ui/
 ├─ store/       KV 抽象 · settings · sources · configs
@@ -191,12 +191,12 @@ src/
 ## 测试
 
 ```bash
-npm test              # 139 个用例（解析 / 渲染 / 服务端 / 存储 / UI 契约）
+npm test              # 125 个用例（解析 / 渲染 / 服务端 / 存储 / UI 契约）
 npm run typecheck     # tsc --noEmit
 npm run parity        # 与原项目解析结果比对（20 组）
 ```
 
-渲染结果用真实内核查过：sing-box 1.11 / 1.14 `check`、mihomo `-t`。
+渲染结果用真实内核查过：sing-box 1.14 `check`、mihomo `-t`。
 
 ## 许可
 
