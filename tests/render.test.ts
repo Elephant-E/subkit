@@ -31,24 +31,11 @@ test('sing-box 分组与过滤生效', () => {
 
 const LEGACY = { ...tpl, dns: { servers: [{ tag: 'd', address: 'local' }], final: 'd' }, route: { final: 'Proxy' } };
 
-test('1.11 丢弃 anytls，1.15 保留', () => {
-  const c11 = buildSingbox(LEGACY, { main: nodes }, { version: '1.11' }) as Record<string, unknown>;
-  const c15 = buildSingbox(tpl, { main: nodes }, { version: '1.15' }) as Record<string, unknown>;
-  const types11 = (c11.outbounds as Record<string, unknown>[]).map((o) => o.type);
-  const types15 = (c15.outbounds as Record<string, unknown>[]).map((o) => o.type);
-  assert.ok(!types11.includes('anytls'));
-  assert.ok(types15.includes('anytls'));
-});
-
-test('wireguard：1.11 留在 outbounds，1.15 走 endpoints', () => {
-  const c11 = buildSingbox(LEGACY, { main: nodes }, { version: '1.11' }) as Record<string, unknown>;
-  assert.equal(c11.endpoints, undefined, '1.11 没有 endpoints');
-  assert.ok((c11.outbounds as { type: string }[]).some((o) => o.type === 'wireguard'));
-
-  const c15 = buildSingbox(tpl, { main: nodes }, { version: '1.15' }) as Record<string, unknown>;
-  assert.ok(Array.isArray(c15.endpoints));
-  assert.equal((c15.endpoints as unknown[]).length, 1);
-  assert.ok(!(c15.outbounds as { type: string }[]).some((o) => o.type === 'wireguard'));
+test('wireguard 节点渲染进 endpoints', () => {
+  const cfg = buildSingbox(tpl, { main: nodes }) as Record<string, unknown>;
+  assert.ok(Array.isArray(cfg.endpoints));
+  assert.equal((cfg.endpoints as unknown[]).length, 1);
+  assert.ok(!(cfg.outbounds as { type: string }[]).some((o) => o.type === 'wireguard'));
 });
 
 test('mihomo 输出可序列化且节点数匹配', () => {
@@ -155,42 +142,6 @@ test('sing-box：分组被过滤清空时直接报错，不兜底也不留空数
     ),
     /empty_group/,
   );
-});
-
-test('DNS 写法必须与版本一致：1.11 用 legacy 原样输出，1.15 用 typed', async () => {
-  const { buildSingbox } = await import('../src/render/singbox/index.ts');
-  const tpl = {
-    dns: { servers: [{ tag: 'd', address: 'local' }, { tag: 'f', address: 'fakeip', inet4_range: '198.18.0.0/15' }], final: 'd' },
-    route: { final: 'P' },
-    outbounds: [
-      { type: 'selector', tag: 'P', outbounds: ['{all}', 'DIRECT'] },
-      { type: 'direct', tag: 'DIRECT' },
-    ],
-  } as never;
-  const nodes = [{ tag: 'A', type: 'shadowsocks', server: '1.2.3.4', server_port: 8388, method: 'aes-256-gcm', password: 'p' }] as never[];
-
-  const v11 = buildSingbox(tpl, { main: nodes }, { version: '1.11' });
-  const servers11 = (v11.dns as { servers: { address?: string }[] }).servers;
-  assert.ok(servers11.every((s) => typeof s.address === 'string'));
-  // 写法原样透传：平台不搬 fakeip 段，也不改服务器条目
-  assert.equal((v11.dns as { fakeip?: unknown }).fakeip, undefined);
-
-  // legacy 模板直接拿去 1.15 渲染：写法不符，直接报错
-  assert.throws(() => buildSingbox(tpl, { main: nodes }, { version: '1.15' }), /dns_not_supported_by_version/);
-
-  // 换成 typed 写法的模板，1.15 原样输出，平台不补 default_domain_resolver
-  const typedTpl = {
-    dns: { servers: [{ tag: 'd', type: 'local' }, { tag: 'f', type: 'fakeip', inet4_range: '198.18.0.0/15' }], final: 'd' },
-    route: { final: 'P' },
-    outbounds: [
-      { type: 'selector', tag: 'P', outbounds: ['{all}', 'DIRECT'] },
-      { type: 'direct', tag: 'DIRECT' },
-    ],
-  } as never;
-  const v15 = buildSingbox(typedTpl, { main: nodes }, { version: '1.15' });
-  assert.equal(Object.prototype.hasOwnProperty.call((v15.route as Record<string, unknown>), 'default_domain_resolver'), false, '平台不替用户补字段');
-  const servers15 = (v15.dns as { servers: { type?: string }[] }).servers;
-  assert.ok(servers15.every((s) => typeof s.type === 'string'));
 });
 
 test('mihomo：https 映射为 http+tls，模板代理不与之重名', async () => {

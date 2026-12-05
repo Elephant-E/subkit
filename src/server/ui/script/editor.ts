@@ -5,7 +5,6 @@ export const PART = `  state.editingId = id || null;
     const c = (await (await fetch('/api/configs/' + id)).json()).item;
     $('edit-name').value = c.name; $('edit-core').value = c.core;
     $('edit-content').value = c.content;
-    if (c.version) $('edit-version').value = c.version;
   } else {
     $('edit-name').value = ''; $('edit-core').value = 'singbox';
     $('edit-content').value = '';
@@ -34,17 +33,9 @@ function closeEditModal(force) {
   return true;
 }
 
-const SB_VERSIONS = [['1.15', '1.15'], ['1.14', '1.14'], ['1.13', '1.13'], ['1.12', '1.12'], ['1.11', '1.11']];
-
 function syncVersionField() {
-  const isSingbox = $('edit-core').value === 'singbox';
-  const sel = $('edit-version');
-  if (isSingbox && sel.options.length !== SB_VERSIONS.length) {
-    sel.innerHTML = SB_VERSIONS.map(([v, label]) => '<option value="' + v + '">' + label + '</option>').join('');
-    if (sel.refreshCustom) sel.refreshCustom();
-  }
-  $('version-field').classList.toggle('hide', !isSingbox);
-  if (!isSingbox) { const b = document.getElementById('edit-validate'); if (b) b.textContent = ''; }
+  const b = document.getElementById('edit-validate');
+  if (b) b.textContent = '';
 }
 
 async function fillSkeleton(kind) {
@@ -135,7 +126,6 @@ $('edit-file').addEventListener('change', async (e) => {
 });
 $('edit-save').addEventListener('click', async () => {
   const payload = { name: $('edit-name').value.trim(), core: $('edit-core').value,
-    version: $('edit-core').value === 'singbox' ? $('edit-version').value : undefined,
     content: $('edit-content').value };
   if (!payload.name) { alert('缺名称'); return; }
   const data = await api(state.editingId ? '/api/configs/' + state.editingId : '/api/configs', {

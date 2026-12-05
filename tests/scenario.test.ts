@@ -48,23 +48,17 @@ test('真实机场形态：全部链接都能解析且名称已解码', () => {
   }
 });
 
-test('真实机场形态：五个 sing-box 版本都能产出结构合法的配置', () => {
+test('真实机场形态：sing-box 配置结构合法', () => {
   const nodes = buildAll();
-  for (const version of ['1.11', '1.12', '1.13', '1.14', '1.15'] as const) {
-    const tpl = version === '1.11' ? TEST_SINGBOX_LEGACY : TEST_SINGBOX;
-    const cfg = buildSingbox(structuredClone(tpl), { main: nodes }, { version });
-    const tags = new Set((cfg.outbounds as { tag: string }[]).map((o) => o.tag));
-    const final = (cfg.route as { final?: string }).final;
-    if (final) assert.ok(tags.has(final), `${version} 的 route.final 悬空`);
-    for (const ob of cfg.outbounds as { tag: string; outbounds?: string[] }[]) {
-      for (const ref of ob.outbounds ?? []) {
-        assert.ok(tags.has(ref) || ['DIRECT', 'REJECT'].includes(ref), `${version}: ${ob.tag} 引用了不存在的 ${ref}`);
-      }
+  const cfg = buildSingbox(structuredClone(TEST_SINGBOX), { main: nodes });
+  const tags = new Set((cfg.outbounds as { tag: string }[]).map((o) => o.tag));
+  const final = (cfg.route as { final?: string }).final;
+  if (final) assert.ok(tags.has(final), 'route.final 悬空');
+  for (const ob of cfg.outbounds as { tag: string; outbounds?: string[] }[]) {
+    for (const ref of ob.outbounds ?? []) {
+      assert.ok(tags.has(ref) || ['DIRECT', 'REJECT'].includes(ref), `${ob.tag} 引用了不存在的 ${ref}`);
     }
   }
-  // 写法与版本不匹配就报错，平台不做转换
-  assert.throws(() => buildSingbox(structuredClone(TEST_SINGBOX_LEGACY), { main: nodes }, { version: '1.15' }), /dns_not_supported_by_version/);
-  assert.throws(() => buildSingbox(structuredClone(TEST_SINGBOX), { main: nodes }, { version: '1.11' }), /dns_not_supported_by_version/);
 });
 
 test('真实机场形态：mihomo 与文本客户端不出现编码名称、计数自洽', () => {

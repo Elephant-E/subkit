@@ -1,4 +1,5 @@
 import type { ProxyNode } from '../../parsers/types.ts';
+import { ConfigError } from '../errors.ts';
 import type { Filter } from '../singbox/index.ts';
 import { applyFilters } from '../singbox/index.ts';
 import { toMihomoProxy, type AnyObj } from './proxy.ts';
@@ -13,8 +14,7 @@ export type MihomoTemplate = {
   [key: string]: unknown;
 };
 
-export function buildMihomo(template: MihomoTemplate, groups: Record<string, ProxyNode[]>, version?: string): MihomoTemplate {
-  void version;
+export function buildMihomo(template: MihomoTemplate, groups: Record<string, ProxyNode[]>): MihomoTemplate {
   const config = structuredClone(template) as MihomoTemplate;
   const groupTpl0 = (config['proxy-groups'] ?? []) as AnyObj[];
   const nodes = foldShadowTls(Object.values(groups).flat());
@@ -60,6 +60,9 @@ export function buildMihomo(template: MihomoTemplate, groups: Record<string, Pro
         if (!known) {
           if (seen.has(key)) resolved.push(key);
           continue;
+        }
+        if (key !== 'all' && !(key in groups)) {
+          throw new ConfigError('unknown_placeholder', `模板里的占位符「{${key}}」不存在：可用 {all} 或节点分组名`);
         }
         const bucketKeys = key === 'all' ? Object.keys(groups) : [key];
         for (const k of bucketKeys) {

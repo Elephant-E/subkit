@@ -12,7 +12,6 @@ export type ConfigEntry = {
   id: string;
   name: string;
   core: ConfigKind;
-  version?: string;
   content: string;
   createdAt: string;
   updatedAt: string;
@@ -73,7 +72,7 @@ export async function getConfig(kv: KV, id: string): Promise<ConfigEntry | null>
 
 async function writeConfig(
   kv: KV,
-  input: { id?: string; name: string; core: ConfigKind; version?: string; content: string },
+  input: { id?: string; name: string; core: ConfigKind; content: string },
   now: string,
 ): Promise<ConfigEntry> {
   const existing = input.id ? await getConfig(kv, input.id) : null;
@@ -82,7 +81,6 @@ async function writeConfig(
     id: existing?.id ?? newId(),
     name: input.name,
     core: input.core,
-    version: input.version,
     content: input.content,
     createdAt: existing?.createdAt ?? now,
     updatedAt: now,
@@ -94,11 +92,21 @@ async function writeConfig(
 
 export async function saveConfig(
   kv: KV,
-  input: { id?: string; name: string; core: ConfigKind; version?: string; content: string },
+  input: { id?: string; name: string; core: ConfigKind; content: string },
 ): Promise<ConfigEntry> {
   const now = new Date().toISOString();
   if (input.id) return withLock(`config:${input.id}`, () => writeConfig(kv, input, now));
   return writeConfig(kv, input, now);
+}
+
+/** 按名称取模板（同一客户端类型内名称唯一）。 */
+export async function findConfigByName(kv: KV, core: ConfigKind, name: string): Promise<ConfigEntry | null> {
+  const target = name.trim().toLowerCase();
+  if (!target) return null;
+  const all = await listConfigs(kv);
+  const hit = all.find((c) => c.core === core && c.name.trim().toLowerCase() === target);
+  if (!hit) return null;
+  return getConfig(kv, hit.id);
 }
 
 export async function deleteConfig(kv: KV, id: string): Promise<void> {

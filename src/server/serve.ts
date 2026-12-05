@@ -5,7 +5,6 @@ import { filterDisabled } from '../render/node-key.ts';
 import type { Env } from './env.ts';
 import { collectNodes } from './nodes.ts';
 import { EXT, FILE_BASE, targetFromQuery, targetFromUA } from './targets.ts';
-import { selectVersion } from './version-select.ts';
 import { RENDERERS } from './renderers/index.ts';
 import { pickConfigByCore } from './serve-support.ts';
 
@@ -22,6 +21,26 @@ export function maskPage(env: Env): string {
 <p>If you see this page, the nginx web server is successfully installed and working. Further configuration is required.</p>
 <p>For online documentation and support please refer to <a href="http://nginx.org/">nginx.org</a>.</p>
 <hr/><p><em>Thank you for using ${name}.</em></p></body></html>`;
+}
+
+/** `?sb=名称` / `?clash=名称` / `?surge=名称`：按名称选模板，留空用默认模板。 */
+const NAME_KEYS: Record<string, string[]> = {
+  singbox: ['sb', 'singbox', 'sing-box'],
+  mihomo: ['clash', 'mihomo', 'stash'],
+  base64: ['sub', 'b64', 'base64', 'v2ray'],
+  surge: ['surge'],
+  loon: ['loon'],
+  quanx: ['quanx'],
+  surfboard: ['surfboard', 'surf'],
+  quantumult: ['quantumult'],
+};
+
+function configNameFromQuery(url: URL, target: string): string | undefined {
+  for (const key of NAME_KEYS[target] ?? []) {
+    const v = (url.searchParams.get(key) ?? '').trim();
+    if (v) return v;
+  }
+  return undefined;
 }
 
 export function userinfoOf(settings: Settings): string | null {
@@ -53,8 +72,9 @@ export async function serveSubscription(
   const fromUA = targetFromUA(ua);
   const adaptive = !explicit;
   let target = explicit ?? fromUA ?? 'base64';
-  // 自适应链接：目标客户端没绑模板时退回通用 base64，避免客户端直接报错
-  if (adaptive && target !== 'base64' && !(await pickConfigByCore(env, settings, target))) {
+  const configName = configNameFromQuery(url, target);
+  // 自适应链接：目标客户端没绑模板时退回通用 base64（指定了模板名则不退回）
+  if (adaptive && !configName && target !== 'base64' && !(await pickConfigByCore(env, settings, target))) {
     target = 'base64';
   }
   const named = unifyNames(usable);
@@ -75,10 +95,7 @@ export async function serveSubscription(
   headers['x-subkit-nodes'] = String(named.length);
 
 
-  const choice = selectVersion({ target, url, ua, adaptive });
-  if (!choice.ok) return textError(400, choice.message);
-
-  const output = await RENDERERS[target]({ env, settings, target, named, links, group, version: choice.version });
+  const output = await RENDERERS[target]({ env, settings, target, named, links, group, configName });
   if (output instanceof Response) return output;
 
   headers['x-subkit-nodes'] = String(output.nodes);

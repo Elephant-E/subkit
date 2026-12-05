@@ -116,22 +116,27 @@ test('ingest：URI 列表 / base64 / Clash / sing-box 都能统一成节点', as
   assert.equal(ingest('这不是节点').nodes.length, 0);
 });
 
-test('sing-box 版本：?ver= 覆盖模板版本，非法值 400', async () => {
-  const tpl = await json(await handleRequest(await req('/api/configs', {
-    method: 'POST',
-    body: JSON.stringify({ name: 'sb', core: 'singbox', version: '1.15', content: '{"outbounds":[{"type":"selector","tag":"PROXY","outbounds":["{all}"]}]}' }),
-  }), env));
-  const id = (tpl.item as unknown as { id: string }).id;
-  await handleRequest(await req('/api/settings', { method: 'PUT', body: JSON.stringify({ bindings: { singbox: id } }) }), env);
+test('按名称选用配置：?sb=名称 命中，未知名称 404', async () => {
+  const make = async (name: string) => {
+    const r = await json(await handleRequest(await req('/api/configs', {
+      method: 'POST',
+      body: JSON.stringify({ name, core: 'singbox', content: '{"outbounds":[{"type":"selector","tag":"P","outbounds":["{all}"]},{"type":"direct","tag":"DIRECT"}],"route":{"final":"P"}}' }),
+    }), env));
+    return (r.item as unknown as { id: string }).id;
+  };
+  const def = await make('默认');
+  const other = await make('公司路由');
+  await handleRequest(await req('/api/settings', { method: 'PUT', body: JSON.stringify({ bindings: { singbox: def } }) }), env);
   const token = ((await json(await handleRequest(await req('/api/settings'), env))).item as unknown as { token: string }).token;
 
-  const ok = await handleRequest(await req(`/sub?token=${token}&sb&ver=1.11`), env);
-  assert.equal(ok.status, 200);
-  assert.equal(ok.headers.get('x-subkit-version'), '1.11');
+  const byDefault = await handleRequest(await req(`/sub?token=${token}&sb`), env);
+  assert.equal(byDefault.status, 200);
+  assert.ok((await byDefault.text()).includes('"P"'));
 
-  const dflt = await handleRequest(await req(`/sub?token=${token}&sb`), env);
-  assert.equal(dflt.headers.get('x-subkit-version'), '1.15');
+  const byName = await handleRequest(await req(`/sub?token=${token}&sb=${encodeURIComponent('公司路由')}`), env);
+  assert.equal(byName.status, 200);
 
-  const bad = await handleRequest(await req(`/sub?token=${token}&sb&ver=9.9`), env);
-  assert.equal(bad.status, 400);
+  const missing = await handleRequest(await req(`/sub?token=${token}&sb=${encodeURIComponent('不存在')}`), env);
+  assert.equal(missing.status, 404);
+  assert.ok(other);
 });

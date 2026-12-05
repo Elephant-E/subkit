@@ -8,9 +8,6 @@ export const MODALS = `
             <label class="field"><span>类型</span>
               <select id="edit-core"></select>
             </label>
-            <label class="field hide" id="version-field"><span>版本</span>
-              <select id="edit-version"></select>
-            </label>
             <label class="field full"><span>内容</span><textarea id="edit-content" class="tall" placeholder="{ }"></textarea></label>
             <div class="field-error full" id="edit-validate"></div>
             <div class="full"><button class="btn" id="edit-format">格式化</button>

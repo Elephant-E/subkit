@@ -54,8 +54,7 @@ async function loadConfigs() {
       lastKind = c.core;
     }
     const on = isBound(c);
-    const meta = [c.core === 'singbox' ? 'v' + (c.version || '1.15') : '',
-      c.updatedAt ? new Date(c.updatedAt).toLocaleString('zh-CN', { hour12: false }) : ''].filter(Boolean).join(' · ');
+    const meta = c.updatedAt ? new Date(c.updatedAt).toLocaleString('zh-CN', { hour12: false }) : '';
     rows.push('<div class="grp-row">' +
       '<div class="row-main"><span class="cell-name">' + esc(c.name) + '</span>' +
       (meta ? '<span class="row-meta">' + esc(meta) + '</span>' : '') + '</div>' +

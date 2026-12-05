@@ -4,7 +4,6 @@ import type { ProxyNode } from './parsers/types.ts';
 import { buildSingbox } from './render/singbox/index.ts';
 import { buildMihomo, type MihomoTemplate } from './render/mihomo/index.ts';
 import { toYaml } from './render/yaml.ts';
-import { LATEST, parseVersion, type SingboxVersion } from './render/version.ts';
 
 export type Core = 'singbox' | 'mihomo';
 
@@ -15,7 +14,6 @@ export type BuildInput = {
   url?: string;
   text?: string;
   core: Core;
-  version?: string | SingboxVersion;
   singboxTemplate?: Record<string, unknown>;
   mihomoTemplate?: MihomoTemplate;
   groupName?: string;
@@ -23,7 +21,6 @@ export type BuildInput = {
 
 export type BuildOutput = {
   core: Core;
-  version?: string;
   nodes: ProxyNode[];
   written: number;
   config: unknown;
@@ -62,9 +59,8 @@ export async function build(input: BuildInput, fetchOptions?: FetchOptions): Pro
   }
 
   if (!input.singboxTemplate) throw new Error('sing-box 需要提供模板');
-  const version = parseVersion(String(input.version ?? '')) ?? LATEST;
-  const config = buildSingbox(input.singboxTemplate, groups, { version });
+  const config = buildSingbox(input.singboxTemplate, groups);
   const skipTypes = new Set(['selector', 'urltest', 'direct', 'block', 'dns']);
   const written = ((config.outbounds ?? []) as { type?: string }[]).filter((o) => !skipTypes.has(String(o.type))).length;
-  return { core: 'singbox', version, nodes, written, config, json: JSON.stringify(config, null, 2) };
+  return { core: 'singbox', nodes, written, config, json: JSON.stringify(config, null, 2) };
 }

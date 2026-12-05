@@ -1,9 +1,6 @@
 import type { ProxyNode } from '../../parsers/types.ts';
-import { isTypeSupported, LATEST, parseVersion, type SingboxVersion } from '../version.ts';
 import { ConfigError } from '../errors.ts';
-import { validateDns } from './dns.ts';
 
-export { validateDns } from './dns.ts';
 
 export type GroupMap = Record<string, ProxyNode[]>;
 
@@ -15,7 +12,6 @@ export type Filter = {
 };
 
 export type BuildOptions = {
-  version?: SingboxVersion | string;
 };
 
 type AnyObj = Record<string, unknown>;
@@ -57,29 +53,6 @@ function dedupeTags(nodes: ProxyNode[], reserved: Set<string>): ProxyNode[] {
   return out;
 }
 
-/** 1.12 引入的字段：目标版本更低时直接报错，不替用户删配置。 */
-const NEW_IN_1_12 = ['http_clients'] as const;
-
-function validateVersionFields(config: AnyObj, version: SingboxVersion): void {
-  if (Number(version) >= 1.12) return;
-  const hits: string[] = [];
-  for (const key of NEW_IN_1_12) if (key in config) hits.push(key);
-  const route = config.route as AnyObj | undefined;
-  if (route) {
-    if ('default_http_client' in route) hits.push('route.default_http_client');
-    if ('default_domain_resolver' in route) hits.push('route.default_domain_resolver');
-    for (const [i, set] of ((route.rule_set as AnyObj[] | undefined) ?? []).entries()) {
-      if ('http_client' in set) hits.push(`route.rule_set[${i}].http_client`);
-    }
-  }
-  if (hits.length > 0) {
-    throw new ConfigError(
-      'unsupported_version_field',
-      `sing-box ${version} 不支持这些字段：${hits.join('、')}（需要 ≥1.12）。请改写配置，或改用支持该版本的订阅链接`,
-    );
-  }
-}
-
 /** 节点级渲染：1.12+ 的 wireguard 节点写成 endpoints 条目。 */
 function toWireguardEndpoint(node: AnyObj): AnyObj | null {
   const ep: AnyObj = { ...node };
@@ -107,22 +80,12 @@ function toWireguardEndpoint(node: AnyObj): AnyObj | null {
 }
 
 export function buildSingbox(template: AnyObj, groups: GroupMap, options: BuildOptions = {}): AnyObj {
-  const version = parseVersion(typeof options.version === 'string' ? options.version : undefined) ?? LATEST;
   const config = structuredClone(template) as AnyObj;
-  validateVersionFields(config, version);
-  validateDns(config, version);
 
   const templateOutbounds = (config.outbounds ?? []) as AnyObj[];
 
-  // 模板（用户配置）里的 wireguard/endpoints 写法必须与版本一致：平台不搬运，只报错
-  if (Number(version) >= 1.12 && templateOutbounds.some((o) => o.type === 'wireguard')) {
-    throw new ConfigError(
-      'wireguard_endpoint_required',
-      `模板里的 wireguard 必须写在 endpoints 里（sing-box ${version} 不支持放在 outbounds）`,
-    );
-  }
-  if (Number(version) < 1.12 && Array.isArray(config.endpoints) && (config.endpoints as unknown[]).length > 0) {
-    throw new ConfigError('endpoints_unsupported', `sing-box ${version} 没有 endpoints，请把 wireguard 写在 outbounds`);
+  if (templateOutbounds.some((o) => o.type === 'wireguard')) {
+    throw new ConfigError('wireguard_endpoint_required', '模板里的 wireguard 必须写在 endpoints 里');
   }
 
   const groupTags = new Set<string>();
@@ -132,8 +95,7 @@ export function buildSingbox(template: AnyObj, groups: GroupMap, options: BuildO
   const dropGroups: AnyObj[] = [];
   const used = new Set(reserved);
   for (const [key, list] of Object.entries(groups)) {
-    const supportable = list.filter((node) => isTypeSupported(String(node.type), version));
-    resolvedGroups[key] = supportable.map((node) => {
+    resolvedGroups[key] = list.map((node) => {
       let tag = String(node.tag);
       let i = 2;
       while (used.has(tag)) {
@@ -175,8 +137,10 @@ export function buildSingbox(template: AnyObj, groups: GroupMap, options: BuildO
           }
           continue;
         }
-        // 未知占位符按「全部节点」处理，避免组被裁空后流量直连
-        const bucket = key === 'all' || key === 'tags' || !(key in resolvedGroups) ? Object.keys(resolvedGroups) : [key];
+        if (key !== 'all' && key !== 'tags' && !(key in resolvedGroups)) {
+          throw new ConfigError('unknown_placeholder', `模板里的占位符「{${key}}」不存在：可用 {all} 或节点分组名`);
+        }
+        const bucket = key === 'all' || key === 'tags' ? Object.keys(resolvedGroups) : [key];
         for (const k of bucket) {
           const nodes = applyFilters(resolvedGroups[k] ?? [], group.filter as Filter[], k);
           for (const node of nodes) {
@@ -221,7 +185,7 @@ export function buildSingbox(template: AnyObj, groups: GroupMap, options: BuildO
   const nodeOutbounds: AnyObj[] = [];
   const nodeEndpoints: AnyObj[] = [];
   for (const n of aliveNodes) {
-    if (n.type !== 'wireguard' || Number(version) < 1.12) {
+    if (n.type !== 'wireguard') {
       nodeOutbounds.push(n as AnyObj);
       continue;
     }

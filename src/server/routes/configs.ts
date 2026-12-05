@@ -49,15 +49,11 @@ export async function handleConfigs(request: Request, env: Env, id?: string): Pr
         : core === 'singbox' ? validateConfig(body.content)
           : validateTextConfig(body.content);
     if (!check.ok) return json({ ok: false, message: check.message }, 400);
-    const allowed = ['1.11', '1.12', '1.13', '1.14', '1.15'];
-    // 只有 sing-box 的版本会影响输出；其余类型不存版本
-    const version = core === 'singbox' ? (allowed.includes(String(body.version)) ? String(body.version) : '1.15') : undefined;
     try {
       const item = await saveConfig(env.KV, {
         id,
         name: body.name,
         core,
-        version,
         content: body.content,
       });
       return json({ ok: true, item });
