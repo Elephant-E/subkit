@@ -53,30 +53,6 @@ $('edit-core').addEventListener('change', () => {
   if (!ta.value.trim() || ta.dataset.skeleton === '1') fillSkeleton(kind);
 });
 $('edit-content').addEventListener('input', () => { $('edit-content').dataset.skeleton = '0'; editDirty = true; });
-$('edit-format').addEventListener('click', async () => {
-  const ta = $('edit-content');
-  if (!ta.value.trim()) { toast('内容为空', true); return; }
-  let data = null;
-  try {
-    const res = await fetch('/api/format', {
-      method: 'POST', headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ core: $('edit-core').value, content: ta.value }),
-    });
-    data = await res.json();
-  } catch {
-    toast('格式化请求失败', true);
-    return;
-  }
-  if (!data || !data.ok) {
-    const e = (data && data.error) || {};
-    const loc = e.line ? '第 ' + e.line + ' 行' + (e.column ? ' 第 ' + e.column + ' 列' : '') + '：' : '';
-    toast(loc + (e.message || '格式有误，无法格式化'), true);
-    return;
-  }
-  ta.value = data.content;
-  toast($('edit-core').value === 'mihomo' ? '已格式化为 YAML' : '已格式化为 JSON');
-});
-
 $('edit-name').addEventListener('input', () => { editDirty = true; });
 $('edit-cancel').addEventListener('click', () => { closeEditModal(); });
 $('edit-import').addEventListener('click', () => $('edit-file').click());

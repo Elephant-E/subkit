@@ -238,20 +238,3 @@ test('模板绑定：bindings 按类型互斥，清空即解绑', async () => {
   assert.equal(s.bindings.surge, b);
 });
 
-test('格式化：JSON 缩进 / YAML 重排 / 坏内容报错', async () => {
-  const fmt = async (core: string, content: string) =>
-    (await (await handleRequest(await req('/api/format', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ core, content }) }), env)).json()) as {
-      ok: boolean; content?: string; error?: { message: string; line?: number };
-    };
-
-  const json = await fmt('singbox', '{"outbounds":[{"type":"direct","tag":"d"}]}');
-  assert.equal(json.ok, true);
-  assert.match(json.content ?? '', /\n  "outbounds"/);
-
-  const yaml = await fmt('mihomo', 'mixed-port: 7890\nproxies: []\n');
-  assert.equal(yaml.ok, true);
-  assert.match(yaml.content ?? '', /^mixed-port: 7890/m);
-
-  const bad = await fmt('singbox', '{oops}');
-  assert.equal(bad.ok, false, '解析失败时格式化直接报错');
-});

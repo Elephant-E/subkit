@@ -41,11 +41,6 @@ test('GET /api/skeleton 每种类型都有骨架', async () => {
   }
 });
 
-test('POST /api/format 重排内容', async () => {
-  const data = await json(await handleRequest(await req('/api/format', { method: 'POST', body: JSON.stringify({ core: 'singbox', content: '{"outbounds":[]}' }) }), env));
-  assert.equal(data.ok, true);
-  assert.match(String(data.content), /\n  "outbounds"/);
-});
 
 test('GET /api/settings 不回传内部 version 字段', async () => {
   const data = await json(await handleRequest(await req('/api/settings'), env));

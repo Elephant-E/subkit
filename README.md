@@ -116,7 +116,7 @@ ADMIN_PATH=panel node src/dev-server.ts     # http://127.0.0.1:8787/panel
 
 - **sing-box / mihomo**：`{all}` 展开为节点 tag 列表
 - **文本客户端**：`{nodes}` 节点行、`{names}` 节点名、`{group}` 分组名、`{rules}` 默认规则、`{wg}` WireGuard 段
-- 新建时自动填骨架，编辑时支持一键格式化；平台不校验内容
+- 新建时自动填骨架；平台不校验、不格式化内容
 - 平台只做占位符替换、节点过滤与重命名；配置能否运行由客户端判断
 
 ## 节点
@@ -150,7 +150,6 @@ ADMIN_PATH=panel node src/dev-server.ts     # http://127.0.0.1:8787/panel
 | GET POST | `/api/configs` | 模板列表 / 新建 |
 | GET PUT DELETE | `/api/configs/:id` | 模板详情 / 修改 / 删除（同步解绑） |
 | GET | `/api/skeleton?kind=` | 某类型骨架 |
-| POST | `/api/format` | 格式化内容 |
 | POST | `/api/parse` | 解析粘贴文本（节点摘要 + 可导入链接） |
 | POST | `/api/source-test` | 单源诊断（`stage`: target / fetch / done） |
 
@@ -184,7 +183,7 @@ src/
 ├─ render/      singbox/ · mihomo/ · clients/（5 个文本客户端）· naming · to-uri · version
 ├─ transform/   Clash → 内部节点
 ├─ server/      router · rate-limit · ssrf · ingest · nodes · serve + renderers/ · routes/ · ui/
-├─ store/       KV 抽象 · settings · sources · configs · config-format
+├─ store/       KV 抽象 · settings · sources · configs
 ├─ fetch/       UA 轮换抓取 · 格式识别 · Anubis
 └─ shared/      客户端元数据
 ```
