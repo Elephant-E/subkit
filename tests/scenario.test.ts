@@ -8,7 +8,7 @@ import { clientBlocks, renderClientTemplate, toSurge, toLoon, toQuanX, toSurfboa
 import { MemoryKV } from '../src/store/kv.ts';
 import { getSettings, putSettings } from '../src/store/settings.ts';
 import { saveConfig } from '../src/store/configs.ts';
-import { TEST_SINGBOX, TEST_MIHOMO } from './fixtures/templates.ts';
+import { TEST_SINGBOX, TEST_SINGBOX_LEGACY, TEST_MIHOMO } from './fixtures/templates.ts';
 import type { ProxyNode } from '../src/parsers/types.ts';
 
 const KEY16 = Buffer.alloc(16, 7).toString('base64');
@@ -51,7 +51,8 @@ test('真实机场形态：全部链接都能解析且名称已解码', () => {
 test('真实机场形态：五个 sing-box 版本都能产出结构合法的配置', () => {
   const nodes = buildAll();
   for (const version of ['1.11', '1.12', '1.13', '1.14', '1.15'] as const) {
-    const cfg = buildSingbox(structuredClone(TEST_SINGBOX), { main: nodes }, { version });
+    const tpl = version === '1.11' ? TEST_SINGBOX_LEGACY : TEST_SINGBOX;
+    const cfg = buildSingbox(structuredClone(tpl), { main: nodes }, { version });
     const tags = new Set((cfg.outbounds as { tag: string }[]).map((o) => o.tag));
     const final = (cfg.route as { final?: string }).final;
     if (final) assert.ok(tags.has(final), `${version} 的 route.final 悬空`);
@@ -61,6 +62,9 @@ test('真实机场形态：五个 sing-box 版本都能产出结构合法的配�
       }
     }
   }
+  // 写法与版本不匹配就报错，平台不做转换
+  assert.throws(() => buildSingbox(structuredClone(TEST_SINGBOX_LEGACY), { main: nodes }, { version: '1.15' }), /dns_not_supported_by_version/);
+  assert.throws(() => buildSingbox(structuredClone(TEST_SINGBOX), { main: nodes }, { version: '1.11' }), /dns_not_supported_by_version/);
 });
 
 test('真实机场形态：mihomo 与文本客户端不出现编码名称、计数自洽', () => {

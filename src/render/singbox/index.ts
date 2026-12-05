@@ -1,9 +1,9 @@
 import type { ProxyNode } from '../../parsers/types.ts';
-import { capability, isTypeSupported, LATEST, parseVersion, type SingboxVersion } from '../version.ts';
+import { isTypeSupported, LATEST, parseVersion, type SingboxVersion } from '../version.ts';
 import { ConfigError } from '../errors.ts';
-import { adaptDns } from './dns.ts';
+import { validateDns } from './dns.ts';
 
-export { adaptDns } from './dns.ts';
+export { validateDns } from './dns.ts';
 
 export type GroupMap = Record<string, ProxyNode[]>;
 
@@ -80,14 +80,50 @@ function validateVersionFields(config: AnyObj, version: SingboxVersion): void {
   }
 }
 
+/** 节点级渲染：1.12+ 的 wireguard 节点写成 endpoints 条目。 */
+function toWireguardEndpoint(node: AnyObj): AnyObj | null {
+  const ep: AnyObj = { ...node };
+  if ('local_address' in ep) {
+    ep.address = ep.local_address;
+    delete ep.local_address;
+  }
+  delete ep.server;
+  delete ep.server_port;
+  const peers = ((ep.peers ?? []) as AnyObj[]).map((p) => {
+    const np: AnyObj = { ...p };
+    if ('server' in np) {
+      np.address = np.server;
+      delete np.server;
+    }
+    if ('server_port' in np) {
+      np.port = np.server_port;
+      delete np.server_port;
+    }
+    return np.allowed_ips ? np : { ...np, allowed_ips: ['0.0.0.0/0', '::/0'] };
+  });
+  ep.peers = peers;
+  delete ep.public_key;
+  return peers.length === 0 ? null : ep;
+}
+
 export function buildSingbox(template: AnyObj, groups: GroupMap, options: BuildOptions = {}): AnyObj {
   const version = parseVersion(typeof options.version === 'string' ? options.version : undefined) ?? LATEST;
-  const cap = capability(version);
   const config = structuredClone(template) as AnyObj;
   validateVersionFields(config, version);
-  adaptDns(config, version);
+  validateDns(config, version);
 
   const templateOutbounds = (config.outbounds ?? []) as AnyObj[];
+
+  // 模板（用户配置）里的 wireguard/endpoints 写法必须与版本一致：平台不搬运，只报错
+  if (Number(version) >= 1.12 && templateOutbounds.some((o) => o.type === 'wireguard')) {
+    throw new ConfigError(
+      'wireguard_endpoint_required',
+      `模板里的 wireguard 必须写在 endpoints 里（sing-box ${version} 不支持放在 outbounds）`,
+    );
+  }
+  if (Number(version) < 1.12 && Array.isArray(config.endpoints) && (config.endpoints as unknown[]).length > 0) {
+    throw new ConfigError('endpoints_unsupported', `sing-box ${version} 没有 endpoints，请把 wireguard 写在 outbounds`);
+  }
 
   const groupTags = new Set<string>();
   for (const list of Object.values(groups)) for (const n of list) groupTags.add(String(n.tag));
@@ -182,7 +218,20 @@ export function buildSingbox(template: AnyObj, groups: GroupMap, options: BuildO
   const referenced = new Set<string>();
   for (const n of allNodes) if (n.detour) referenced.add(String(n.detour));
   const aliveNodes = allNodes.filter((n) => n.type !== 'shadowtls' || referenced.has(String(n.tag)));
-  config.outbounds = [...keptOutbounds, ...aliveNodes];
+  const nodeOutbounds: AnyObj[] = [];
+  const nodeEndpoints: AnyObj[] = [];
+  for (const n of aliveNodes) {
+    if (n.type !== 'wireguard' || Number(version) < 1.12) {
+      nodeOutbounds.push(n as AnyObj);
+      continue;
+    }
+    const ep = toWireguardEndpoint(n as AnyObj);
+    if (ep) nodeEndpoints.push(ep);
+  }
+  config.outbounds = [...keptOutbounds, ...nodeOutbounds];
+  if (nodeEndpoints.length > 0) {
+    config.endpoints = [...((config.endpoints as AnyObj[] | undefined) ?? []), ...nodeEndpoints];
+  }
   if ((config.outbounds as AnyObj[]).length === 0) {
     throw new ConfigError('empty_outbounds', '模板与节点组合后没有任何出站，请检查模板占位符与节点过滤');
   }
@@ -198,52 +247,6 @@ export function buildSingbox(template: AnyObj, groups: GroupMap, options: BuildO
     }
   }
 
-  if (cap.wireguardEndpoint) {
-    const wg = (config.outbounds as AnyObj[]).filter((o) => o.type === 'wireguard');
-    if (wg.length > 0) {
-      const endpoints: AnyObj[] = [];
-      for (const item of wg) {
-        const ep = { ...item } as AnyObj;
-        if ('local_address' in ep) {
-          ep.address = ep.local_address;
-          delete ep.local_address;
-        }
-        delete ep.server;
-        delete ep.server_port;
-
-        const peers = (ep.peers ?? []) as AnyObj[];
-        ep.peers = peers.map((p) => {
-          const np = { ...p };
-          if ('server' in np) {
-            np.address = np.server;
-            delete np.server;
-          }
-          if ('server_port' in np) {
-            np.port = np.server_port;
-            delete np.server_port;
-          }
-          return np;
-        });
-
-        ep.peers = (ep.peers as AnyObj[]).map((peer) =>
-          peer.allowed_ips ? peer : { ...peer, allowed_ips: ['0.0.0.0/0', '::/0'] },
-        );
-        delete ep.public_key;
-        if ((ep.peers as AnyObj[]).length === 0) continue;
-        endpoints.push(ep);
-      }
-      const next: AnyObj = {};
-      for (const [k, v] of Object.entries(config)) {
-        if (k === 'outbounds') {
-          next[k] = (config.outbounds as AnyObj[]).filter((o) => o.type !== 'wireguard');
-          next.endpoints = endpoints;
-        } else {
-          next[k] = v;
-        }
-      }
-      return next;
-    }
-  }
 
   return config;
 }
