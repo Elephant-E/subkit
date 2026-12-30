@@ -1,6 +1,7 @@
 import type { ProxyNode } from '../../parsers/types.ts';
 import { n, safeName, g, transport, tls } from './shared.ts';
 import type { AnyObj } from './shared.ts';
+import { formatPorts } from '../../shared/ports.ts';
 
 export function loonProxy(node: ProxyNode): string | null {
   const tag = safeName(node.tag);
@@ -59,6 +60,7 @@ export function loonProxy(node: ProxyNode): string | null {
     }
     case 'hysteria2': {
       const parts = [`${tag} = Hysteria2,${server},${port},"${n(node.password)}"`];
+      if (node.server_ports?.length) parts.push(`server-ports="${formatPorts(node.server_ports)}"`);
       if (s?.server_name) parts.push(`sni=${n(s.server_name)}`);
       if (s?.insecure) parts.push('skip-cert-verify=true');
       const obfs = node.obfs as AnyObj | undefined;

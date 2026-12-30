@@ -1,5 +1,5 @@
 import type { ProxyNode } from '../../parsers/types.ts';
-import { formatPortsHyphen } from '../../shared/ports.ts';
+import { formatPorts } from '../../shared/ports.ts';
 
 export type AnyObj = Record<string, unknown>;
 
@@ -153,7 +153,7 @@ export function toMihomoProxy(node: ProxyNode): AnyObj | null {
         base.obfs = obfs.type;
         base['obfs-password'] = obfs.password;
       }
-      if (node.server_ports && node.server_ports.length > 0) base.ports = formatPortsHyphen(node.server_ports);
+      if (node.server_ports && node.server_ports.length > 0) base.ports = formatPorts(node.server_ports);
       if (node.up_mbps) base.up = String(node.up_mbps);
       if (node.down_mbps) base.down = String(node.down_mbps);
       return base;

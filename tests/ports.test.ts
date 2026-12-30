@@ -4,7 +4,7 @@ import { mkdtempSync, writeFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { spawnSync } from 'node:child_process';
-import { parsePorts, formatPortsHyphen, toSingboxServerPorts } from '../src/shared/ports.ts';
+import { parsePorts, formatPorts, toSingboxServerPorts } from '../src/shared/ports.ts';
 import { parseLine } from '../src/parsers/index.ts';
 import { sanitizeNode } from '../src/parsers/sanitize.ts';
 import { detect } from '../src/fetch/detect.ts';
@@ -13,6 +13,7 @@ import { toMihomoProxy } from '../src/render/mihomo/proxy.ts';
 import { buildMihomo } from '../src/render/mihomo/index.ts';
 import { buildSingbox } from '../src/render/singbox/index.ts';
 import { toYaml } from '../src/render/yaml.ts';
+import { toSurge, toSurfboard, toLoon } from '../src/render/clients/index.ts';
 import { toUri } from '../src/render/to-uri.ts';
 import { TEST_SINGBOX, TEST_MIHOMO } from './fixtures/templates.ts';
 import type { ProxyNode } from '../src/parsers/types.ts';
@@ -66,7 +67,7 @@ test('parsePorts：越界 / 反向 / 非法字符一律拒绝', () => {
 
 test('序列化：连字符（mihomo / URI）与冒号（sing-box）互不串用，且可往返', () => {
   const ranges = [{ start: 80, end: 80 }, { start: 443, end: 443 }, { start: 8000, end: 9000 }];
-  const hyphen = formatPortsHyphen(ranges);
+  const hyphen = formatPorts(ranges);
   assert.equal(hyphen, '80,443,8000-9000');
   assert.deepEqual(toSingboxServerPorts(ranges), ['80', '443', '8000:9000']);
 
@@ -227,4 +228,21 @@ test('Mihomo 全量生成：节点数不变，ports 无冒号范围，mihomo -t 
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
+});
+
+test('Surge / Surfboard / Loon：端口跳跃按各自语法输出', () => {
+  const node = parseOne(hyUri('mport=4000%3A4999'));
+  assert.match(toSurge([node]), /port-hopping="4000-4999"/);
+  assert.match(toSurfboard([node]), /port-hopping="4000-4999"/);
+  assert.match(toLoon([node]), /server-ports="4000-4999"/);
+
+  const multi = parseOne(hyUri('mport=80,443,8000-9000'));
+  assert.match(toSurge([multi]), /port-hopping="80;443;8000-9000"/);
+  assert.match(toSurfboard([multi]), /port-hopping="80;443;8000-9000"/);
+  assert.match(toLoon([multi]), /server-ports="80,443,8000-9000"/);
+
+  const plain = parseOne(hyUri(''));
+  assert.equal(toSurge([plain]).includes('port-hopping'), false);
+  assert.equal(toSurfboard([plain]).includes('port-hopping'), false);
+  assert.equal(toLoon([plain]).includes('server-ports'), false);
 });

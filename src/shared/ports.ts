@@ -64,9 +64,9 @@ export function parsePorts(input: unknown): ParsedPorts {
   return { ok: true, ranges: normalize(ranges) };
 }
 
-/** Mihomo `ports` / URI `mport`：连字符区间，逗号分隔。 */
-export function formatPortsHyphen(ranges: PortRange[]): string {
-  return ranges.map((r) => (r.start === r.end ? String(r.start) : `${r.start}-${r.end}`)).join(',');
+/** 连字符区间；列表分隔符由目标客户端决定（逗号：mihomo / URI / Loon；分号：Surge / Surfboard）。 */
+export function formatPorts(ranges: PortRange[], separator = ','): string {
+  return ranges.map((r) => (r.start === r.end ? String(r.start) : `${r.start}-${r.end}`)).join(separator);
 }
 
 /** sing-box `server_ports`：数组，区间用冒号。 */
