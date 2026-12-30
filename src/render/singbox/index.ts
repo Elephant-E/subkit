@@ -1,4 +1,5 @@
 import type { ProxyNode } from '../../parsers/types.ts';
+import { parsePorts, toSingboxServerPorts } from '../../shared/ports.ts';
 
 
 export type GroupMap = Record<string, ProxyNode[]>;
@@ -48,6 +49,17 @@ function dedupeTags(nodes: ProxyNode[], reserved: Set<string>): ProxyNode[] {
     }
     seen.add(tag);
     out.push(tag === n.tag ? n : { ...n, tag });
+  }
+  return out;
+}
+
+/** 节点级渲染：端口跳跃按 sing-box 的 server_ports 语法输出。 */
+function toSingboxNode(node: ProxyNode): AnyObj {
+  const out: AnyObj = { ...node };
+  if ('server_ports' in out) {
+    const parsed = parsePorts(out.server_ports);
+    if (parsed.ok && parsed.ranges.length > 0) out.server_ports = toSingboxServerPorts(parsed.ranges);
+    else delete out.server_ports;
   }
   return out;
 }
@@ -176,7 +188,7 @@ export function buildSingbox(template: AnyObj, groups: GroupMap, options: BuildO
   const nodeEndpoints: AnyObj[] = [];
   for (const n of aliveNodes) {
     if (n.type !== 'wireguard') {
-      nodeOutbounds.push(n as AnyObj);
+      nodeOutbounds.push(toSingboxNode(n));
       continue;
     }
     const ep = toWireguardEndpoint(n as AnyObj);

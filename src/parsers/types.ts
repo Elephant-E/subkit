@@ -1,3 +1,5 @@
+import type { PortRange } from '../shared/ports.ts';
+
 export type TlsUtls = {
   enabled: boolean;
   fingerprint?: string;
@@ -39,6 +41,8 @@ export type ProxyNode = {
   type: string;
   server?: string;
   server_port?: number;
+  /** Hysteria2 端口跳跃区间（结构化；各输出自行序列化） */
+  server_ports?: PortRange[];
   [key: string]: unknown;
   /** 来源：'manual' 手动节点、'inline' 内联文本，或订阅源的 host */
   origin?: string;

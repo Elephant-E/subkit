@@ -3,6 +3,7 @@ import type { ProxyNode } from '../../parsers/types.ts';
 type AnyObj = Record<string, unknown>;
 
 import { toTls } from './tls.ts';
+import { parsePorts } from '../../shared/ports.ts';
 import { toTransport } from './transport.ts';
 
 export function fromMihomoProxy(p: AnyObj): ProxyNode | null {
@@ -79,6 +80,14 @@ export function fromMihomoProxy(p: AnyObj): ProxyNode | null {
       base.password = p.password;
       const tls = toTls(p, true) ?? { enabled: true };
       base.tls = tls;
+      if (p.ports !== undefined && p.ports !== null && String(p.ports).trim() !== '') {
+        const parsed = parsePorts(p.ports);
+        if (!parsed.ok) {
+          console.warn('[subkit] mihomo hysteria2 ports 非法，跳过节点:', parsed.error);
+          return null;
+        }
+        base.server_ports = parsed.ranges;
+      }
       if (p.obfs) base.obfs = { type: p.obfs, password: p['obfs-password'] };
       if (p.up) base.up_mbps = Number(String(p.up).replace(/[^\d.]/g, '')) || undefined;
       if (p.down) base.down_mbps = Number(String(p.down).replace(/[^\d.]/g, '')) || undefined;

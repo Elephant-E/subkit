@@ -2,6 +2,7 @@ import type { ParseResult, ProxyNode } from './types.ts';
 import { genName, parseQuery, asString, unquote } from './util.ts';
 import { splitUri, splitList, firstInt, stripBrackets } from './uri.ts';
 import { firstPort } from './util.ts';
+import { parsePorts } from '../shared/ports.ts';
 
 export function parse(data: string): ParseResult {
   const p = splitUri(data);
@@ -10,9 +11,13 @@ export function parse(data: string): ParseResult {
   const q = parseQuery(p.query);
   if (!p.netloc.includes('@') && !asString(q.auth)) return null;
   const netloc = p.path ? p.netloc + p.path : p.netloc;
-  const portsMatch = netloc.match(/,(\d+-\d+)/);
 
   const afterAt = netloc.split('@').slice(-1)[0];
+  const hostPort = afterAt.split(/:(?=[^:]*$)/);
+  const hostPart = hostPort.length > 1 ? hostPort[0] : afterAt;
+  const portSpec = hostPort.length > 1 ? hostPort.slice(1).join(':') : '';
+  const portTokens = portSpec.split(',');
+  const [firstPortText, ...hopTexts] = portTokens;
   const tls: ProxyNode['tls'] = {
     enabled: true,
     server_name: asString(q.sni) || asString(q.peer),
@@ -21,16 +26,25 @@ export function parse(data: string): ParseResult {
   const node: ProxyNode = {
     tag: unquote(p.fragment) || `${genName()}_hysteria2`,
     type: 'hysteria2',
-    server: stripBrackets(afterAt.split(/:(?=[^:]*$)/)[0]),
-    server_port: firstPort(afterAt.split(/:(?=[^:]*$)/).slice(-1)[0].split(',')[0]) ?? 0,
+    server: stripBrackets(hostPart),
+    server_port: firstPort(firstPortText ?? '') ?? 0,
     password: asString(q.auth) || netloc.split('@')[0].split(/:(?=[^:]*$)/).slice(-1)[0],
     up_mbps: firstInt(asString(q.upmbps, '10') || '10'),
     down_mbps: firstInt(asString(q.downmbps, '100') || '100'),
     tls,
   };
 
-  if (portsMatch) node.server_ports = [portsMatch[1].replace('-', ':')];
-  if (!node.server_port) node.server_port = firstPort(portsMatch ? portsMatch[1] : '') ?? 0;
+  const mport = asString(q.mport).trim();
+  const hopParts = [...hopTexts, ...(mport ? mport.split(',') : [])].map((x) => x.trim()).filter((x) => x !== '');
+  if (hopParts.length > 0) {
+    const parsed = parsePorts(hopParts.join(','));
+    if (!parsed.ok) {
+      console.warn('[hysteria2] 端口跳跃范围非法，跳过节点:', parsed.error);
+      return null;
+    }
+    node.server_ports = parsed.ranges;
+    if (!node.server_port) node.server_port = parsed.ranges[0].start;
+  }
   if (['1', 'true'].includes(asString(q.insecure)) || asString(q.allowInsecure) === '1') tls!.insecure = true;
   if (!tls!.server_name) {
     delete tls!.server_name;

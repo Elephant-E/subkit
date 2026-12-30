@@ -1,4 +1,5 @@
 import type { ProxyNode } from '../parsers/types.ts';
+import { formatPortsHyphen, parsePorts } from '../shared/ports.ts';
 
 const anyObj = (v: unknown) => (v && typeof v === 'object' ? (v as Record<string, unknown>) : {});
 
@@ -115,7 +116,10 @@ export function toUri(node: ProxyNode): string | null {
       if (obfs.password) params.push(['obfs-password', obfs.password]);
       if (node.up_mbps) params.push(['up', node.up_mbps]);
       if (node.down_mbps) params.push(['down', node.down_mbps]);
-      if (node.server_ports) params.push(['mport', node.server_ports]);
+      if (node.server_ports !== undefined) {
+        const parsed = parsePorts(node.server_ports);
+        if (parsed.ok && parsed.ranges.length > 0) params.push(['mport', formatPortsHyphen(parsed.ranges)]);
+      }
       return `hysteria2://${encodeURIComponent(String(node.password ?? ''))}@${host}:${port}${q(params)}#${tag}`;
     }
     case 'tuic': {

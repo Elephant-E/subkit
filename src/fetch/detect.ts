@@ -1,6 +1,6 @@
 import { parse as parseYaml } from 'yaml';
 import { fromMihomoConfig } from '../transform/from-mihomo/index.ts';
-import { sanitizeNode, sanitizeNodes } from '../parsers/sanitize.ts';
+import { sanitizeNodes } from '../parsers/sanitize.ts';
 import type { ProxyNode } from '../parsers/types.ts';
 
 export const FMT_URI = 'uri-list';
@@ -74,9 +74,11 @@ function structured(text: string): { fmt: string; nodes: ProxyNode[] } | null {
     const rows = data as Record<string, unknown>[];
     if (!(rows.length > 0 && rows.every((x) => x && typeof x === 'object'))) return null;
     if (rows.some((x) => 'server_port' in x)) {
-      const nodes = rows
-        .filter((o) => o.server && o.server_port && !['selector', 'urltest', 'direct', 'block', 'dns'].includes(String(o.type)))
-        .map((o) => o as unknown as ProxyNode);
+      const nodes = sanitizeNodes(
+        rows
+          .filter((o) => o.server && o.server_port && !['selector', 'urltest', 'direct', 'block', 'dns'].includes(String(o.type)))
+          .map((o) => o as unknown as ProxyNode),
+      );
       if (nodes.length > 0) return { fmt: FMT_SINGBOX, nodes };
       return null;
     }
@@ -88,10 +90,11 @@ function structured(text: string): { fmt: string; nodes: ProxyNode[] } | null {
 
   const obj = data as Record<string, unknown>;
   if (Array.isArray(obj.outbounds) && obj.outbounds.length > 0) {
-    const nodes = (obj.outbounds as Record<string, unknown>[])
-      .filter((o) => !['selector', 'urltest', 'direct', 'block', 'dns'].includes(String(o.type)))
-      .map((o) => sanitizeNode(o as unknown as ProxyNode))
-      .filter((o) => o.server && o.server_port);
+    const nodes = sanitizeNodes(
+      (obj.outbounds as Record<string, unknown>[])
+        .filter((o) => !['selector', 'urltest', 'direct', 'block', 'dns'].includes(String(o.type)))
+        .map((o) => o as unknown as ProxyNode),
+    ).filter((o) => o.server && o.server_port);
     if (nodes.length > 0) return { fmt: FMT_SINGBOX, nodes };
   }
   if (Array.isArray(obj.proxies) && obj.proxies.length > 0) {
