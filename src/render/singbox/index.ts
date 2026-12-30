@@ -1,5 +1,5 @@
 import type { ProxyNode } from '../../parsers/types.ts';
-import { parsePorts, toSingboxServerPorts } from '../../shared/ports.ts';
+import { toSingboxServerPorts } from '../../shared/ports.ts';
 
 
 export type GroupMap = Record<string, ProxyNode[]>;
@@ -56,9 +56,8 @@ function dedupeTags(nodes: ProxyNode[], reserved: Set<string>): ProxyNode[] {
 /** 节点级渲染：端口跳跃按 sing-box 的 server_ports 语法输出。 */
 function toSingboxNode(node: ProxyNode): AnyObj {
   const out: AnyObj = { ...node };
-  if ('server_ports' in out) {
-    const parsed = parsePorts(out.server_ports);
-    if (parsed.ok && parsed.ranges.length > 0) out.server_ports = toSingboxServerPorts(parsed.ranges);
+  if (out.server_ports !== undefined) {
+    if (node.server_ports && node.server_ports.length > 0) out.server_ports = toSingboxServerPorts(node.server_ports);
     else delete out.server_ports;
   }
   return out;
